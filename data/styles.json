@@ -1,5 +1,145 @@
 [
   {
+    "id": "style_1795778761202",
+    "title": "准点下班",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795778761202/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:26:01.202Z",
+    "personImage": "",
+    "personImageUpdatedAt": null,
+    "personThumbnailImage": "",
+    "petImage": "",
+    "petImageUpdatedAt": null,
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“准点下班”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1795778597394",
+    "title": "睡个好觉",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795778597394/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:23:17.394Z",
+    "personImage": "/style-previews/style_1795778597394/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:23:17.394Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1795778597394/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:23:17.394Z",
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“睡个好觉”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1795778571652",
+    "title": "想疯就疯",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795778571652/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:22:51.652Z",
+    "personImage": "/style-previews/style_1795778571652/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:22:51.652Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1795778571652/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:22:51.652Z",
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“想疯就疯”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1795778394986",
+    "title": "不许秃顶",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795778394986/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:19:54.986Z",
+    "personImage": "/style-previews/style_1795778394986/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:19:54.986Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1795778394986/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:19:54.986Z",
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“不许秃顶”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1795778355530",
+    "title": "记得开心",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795778355530/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:19:15.530Z",
+    "personImage": "/style-previews/style_1795778355530/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:19:15.530Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1795778355530/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:19:15.530Z",
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“记得开心”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1795778206345",
+    "title": "搞钱上瘾",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795778206345/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:16:46.345Z",
+    "personImage": "/style-previews/style_1795778206345/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:16:46.345Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1795778206345/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:16:46.345Z",
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“搞钱上瘾”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1795777981017",
+    "title": "大便通畅",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1795777981017/cover.webp",
+    "imageUpdatedAt": "2026-11-27T11:13:01.017Z",
+    "personImage": "/style-previews/style_1795777981017/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:13:01.017Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1795777981017/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:13:01.017Z",
+    "petThumbnailImage": "",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“大便通畅”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "useStyleImageAsReference": false
+  },
+  {
     "id": "style_1795769887648",
     "title": "萌宠迎春大吉",
     "tags": [
