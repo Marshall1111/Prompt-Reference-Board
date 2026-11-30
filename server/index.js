@@ -4027,11 +4027,21 @@ app.post("/api/image-jobs", requireAdmin, upload.array("reference", 10), async (
 const BATCH_MAX_PHOTOS = 20;
 const BATCH_MAX_JOBS = 200;
 const BATCH_MAX_REFERENCES_PER_JOB = 10;
-const BATCH_COMPARISON_SIZE = "1024x1365";
+const BATCH_COMPARISON_SIZE_VERTICAL = "1024x1365";
+const BATCH_COMPARISON_SIZE_HORIZONTAL = "1365x1024";
 const BATCH_QR_TEXT = "扫码做同款";
 // 与用户指定的对比图前缀逐字一致，末尾直接拼接风格提示词。
-const BATCH_COMPARISON_PROMPT_PREFIX =
+const BATCH_COMPARISON_PROMPT_PREFIX_VERTICAL =
   "请把我上传的每一张照片分别制作成一张独立的高级设计海报，每张图片单独成稿，不进行多图拼接。整体采用 3:4 竖版构图，画面上下严格等分为两个区域，各占 50%。\n上半区域：保留原始照片，主体身份、结构、动作姿态、真实质感、自然光影以及原本的色彩氛围均需维持不变，只做轻度高级调色，让整体更接近艺术杂志与展览视觉。为了适配画幅，可以自然补充和延展环境背景，但禁止拉伸、变形或改动主体本身。\n下半区域：";
+const BATCH_COMPARISON_PROMPT_PREFIX_HORIZONTAL =
+  "请把我上传的每一张照片分别制作成一张独立的高级设计海报，每张图片单独成稿，不进行多图拼接。整体采用 4:3 横版构图，画面左右严格等分为两个区域，各占 50%。\n左半区域：保留原始照片，主体身份、结构、动作姿态、真实质感、自然光影以及原本的色彩氛围均需维持不变，只做轻度高级调色，让整体更接近艺术杂志与展览视觉。为了适配画幅，可以自然补充和延展环境背景，但禁止拉伸、变形或改动主体本身。\n右半区域：";
+
+function getBatchComparisonConfig(layout) {
+  return String(layout) === "horizontal"
+    ? { size: BATCH_COMPARISON_SIZE_HORIZONTAL, prefix: BATCH_COMPARISON_PROMPT_PREFIX_HORIZONTAL }
+    : { size: BATCH_COMPARISON_SIZE_VERTICAL, prefix: BATCH_COMPARISON_PROMPT_PREFIX_VERTICAL };
+}
+
 
 function parseBatchBoolean(value) {
   const text = String(value ?? "").trim().toLowerCase();
@@ -4098,6 +4108,8 @@ app.post("/api/image-jobs/batch", requireAdmin, async (req, res) => {
     const styleGroupId = String(body.styleGroupId || "").trim();
     const promptOverride = String(body.promptOverride || "").trim();
     const comparison = parseBatchBoolean(body.comparison);
+    const comparisonLayout = normalizeOption(body.comparisonLayout, ["vertical", "horizontal"], "vertical");
+    const comparisonConfig = getBatchComparisonConfig(comparisonLayout);
     const qrEnabled = parseBatchBoolean(body.qrEnabled);
     const providers = getImageProviders();
     const settings = await readAppSettings();
@@ -4152,7 +4164,7 @@ app.post("/api/image-jobs/batch", requireAdmin, async (req, res) => {
         const basePrompt = promptOverride
           ? [stylePrompt, promptOverride].filter(Boolean).join("\n")
           : stylePrompt;
-        const prompt = comparison ? `${BATCH_COMPARISON_PROMPT_PREFIX}${basePrompt}` : basePrompt;
+        const prompt = comparison ? `${comparisonConfig.prefix}${basePrompt}` : basePrompt;
         const referenceFiles = await buildBatchReferenceFiles(style, photoFiles);
         const now = new Date().toISOString();
         const jobId = randomUUID();
@@ -4167,7 +4179,7 @@ app.post("/api/image-jobs/batch", requireAdmin, async (req, res) => {
           updatedAt: now,
           completedAt: null,
           prompt,
-          size: comparison ? BATCH_COMPARISON_SIZE : normalizeSize(body.size),
+          size: comparison ? comparisonConfig.size : normalizeSize(body.size),
           referenceCount: referenceFiles.length,
           originalReferences,
           styleId: String(style.id || ""),
@@ -4176,6 +4188,7 @@ app.post("/api/image-jobs/batch", requireAdmin, async (req, res) => {
           styleGroupName: group.name,
           batchOptions: {
             comparison,
+            comparisonLayout: comparison ? comparisonLayout : "",
             qrEnabled,
             qrUrl: qrEnabled ? buildBatchQrUrl(body.qrSiteUrl, style.id, body.qrInviteCode) : "",
             qrText: qrEnabled ? BATCH_QR_TEXT : ""
@@ -4206,7 +4219,7 @@ app.post("/api/image-jobs/batch", requireAdmin, async (req, res) => {
               styleName: styleName,
               styleGroupId: group.id,
               styleGroupName: group.name,
-              size: comparison ? BATCH_COMPARISON_SIZE : normalizeSize(body.size)
+              size: comparison ? comparisonConfig.size : normalizeSize(body.size)
             },
             files: referenceFiles.map(cloneReferenceFile),
             outputFormat: normalizeOption(body.output_format, ["png", "jpeg", "webp"], "png"),
@@ -16920,10 +16933,11 @@ function createBatchQrOverlay(width, height, { url, text = BATCH_QR_TEXT } = {})
   const safeWidth = Math.max(1, Math.round(width || 1024));
   const safeHeight = Math.max(1, Math.round(height || 1024));
   const minSide = Math.min(safeWidth, safeHeight);
-  const margin = Math.max(16, Math.round(minSide * 0.03));
-  const plateWidth = Math.max(120, Math.round(minSide * 0.22));
-  const padding = Math.max(8, Math.round(plateWidth * 0.11));
-  const qrSize = Math.max(72, plateWidth - padding * 2);
+  // 二维码边长按短边的 17% 取整（1024 短边时为 175），白边收紧并整体更贴近左上角，减少对画面的遮挡。
+  const qrSize = Math.max(72, Math.round(minSide * 0.171));
+  const padding = Math.max(6, Math.round(qrSize * 0.07));
+  const plateWidth = qrSize + padding * 2;
+  const margin = Math.max(10, Math.round(minSide * 0.015));
   const labelFontSize = Math.max(
     12,
     Math.min(
@@ -16934,8 +16948,8 @@ function createBatchQrOverlay(width, height, { url, text = BATCH_QR_TEXT } = {})
   const labelHeight = Math.round(labelFontSize * 1.35);
   const gap = Math.max(4, Math.round(qrSize * 0.1));
   const plateHeight = padding + qrSize + gap + labelHeight + Math.round(padding * 0.6);
-  const left = Math.max(0, safeWidth - plateWidth - margin);
-  const top = Math.max(0, safeHeight - plateHeight - margin);
+  const left = margin;
+  const top = margin;
   const labelScale = labelFontSize / PUBLIC_PREVIEW_WATERMARK_LABEL.unitsPerEm;
   const labelX = left + padding;
   const labelY = top + padding + qrSize + gap + labelFontSize;
@@ -17966,6 +17980,9 @@ function toPublicImageJob(job) {
     styleGroupName: String(job.styleGroupName || ""),
     batchOptions: job.batchOptions ? {
       comparison: job.batchOptions.comparison === true,
+      comparisonLayout: job.batchOptions.comparison === true
+        ? (job.batchOptions.comparisonLayout === "horizontal" ? "horizontal" : "vertical")
+        : "",
       qrEnabled: job.batchOptions.qrEnabled === true,
       qrUrl: String(job.batchOptions.qrUrl || ""),
       qrText: String(job.batchOptions.qrText || "")

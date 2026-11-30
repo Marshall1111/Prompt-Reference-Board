@@ -10231,14 +10231,16 @@ function BatchGeneratePage({ groups, onCreateGroup, onDeleteGroup, onUpdateGroup
   const [qrSiteUrl, setQrSiteUrl] = useState("https://www.petpaint.top");
   const [qrInviteCode, setQrInviteCode] = useState("");
   const [storeOwners, setStoreOwners] = useState([]);
-  const [comparisonEnabled, setComparisonEnabled] = useState(false);
+  const [comparisonMode, setComparisonMode] = useState("none");
 
   const styleMap = useMemo(() => new Map(styles.map((style) => [style.id, style])), [styles]);
   const selectedGroup = groups.find((group) => group.id === selectedGroupId) || null;
   const selectedStyles = selectedStyleIds.map((styleId) => styleMap.get(styleId)).filter(Boolean);
   const effectivePhotoCount = Math.max(1, references.length);
   const taskCount = effectivePhotoCount * selectedStyles.length;
-  const effectiveSize = comparisonEnabled ? "1024x1365" : size;
+  const comparisonEnabled = comparisonMode !== "none";
+  const effectiveSize =
+    comparisonMode === "vertical" ? "1024x1365" : comparisonMode === "horizontal" ? "1365x1024" : size;
   const qrPreviewUrl = useMemo(() => {
     let base = qrSiteUrl.trim() || "https://www.petpaint.top";
     if (!/^https?:\/\//i.test(base)) base = `https://${base}`;
@@ -10429,6 +10431,7 @@ function BatchGeneratePage({ groups, onCreateGroup, onDeleteGroup, onUpdateGroup
           promptOverride: promptOverride.trim(),
           referenceIdGroups: uploadedReferenceIds.map((referenceId) => [referenceId]),
           comparison: comparisonEnabled,
+          comparisonLayout: comparisonMode === "horizontal" ? "horizontal" : "vertical",
           qrEnabled,
           qrSiteUrl: qrSiteUrl.trim(),
           qrInviteCode: qrInviteCode.trim(),
@@ -10563,14 +10566,26 @@ function BatchGeneratePage({ groups, onCreateGroup, onDeleteGroup, onUpdateGroup
                 ))}
               </select>
               <span className="storage-note">
-                {comparisonEnabled ? "对比图固定 3:4（1024×1365）。" : "批量提交会自动使用当前风格组设置的比例。"}
+                {comparisonEnabled
+                  ? `对比图固定 ${getSizeLabel(effectiveSize)}（${effectiveSize.replace("x", "×")}）。`
+                  : "批量提交会自动使用当前风格组设置的比例。"}
               </span>
             </label>
-            <label className="toggle-field">
-              <input checked={comparisonEnabled} onChange={(event) => setComparisonEnabled(event.target.checked)} type="checkbox" />
-              <span>制作对比图（上半原图 / 下半转绘，3:4）</span>
-            </label>
-            <p className="storage-note">启用后会在每个风格提示词前拼接固定对比图前缀，并强制使用 3:4 比例。</p>
+            <div className="toggle-field-group">
+              <label className="toggle-field">
+                <input checked={comparisonMode === "none"} name="comparison-mode" onChange={() => setComparisonMode("none")} type="radio" />
+                <span>不做对比图</span>
+              </label>
+              <label className="toggle-field">
+                <input checked={comparisonMode === "vertical"} name="comparison-mode" onChange={() => setComparisonMode("vertical")} type="radio" />
+                <span>上下对比（上半原图 / 下半转绘，3:4）</span>
+              </label>
+              <label className="toggle-field">
+                <input checked={comparisonMode === "horizontal"} name="comparison-mode" onChange={() => setComparisonMode("horizontal")} type="radio" />
+                <span>左右对比（左半原图 / 右半转绘，4:3）</span>
+              </label>
+            </div>
+            <p className="storage-note">启用对比图会在每个风格提示词前拼接固定前缀：上下对比强制 3:4（1024×1365），左右对比强制 4:3（1365×1024）。</p>
             <label className="toggle-field">
               <input checked={qrEnabled} onChange={(event) => setQrEnabled(event.target.checked)} type="checkbox" />
               <span>添加二维码</span>

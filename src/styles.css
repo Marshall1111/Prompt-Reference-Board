@@ -7173,6 +7173,12 @@ h2 {
   margin: 0;
 }
 
+.toggle-field-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .field-label input {
   min-height: 42px;
   padding: 0 12px;
