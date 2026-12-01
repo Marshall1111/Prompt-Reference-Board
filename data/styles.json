@@ -1,5 +1,45 @@
 [
   {
+    "id": "style_1796123349522",
+    "title": "布标风",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796123349522/cover.webp",
+    "imageUpdatedAt": "2026-12-01T11:09:09.522Z",
+    "personImage": "",
+    "personImageUpdatedAt": null,
+    "personThumbnailImage": "",
+    "petImage": "",
+    "petImageUpdatedAt": null,
+    "petThumbnailImage": "",
+    "prompt": "只提取最具识别性的主体轮廓、姿态、发型、服饰、道具与叙事关系，重构为缝线刺绣风 / Embroidery Collage / Hand-stitched Poster。不要复制原场景，不保留全部背景与细节，只保留最关键的视觉记忆点。\r\n风格必须明显呈现一眼可见的刺绣与拼布效果，不是细腻插画。主体由大块布片拼接+粗针脚缝线组成，明确表现贴布绣、拼布、毛边布块、外露线头、布边不齐、缝线压边、针脚轨迹。使用放大的回针、锁链针、平针、十字针，针脚要粗、密度低、间距可见，远看也能看出是布和线做成的。局部可加入纽扣、小布标、标签缝线，但要克制。\r\n以大面积暖白、米白或浅亚麻布底留白为核心，主体只占较小比例，可偏心、贴边或局部裁切，宁可少做也不要填满。背景仅保留极少量必要元素，不形成第二中心。\r\n配色严格克制：仅使用2–3种主色+深灰/黑色线迹+暖白布底色。若原图颜色复杂，主动舍弃大部分颜色，只保留最关键的一组色彩记忆点，整体低饱和、统一、干净、有手作温度。\r\n可加入少量布标式文字、日期、编号或简短手写短句，轻巧落在留白处。整体气质：质朴、手作、复古、治愈、安静、收藏感。\r\n负面提示词：精致唯美插画，细腻数码绘画，梦幻绘本风，平滑渐变，光滑矢量，蕾丝感过强，细节过多，看不出针脚，看不出布料，缝线太细，刺绣不明显，复制原场景，满版构图，主体过大，高饱和多色，3D渲染，商业模板，AI塑料感。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796123332661",
+    "title": "乐高风",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796123332661/cover.webp",
+    "imageUpdatedAt": "2026-12-01T11:08:52.661Z",
+    "personImage": "/style-previews/style_1796123332661/cover.webp",
+    "personImageUpdatedAt": "2026-12-01T11:08:52.661Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796123332661/cover.webp",
+    "petImageUpdatedAt": "2026-12-01T11:08:52.661Z",
+    "petThumbnailImage": "",
+    "prompt": "Create a highly detailed LEGO-style scene. Turn the subject into a realistic LEGO minifigure with classic LEGO facial features and plastic texture. Rebuild the entire environment using LEGO bricks, including buildings, trees, furniture, vehicles, and small details. Use vibrant colors, cinematic lighting, shallow depth of field, ultra-realistic plastic reflections, high resolution, playful yet premium toy photography style.",
+    "useStyleImageAsReference": false
+  },
+  {
     "id": "style_1795778761202",
     "title": "准点下班",
     "tags": [
@@ -10,11 +50,11 @@
     "drawCardWeight": 100,
     "image": "/style-previews/style_1795778761202/cover.webp",
     "imageUpdatedAt": "2026-11-27T11:26:01.202Z",
-    "personImage": "",
-    "personImageUpdatedAt": null,
+    "personImage": "/style-previews/style_1795778761202/cover.webp",
+    "personImageUpdatedAt": "2026-11-27T11:26:01.202Z",
     "personThumbnailImage": "",
-    "petImage": "",
-    "petImageUpdatedAt": null,
+    "petImage": "/style-previews/style_1795778761202/cover.webp",
+    "petImageUpdatedAt": "2026-11-27T11:26:01.202Z",
     "petThumbnailImage": "",
     "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“准点下班”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
     "useStyleImageAsReference": false
