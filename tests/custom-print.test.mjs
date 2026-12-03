@@ -149,8 +149,8 @@ test("merchant assets, previews and job creation are isolated, validated and ide
 test("mixed merchant pagination includes stores with no visitors and stable global ordering", async (t) => {
   const root = await fixture(t), dbPath = path.join(root, "orders.sqlite");
   const db = new DatabaseSync(dbPath);
-  db.exec("CREATE TABLE orders (id TEXT, visitor_id TEXT, store_owner_account_id TEXT, payment_status TEXT, experience_type TEXT, paid_at TEXT, created_at TEXT)");
-  db.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)").run("paid-order", "visitor", "owner", "paid", "draw-card", "2026-11-20T00:00:00.000Z", "2026-11-20T00:00:00.000Z");
+  db.exec("CREATE TABLE orders (id TEXT, visitor_id TEXT, store_owner_account_id TEXT, payment_status TEXT, last_payment_channel TEXT, fulfillment_mode TEXT, fulfillment_status TEXT, experience_type TEXT, paid_at TEXT, created_at TEXT)");
+  db.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run("paid-order", "visitor", "owner", "paid", "", "onsite", "new", "draw-card", "2026-11-20T00:00:00.000Z", "2026-11-20T00:00:00.000Z");
   const store = createPrintStore({ dbPath }); t.after(() => store.close());
   t.after(() => rm(root, { recursive: true, force: true }));
   const job = store.createPrintJob({ orderId: "custom-task", storeOwnerAccountId: "owner", layoutMode: "custom-sheet-v1" });

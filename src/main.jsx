@@ -776,7 +776,7 @@ function MerchantDashboardPage() {
   const [customCompletedCopies, setCustomCompletedCopies] = useState(0);
   const [payload, setPayload] = useState(null);
   const [overview, setOverview] = useState(null);
-  const [taskList, setTaskList] = useState({ page: 1, limit: 20, total: 0, items: [] });
+  const [taskList, setTaskList] = useState({ page: 1, limit: 10, total: 0, items: [] });
   const [taskError, setTaskError] = useState("");
   const [taskLoading, setTaskLoading] = useState(false);
   const [retryingJobId, setRetryingJobId] = useState(0);
@@ -792,6 +792,17 @@ function MerchantDashboardPage() {
   const [previewImage, setPreviewImage] = useState(null);
   const [wallet, setWallet] = useState(null);
   const [walletError, setWalletError] = useState("");
+  const [coinPurchaseOpen, setCoinPurchaseOpen] = useState(false);
+  const [coinPurchaseCount, setCoinPurchaseCount] = useState(20);
+  const [coinPurchase, setCoinPurchase] = useState(null);
+  const [coinPurchasePayment, setCoinPurchasePayment] = useState(null);
+  const [coinPurchaseBusy, setCoinPurchaseBusy] = useState(false);
+  const [coinPurchaseError, setCoinPurchaseError] = useState("");
+  const [coinPurchaseUnitPriceCents, setCoinPurchaseUnitPriceCents] = useState(100);
+  const [redemptionForm, setRedemptionForm] = useState({ count: 5, coinBonus: 5, prefix: "" });
+  const [redemptionSubmitting, setRedemptionSubmitting] = useState(false);
+  const [redemptionMessage, setRedemptionMessage] = useState("");
+  const [taskActionNo, setTaskActionNo] = useState("");
   const [redemption, setRedemption] = useState({ totalCount: 0, remainingCount: 0, redeemedCount: 0, items: [] });
   const [redemptionOpen, setRedemptionOpen] = useState(false);
   const [redemptionLoading, setRedemptionLoading] = useState(false);
@@ -877,7 +888,7 @@ function MerchantDashboardPage() {
       setTaskError("");
     }
     try {
-      const next = await readJsonResponse(fetch(`/api/merchant/tasks?limit=20&page=${page}`));
+      const next = await readJsonResponse(fetch(`/api/merchant/tasks?limit=10&page=${page}`));
       setTaskList({
         page: Number(next.page || page),
         limit: Number(next.limit || 20),
@@ -975,10 +986,151 @@ function MerchantDashboardPage() {
     setWalletOpen(true);
     setWalletError("");
     try {
-      const next = await readJsonResponse(fetch("/api/merchant/wallet"));
+      const next = await readJsonResponse(fetch("/api/merchant/coin-ledger?limit=20"));
       setWallet(next);
     } catch (nextError) {
-      setWalletError(nextError.message || "读取钱包失败。");
+      setWalletError(nextError.message || "读取币流水失败。");
+    }
+  }
+
+  function resetCoinPurchase() {
+    setCoinPurchase(null);
+    setCoinPurchasePayment(null);
+    setCoinPurchaseError("");
+  }
+
+  async function openCoinPurchase() {
+    setCoinPurchaseOpen(true);
+    resetCoinPurchase();
+    try {
+      const config = await fetchOrderConfig();
+      setCoinPurchaseUnitPriceCents(Number(config?.coinPurchaseUnitPriceCents || 100));
+    } catch {
+      // 读取配置失败时先用购买单返回的单价兜底。
+    }
+  }
+
+  async function applyCoinPurchasePayment(result) {
+    const nextPurchase = result?.purchase || null;
+    const nextPayment = result?.payment || null;
+    if (nextPurchase) setCoinPurchase(nextPurchase);
+    setCoinPurchasePayment(nextPayment);
+    if (nextPayment?.status === "requires_authorization" && nextPayment.authorizationUrl) {
+      window.location.assign(nextPayment.authorizationUrl);
+      return;
+    }
+    if (nextPayment?.channel === "wechat_jsapi" && nextPayment.jsapi) {
+      await invokeWechatJsapiPayment(nextPayment.jsapi);
+      const refreshed = await fetchCoinPurchase(nextPurchase?.id || coinPurchase?.id);
+      setCoinPurchase(refreshed.purchase);
+      await loadOverview().catch(() => {});
+    }
+  }
+
+  async function prepareCoinPurchase(purchaseId, code = "") {
+    if (!purchaseId) return;
+    setCoinPurchaseBusy(true);
+    setCoinPurchaseError("");
+    try {
+      await applyCoinPurchasePayment(await payCoinPurchase(purchaseId, code ? { code } : {}));
+    } catch (nextError) {
+      setCoinPurchaseError(nextError.message || "发起币购买支付失败，请稍后重试。");
+    } finally {
+      setCoinPurchaseBusy(false);
+    }
+  }
+
+  async function submitCoinPurchase() {
+    const count = Math.trunc(Number(coinPurchaseCount || 0));
+    if (coinPurchaseBusy) return;
+    if (!Number.isFinite(count) || count < 1 || count > MAX_BEAN_PURCHASE_COUNT) {
+      setCoinPurchaseError(`请输入 1 到 ${MAX_BEAN_PURCHASE_COUNT} 之间的整数。`);
+      return;
+    }
+    setCoinPurchaseBusy(true);
+    setCoinPurchaseError("");
+    try {
+      const created = await createCoinPurchase({ coinCount: count });
+      setCoinPurchase(created.purchase);
+      setCoinPurchasePayment(created.payment || null);
+      if (created.payment?.channel !== "manual_collection") {
+        await applyCoinPurchasePayment(await payCoinPurchase(created.purchase.id, {}));
+      }
+      await loadOverview().catch(() => {});
+    } catch (nextError) {
+      setCoinPurchaseError(nextError.message || "创建币购买单失败，请稍后重试。");
+    } finally {
+      setCoinPurchaseBusy(false);
+    }
+  }
+
+  async function printMerchantTask(taskNo) {
+    if (!taskNo) return;
+    if (!window.confirm("确认已收到顾客付款并开始打印吗？")) return;
+    setTaskActionNo(taskNo);
+    setTaskError("");
+    try {
+      await readJsonResponse(fetch(`/api/merchant/tasks/${encodeURIComponent(taskNo)}/print`, { method: "POST" }));
+      await loadOverview().catch(() => {});
+      await loadTasks(taskList.page, { silent: true });
+    } catch (nextError) {
+      setTaskError(nextError.message || "确认收款失败，请稍后再试。");
+    } finally {
+      setTaskActionNo("");
+    }
+  }
+
+  async function deleteMerchantTask(taskNo) {
+    if (!taskNo) return;
+    if (!window.confirm("删除后订单将取消且无法恢复，确认删除吗？")) return;
+    setTaskActionNo(taskNo);
+    setTaskError("");
+    try {
+      await readJsonResponse(fetch(`/api/merchant/tasks/${encodeURIComponent(taskNo)}/delete`, { method: "POST" }));
+      await loadOverview().catch(() => {});
+      await loadTasks(taskList.page, { silent: true });
+    } catch (nextError) {
+      setTaskError(nextError.message || "删除订单失败，请稍后再试。");
+    } finally {
+      setTaskActionNo("");
+    }
+  }
+
+  async function submitRedemptionCodes() {
+    if (redemptionSubmitting) return;
+    const count = Math.min(Math.max(Math.trunc(Number(redemptionForm.count || 0)), 1), 20);
+    const coinBonus = Math.min(Math.max(Math.trunc(Number(redemptionForm.coinBonus || 0)), 1), 50);
+    setRedemptionSubmitting(true);
+    setRedemptionError("");
+    setRedemptionMessage("");
+    try {
+      const next = await readJsonResponse(fetch("/api/merchant/redemption-codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ count, coinBonus, prefix: redemptionForm.prefix })
+      }));
+      setRedemptionMessage(`已生成 ${next.inviteCodes?.length || count} 个兑换码，当前币余额 ${Number(next.merchantCoinBalance || 0)}。`);
+      await loadRedemptionCodes().catch(() => {});
+      await loadOverview().catch(() => {});
+    } catch (nextError) {
+      setRedemptionError(nextError.message || "生成兑换码失败，请稍后再试。");
+    } finally {
+      setRedemptionSubmitting(false);
+    }
+  }
+
+  async function voidRedemptionCode(item) {
+    if (!item?.id) return;
+    if (!window.confirm(`确认作废兑换码 ${item.code} 并退回 ${Number(item.coinBonus || 0)} 币吗？`)) return;
+    setRedemptionError("");
+    setRedemptionMessage("");
+    try {
+      const next = await readJsonResponse(fetch(`/api/merchant/redemption-codes/${encodeURIComponent(item.id)}`, { method: "DELETE" }));
+      setRedemptionMessage(`已作废 ${item.code}，当前币余额 ${Number(next.merchantCoinBalance || 0)}。`);
+      await loadRedemptionCodes().catch(() => {});
+      await loadOverview().catch(() => {});
+    } catch (nextError) {
+      setRedemptionError(nextError.message || "作废兑换码失败，请稍后再试。");
     }
   }
 
@@ -993,6 +1145,7 @@ function MerchantDashboardPage() {
         totalCount: Number(next.totalCount || 0),
         remainingCount: Number(next.remainingCount || 0),
         redeemedCount: Number(next.redeemedCount || 0),
+        merchantCoinBalance: Number(next.merchantCoinBalance || 0),
         items: Array.isArray(next.items) ? next.items : []
       });
     } catch (nextError) {
@@ -1142,15 +1295,17 @@ function MerchantDashboardPage() {
           ) : null}
 
           <section className="merchant-stat-grid is-two">
-            <article>
-              <span>今日收益</span>
-              <strong>{formatMerchantMoney(overview?.wallet?.todayIncomeCents)}</strong>
-            </article>
             <button className="merchant-stat-card is-wallet" onClick={openWallet} type="button">
-              <span>钱包</span>
-              <strong>{formatMerchantMoney(overview?.wallet?.balanceCents)}</strong>
-              <small>查看收益与提现流水</small>
+              <span>币余额</span>
+              <strong>{Number(overview?.coins?.balance || 0)}</strong>
+              <small>查看币流水 · 1 币生成 1 张</small>
             </button>
+            <article>
+              <span>累计购买金额</span>
+              <strong>{formatMerchantMoney(overview?.coins?.totalPurchaseCents)}</strong>
+              <small>向平台购买币的累计实付</small>
+            </article>
+            <button className="merchant-settings-button" disabled={coinPurchaseOpen} onClick={openCoinPurchase} type="button">购买币</button>
             <button className="merchant-stat-card is-redemption" onClick={openRedemptionCodes} type="button">
               <span>兑换码</span>
               <strong>{redemptionLoading && !redemption.totalCount ? "…" : redemption.remainingCount}</strong>
@@ -1171,7 +1326,7 @@ function MerchantDashboardPage() {
                 type="button"
               >{taskLoading ? "加载中" : "刷新"}</button>
             </div>
-            <p className="storage-note">按时间从近到远，结算单价 {formatMerchantMoney(overview?.wallet?.unitPriceCents)}/张，共 {taskList.total} 条任务。</p>
+            <p className="storage-note">按时间从近到远，共 {taskList.total} 条任务；线下收款的到店订单会显示「待店家收款」。</p>
             {taskError ? <p className="error-note">{taskError}</p> : null}
             {reprintMessage ? <p className="storage-note">{reprintMessage}</p> : null}
             {taskList.items.length ? (
@@ -1184,7 +1339,6 @@ function MerchantDashboardPage() {
                         <small>{task.taskType === "custom" ? `自定义打印 · ${task.imageCount}张图 · ${task.completedCopies}/${task.copies}份完成` : `任务 ${task.taskNo} · ${task.imageCount} 张 · 下单账号 ${task.buyerName}`}</small>
                       </div>
                       <div className="merchant-today-income">
-                        <span>{formatMerchantMoney(task.incomeCents)}</span>
                         <em className={`merchant-badge ${task.statusTone}`}>{task.statusLabel}</em>
                       </div>
                     </div>
@@ -1212,7 +1366,22 @@ function MerchantDashboardPage() {
                         ))}
                       </div>
                     ) : null}
-                    {task.images?.length && task.taskType !== "custom" ? (
+                    {task.isOfflinePending ? (
+                      <div className="merchant-task-actions">
+                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task.taskNo)} type="button">
+                          {taskActionNo === task.taskNo ? "处理中" : "确认收款并打印"}
+                        </button>
+                        <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
+                      </div>
+                    ) : task.canPrint ? (
+                      <div className="merchant-task-actions">
+                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task.taskNo)} type="button">
+                          {taskActionNo === task.taskNo ? "处理中" : "开始打印"}
+                        </button>
+                        <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
+                      </div>
+                    ) : null}
+                    {task.images?.length && task.taskType !== "custom" && !task.isOfflinePending ? (
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" onClick={() => openReprint(task)} type="button">再次打印</button>
                       </div>
@@ -1321,42 +1490,58 @@ function MerchantDashboardPage() {
         <div className="merchant-modal-backdrop" role="presentation" onClick={() => setWalletOpen(false)}>
           <div className="merchant-modal is-wallet" onClick={(event) => event.stopPropagation()}>
             <div className="merchant-card-head">
-              <h2>钱包</h2>
+              <h2>币账户</h2>
               <button className="merchant-settings-button" onClick={() => setWalletOpen(false)} type="button">关闭</button>
             </div>
             <div className="merchant-wallet-summary">
               <div>
-                <span>当前余额</span>
-                <strong>{formatMerchantMoney(wallet?.balanceCents)}</strong>
+                <span>币余额</span>
+                <strong>{Number(wallet?.balance || 0)}</strong>
               </div>
               <div>
-                <span>累计提现</span>
-                <strong>{formatMerchantMoney(wallet?.totalWithdrawnCents)}</strong>
+                <span>累计购买金额</span>
+                <strong>{formatMerchantMoney(wallet?.totalPurchaseCents)}</strong>
               </div>
             </div>
-            <p className="storage-note">结算单价 {formatMerchantMoney(wallet?.unitPriceCents)}/张，任务收益按张数 × 单价实时计算；流水展示最近 50 条任务收益与全部提现记录。</p>
+            <p className="storage-note">1 币生成 1 张图；购币、新客奖励代付、兑换码预扣与退回都会记录在这里。最近 20 条。</p>
             {walletError ? <p className="error-note">{walletError}</p> : null}
-            <h3 className="merchant-wallet-title">收益 / 提现流水</h3>
+            <h3 className="merchant-wallet-title">币流水</h3>
             {wallet?.entries?.length ? (
               <ul className="merchant-wallet-entries">
                 {wallet.entries.map((entry) => (
                   <li key={entry.id}>
                     <div>
-                      <strong>{entry.type === "withdrawal" ? "提现" : "任务收益"}</strong>
+                      <strong>{entry.label || entry.reason}</strong>
                       <small>{entry.note || formatMerchantTime(entry.createdAt)}</small>
                     </div>
-                    <span className={entry.amountCents >= 0 ? "is-income" : "is-withdrawal"}>
-                      {entry.amountCents >= 0 ? "+" : "-"}
-                      {formatMerchantMoney(Math.abs(entry.amountCents))}
+                    <span className={entry.delta >= 0 ? "is-income" : "is-withdrawal"}>
+                      {entry.delta >= 0 ? "+" : ""}
+                      {Number(entry.delta || 0)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="storage-note">还没有流水记录。任务收益结算后会显示在这里。</p>
+              <p className="storage-note">还没有币流水记录。</p>
             )}
           </div>
         </div>
+      ) : null}
+
+      {coinPurchaseOpen ? (
+        <CoinPurchaseModal
+          coinCount={coinPurchaseCount}
+          busy={coinPurchaseBusy}
+          error={coinPurchaseError}
+          payment={coinPurchasePayment}
+          purchase={coinPurchase}
+          unitPriceCents={coinPurchaseUnitPriceCents}
+          onClose={() => setCoinPurchaseOpen(false)}
+          onCountChange={setCoinPurchaseCount}
+          onRestart={resetCoinPurchase}
+          onRetry={() => prepareCoinPurchase(coinPurchase?.id)}
+          onSubmit={submitCoinPurchase}
+        />
       ) : null}
 
       {redemptionOpen ? (
@@ -1366,7 +1551,17 @@ function MerchantDashboardPage() {
               <h2>兑换码</h2>
               <button className="merchant-settings-button" onClick={() => setRedemptionOpen(false)} type="button">关闭</button>
             </div>
-            <p className="storage-note">共 {redemption.totalCount} 个，剩余 {redemption.remainingCount} 个可兑换。</p>
+            <p className="storage-note">共 {redemption.totalCount} 个，剩余 {redemption.remainingCount} 个可兑换；当前币余额 {Number(redemption.merchantCoinBalance || overview?.coins?.balance || 0)}。</p>
+            <div className="order-settings-fields">
+              <label className="field-label">生成数量（1–20）<input min="1" max="20" onChange={(event) => setRedemptionForm((current) => ({ ...current, count: event.target.value }))} type="number" value={redemptionForm.count} /></label>
+              <label className="field-label">每码币数（1–50）<input min="1" max="50" onChange={(event) => setRedemptionForm((current) => ({ ...current, coinBonus: event.target.value }))} type="number" value={redemptionForm.coinBonus} /></label>
+              <label className="field-label">前缀（可选）<input maxLength={8} onChange={(event) => setRedemptionForm((current) => ({ ...current, prefix: event.target.value.toUpperCase() }))} placeholder="如 SHOP" type="text" value={redemptionForm.prefix} /></label>
+              <button className="merchant-settings-button" disabled={redemptionSubmitting} onClick={submitRedemptionCodes} type="button">
+                {redemptionSubmitting ? "生成中" : "生成兑换码"}
+              </button>
+            </div>
+            <p className="storage-note">生成时按 数量 × 每码币数 从商户币余额预扣；未兑换的码可作废并退回。</p>
+            {redemptionMessage ? <p className="success-note">{redemptionMessage}</p> : null}
             {redemptionError ? <p className="error-note">{redemptionError}</p> : null}
             {redemptionLoading ? (
               <p className="storage-note">正在加载兑换码…</p>
@@ -1378,7 +1573,8 @@ function MerchantDashboardPage() {
                       <th>兑换码</th>
                       <th>币数量</th>
                       <th>复制</th>
-                      <th>是否已兑换</th>
+                      <th>状态</th>
+                      <th />
                     </tr>
                   </thead>
                   <tbody>
@@ -1395,6 +1591,11 @@ function MerchantDashboardPage() {
                           >{copiedCode === item.code ? "已复制" : "复制"}</button>
                         </td>
                         <td>{item.redeemed ? "已兑换" : "未兑换"}</td>
+                        <td>
+                          {item.canManage ? (
+                            <button className="danger-button" onClick={() => voidRedemptionCode(item)} type="button">作废退币</button>
+                          ) : null}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -4623,7 +4824,7 @@ function FridgeMagnetOrdersPage() {
                     {cover?.thumbnailUrl || cover?.imageUrl ? <img alt="订单冰箱贴缩略图" src={cover.thumbnailUrl || cover.imageUrl} /> : <span>冰箱贴</span>}
                   </span>
                   <span className="draw-card-order-list-summary">
-                    <strong>{formatCurrencyCents(Number(order.payableCents ?? order.totalCents ?? 0))}</strong>
+                    <strong>{isOfflineMerchantOnsiteOrder(order) ? "到店自取" : formatCurrencyCents(Number(order.payableCents ?? order.totalCents ?? 0))}</strong>
                     <small>{`订单号 ${order.orderNo}`}</small>
                     <em className={`task-status ${orderStatusTone(order.orderStatus)}`}>{getOrderPrimaryStatusLabel(order)}</em>
                   </span>
@@ -5334,10 +5535,6 @@ function DrawCardCheckoutPage() {
         setError("该店家尚未设置店名，请联系店家。");
         return;
       }
-      if (!deviceStatus.healthy) {
-        setError("当前设备异常，请提醒店家。");
-        return;
-      }
     }
     setIsSubmitting(true);
     setError("");
@@ -5605,24 +5802,23 @@ function DrawCardCheckoutPage() {
                           ? "正在检测设备状态…"
                           : deviceStatus.healthy
                             ? "当前设备正常，可提交制作"
-                            : "当前设备异常，请提醒店家"}
+                            : "设备当前离线，订单会排队，恢复后自动打印"}
                       </span>
                     </p>
                   </div>
                   <div className="draw-card-order-summary">
-                    <p>单价 {formatCurrencyCents(onsiteUnitPriceCents)} / 份</p>
                     <p>数量 {totalItemCount} 份</p>
-                    <strong>实付 {formatCurrencyCents(onsitePayableCents)}</strong>
+                    <p>实付金额由店家现场确认，提交订单后到店付款即可。</p>
                   </div>
                   <div className="card-actions">
                     <button
                       className="draw-card-primary"
-                      disabled={!onsiteEnabled || !storeOwnerContext?.accountId || !selectedJobIds.length || !totalItemCount || isSubmitting || !deviceStatus.healthy}
+                      disabled={!onsiteEnabled || !storeOwnerContext?.accountId || !selectedJobIds.length || !totalItemCount || isSubmitting}
                       onClick={handleSubmit}
                       type="button"
                     >
                       {isSubmitting ? <LoaderCircle className="spin" size={18} /> : null}
-                      <span>{isSubmitting ? "创建订单中" : `支付 ${formatCurrencyCents(onsitePayableCents)}，提交制作`}</span>
+                      <span>{isSubmitting ? "创建订单中" : "提交订单"}</span>
                     </button>
                   </div>
                   {error ? <p className="form-error">{error}</p> : null}
@@ -5822,7 +6018,7 @@ function FridgeMagnetOrderPage() {
   }, [isOnsiteOrder, order?.id, onsitePrintFinished, token]);
 
   useEffect(() => {
-    if (!order?.id || order.orderStatus !== "pending_payment" || orderConfig?.paymentMode !== "wechat") return undefined;
+    if (!order?.id || order.orderStatus !== "pending_payment" || orderConfig?.paymentMode !== "wechat" || isOfflineOnsiteOrder(order)) return undefined;
     const requestKey = `${order.id}:${payCode || "native"}`;
     if (paymentRequestRef.current === requestKey) return undefined;
     paymentRequestRef.current = requestKey;
@@ -5942,7 +6138,36 @@ function FridgeMagnetOrderPage() {
                 <p className="storage-note">支付成功后，订单状态会自动更新。</p>
               </article>
             ) : null}
-            {order.orderStatus === "pending_payment" && isManualPaymentOrder(order, orderConfig) ? (
+            {order.orderStatus === "pending_payment" && isOfflineOnsiteOrder(order) ? (
+              <article className="draw-observability-card">
+                <div className="draw-observability-head">
+                  <div className="draw-observability-main">
+                    <div className="task-meta-row">
+                      <strong>到店支付</strong>
+                      <span className="task-status queued">待店家收款</span>
+                    </div>
+                    <p className="storage-note">请到店向店家付款；付款后店家会在工作台开始制作。</p>
+                  </div>
+                </div>
+                <div className="draw-observability-grid">
+                  <div className="draw-observability-metric">
+                    <strong>订单号</strong>
+                    <span>{order.orderNo}</span>
+                  </div>
+                  <div className="draw-observability-metric">
+                    <strong>店名</strong>
+                    <span>{order.storeName || "到店自取"}</span>
+                  </div>
+                </div>
+                <div className="manual-payment-actions">
+                  <button className="secondary-button" onClick={handleCopyOrderNo} type="button">
+                    <Clipboard size={18} />
+                    <span>{orderCopied ? "订单号已复制" : "复制订单号"}</span>
+                  </button>
+                </div>
+              </article>
+            ) : null}
+            {order.orderStatus === "pending_payment" && !isOfflineOnsiteOrder(order) && isManualPaymentOrder(order, orderConfig) ? (
               <article className="draw-observability-card manual-payment-guide">
                 <div className="draw-observability-head">
                   <div className="draw-observability-main">
@@ -5980,9 +6205,10 @@ function FridgeMagnetOrderPage() {
                     <strong>{order.orderNo}</strong>
                     <span className={`task-status ${orderStatusTone(order.orderStatus)}`}>{getOrderPrimaryStatusLabel(order)}</span>
                   </div>
-                  <p className="storage-note">下单时间 {formatDateTime(order.createdAt)}，实付 {formatCurrencyCents(payableCents)}</p>
+                  <p className="storage-note">下单时间 {formatDateTime(order.createdAt)}{isOfflineMerchantOnsiteOrder(order) ? "" : `，实付 ${formatCurrencyCents(payableCents)}`}</p>
                 </div>
               </div>
+              {isOfflineMerchantOnsiteOrder(order) ? null : (
               <div className="draw-observability-grid">
                 <div className="draw-observability-metric">
                   <strong>商品小计</strong>
@@ -6000,6 +6226,7 @@ function FridgeMagnetOrderPage() {
                 <div className="draw-observability-metric"><strong>实体书兑换（册）</strong><span>{Math.max(0, Number(order.bodyBookPrintRedemptionCount || 0))}</span></div>
                 <div className="draw-observability-metric"><strong>实付金额</strong><span>{formatCurrencyCents(payableCents)}</span></div>
               </div>
+              )}
             </article>
 
             {isOnsiteOrder ? (
@@ -13435,6 +13662,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
   const [coinPurchaseUnitPriceCents, setCoinPurchaseUnitPriceCents] = useState(settings?.coinPurchaseUnitPriceCents || 100);
   const [beanPurchaseUnitPriceCents, setBeanPurchaseUnitPriceCents] = useState(settings?.beanPurchaseUnitPriceCents || 100);
   const [paymentMode, setPaymentMode] = useState(settings?.paymentMode || "wechat");
+  const [onsitePaymentMode, setOnsitePaymentMode] = useState(settings?.onsitePaymentMode || "offline");
   const [manualPaymentExpireDays, setManualPaymentExpireDays] = useState(settings?.manualPaymentExpireDays || 7);
   const [contactWechatId, setContactWechatId] = useState(settings?.contactWechatId || DEFAULT_CONTACT_WECHAT_ID);
   const [error, setError] = useState("");
@@ -13469,6 +13697,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
     setCoinPurchaseUnitPriceCents(settings?.coinPurchaseUnitPriceCents || 100);
     setBeanPurchaseUnitPriceCents(settings?.beanPurchaseUnitPriceCents || 100);
     setPaymentMode(settings?.paymentMode || "wechat");
+    setOnsitePaymentMode(settings?.onsitePaymentMode || "offline");
     setManualPaymentExpireDays(settings?.manualPaymentExpireDays || 7);
     setContactWechatId(settings?.contactWechatId || DEFAULT_CONTACT_WECHAT_ID);
   }, [settings]);
@@ -13551,6 +13780,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
         coinPurchaseUnitPriceCents,
         beanPurchaseUnitPriceCents,
         paymentMode,
+        onsitePaymentMode,
         manualPaymentExpireDays,
         contactWechatId
       });
@@ -13727,7 +13957,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
             </section>
             <section className="order-settings-group order-settings-payment-group">
               <div className="order-settings-group-head"><div><h4>支付与确认</h4><p>微信支付由回调更新订单；人工收款由管理员确认。</p></div></div>
-              <div className="order-settings-fields"><label className="field-label">支付方式<select onChange={(event) => setPaymentMode(event.target.value)} value={paymentMode}><option value="manual">人工收款码</option><option value="wechat">微信支付（JSAPI / Native）</option></select></label><label className="field-label">人工收款有效期（天）<input min="1" onChange={(event) => setManualPaymentExpireDays(Number(event.target.value) || 1)} type="number" value={manualPaymentExpireDays} /></label><label className="field-label">客服微信<input onChange={(event) => setContactWechatId(event.target.value)} type="text" value={contactWechatId} /></label></div>
+              <div className="order-settings-fields"><label className="field-label">支付方式<select onChange={(event) => setPaymentMode(event.target.value)} value={paymentMode}><option value="manual">人工收款码</option><option value="wechat">微信支付（JSAPI / Native）</option></select></label><label className="field-label">到店自取收款方式<select onChange={(event) => setOnsitePaymentMode(event.target.value)} value={onsitePaymentMode}><option value="offline">线下收款（店家工作台确认）</option><option value="wechat">线上微信支付</option></select></label><label className="field-label">人工收款有效期（天）<input min="1" onChange={(event) => setManualPaymentExpireDays(Number(event.target.value) || 1)} type="number" value={manualPaymentExpireDays} /></label><label className="field-label">客服微信<input onChange={(event) => setContactWechatId(event.target.value)} type="text" value={contactWechatId} /></label></div>
             </section>
             <div className="order-settings-save">
               <button className="secondary-button" disabled={isBusy} onClick={saveOrderSettings} type="button">
@@ -14391,7 +14621,7 @@ function StoreOwnerAdminPage() {
       </div>
       {search.trim() ? <div className="user-admin-table-wrap referral-table-wrap"><table className="user-admin-table"><thead><tr><th>匹配用户</th><th>注册信息</th><th>店名</th><th>店家微信号</th><th /></tr></thead><tbody>{candidates.map((user) => <tr key={user.id}><td><div className="user-admin-identity"><strong>{identity(user)}</strong><span>{user.email || "微信账户"}</span></div></td><td>{user.registeredAt ? formatDateTime(user.registeredAt) : "—"}</td><td><input className="field-inline-input" onChange={(event) => setStoreNameByCandidate((current) => ({ ...current, [user.id]: event.target.value }))} placeholder="输入店名（顾客可见）" value={storeNameByCandidate[user.id] || ""} /></td><td><input className="field-inline-input" onChange={(event) => setWechatByCandidate((current) => ({ ...current, [user.id]: event.target.value }))} placeholder="输入店家微信号" value={wechatByCandidate[user.id] || ""} /></td><td><button className="secondary-button" disabled={busy} onClick={() => addStoreOwner(user.id)} type="button">设为小画店家</button></td></tr>)}{!candidates.length ? <tr><td colSpan="5" className="order-table-empty">{hasSearched ? "未找到可加入的已注册用户。" : "点击“搜索用户”后显示匹配的已注册用户。"}</td></tr> : null}</tbody></table></div> : <p className="storage-note">输入昵称、邮箱或账户 ID 后搜索，再从匹配结果中设为小画店家。</p>}
       <div className="task-toolbar compact-toolbar"><div><p className="eyebrow">Current</p><h3>已加入的小画店家</h3></div></div>
-      <div className="user-admin-table-wrap referral-table-wrap"><table className="user-admin-table store-owner-table"><thead><tr><th>用户</th><th>店名</th><th>设备状态</th><th>今日任务</th><th>累计任务</th><th>累计收益</th><th>已提现</th><th>钱包金额</th><th>设为店家时间</th><th /></tr></thead><tbody>{storeOwners.map((user) => {
+      <div className="user-admin-table-wrap referral-table-wrap"><table className="user-admin-table store-owner-table"><thead><tr><th>用户</th><th>店名</th><th>设备状态</th><th>今日任务</th><th>累计任务</th><th>币余额</th><th>累计购买金额</th><th>设为店家时间</th><th /></tr></thead><tbody>{storeOwners.map((user) => {
         const merchantStats = user.merchantStats || {};
         return <tr key={user.id}>
           <td><div className="user-admin-identity"><strong>{identity(user)}</strong><span>{user.email || "微信账户"}</span></div></td>
@@ -14399,13 +14629,12 @@ function StoreOwnerAdminPage() {
           <td><span className={`merchant-badge ${merchantStats.deviceStatus === "在线" ? "is-online" : "is-offline"}`}>{merchantStats.deviceStatus || "未接入"}</span></td>
           <td>{Number(merchantStats.todayTasks || 0)}</td>
           <td>{Number(merchantStats.totalTasks || 0)}</td>
-          <td>{formatCurrencyCents(merchantStats.totalIncomeCents)}</td>
-          <td>{formatCurrencyCents(merchantStats.withdrawnCents)}</td>
-          <td>{formatCurrencyCents(merchantStats.balanceCents)}</td>
+          <td>{Number(merchantStats.coinBalance || 0)}</td>
+          <td>{formatCurrencyCents(merchantStats.totalCoinPurchaseCents)}</td>
           <td>{user.updatedAt ? formatDateTime(user.updatedAt) : "—"}</td>
           <td><div className="store-owner-wechat-value"><button className="maintenance-button" disabled={busy} onClick={() => openProfile(user)} type="button">信息维护</button><button className="danger-button" disabled={busy} onClick={() => removeStoreOwner(user.id)} type="button">移出店家</button></div></td>
         </tr>;
-      })}{!storeOwners.length ? <tr><td colSpan="10" className="order-table-empty">暂未设置小画店家。</td></tr> : null}</tbody></table></div>
+      })}{!storeOwners.length ? <tr><td colSpan="9" className="order-table-empty">暂未设置小画店家。</td></tr> : null}</tbody></table></div>
     </div>
 
     {profileFor ? <div className="referral-withdrawal-backdrop" role="presentation" onClick={() => setProfileFor(null)}>
@@ -16017,6 +16246,7 @@ function getAdminOrderPrimaryStatusLabel(order) {
 }
 
 function getOrderPrimaryStatusLabel(order) {
+  if (String(order?.orderStatus || "") === "pending_payment" && isOfflineOnsiteOrder(order)) return "待店家收款";
   if (String(order?.orderStatus || "") === "pending_payment" && isManualPaymentOrder(order)) return "待确认收款";
   return orderStatusLabel(String(order?.orderStatus || ""));
 }
@@ -16290,6 +16520,17 @@ function buildOrderDetailUrl(orderId, token = "", experienceType = "") {
 
 function isManualPaymentOrder(order, config) {
   return ["manual", "manual_collection"].includes(String(order?.lastPaymentChannel || "")) || String(config?.paymentMode || "") === "manual";
+}
+
+// 线下收款的到店订单：金额由店家现场决定，用户端不展示金额。
+function isOfflineMerchantOnsiteOrder(order) {
+  return String(order?.fulfillmentMode || "") === "onsite" &&
+    String(order?.lastPaymentChannel || "") === "offline_merchant";
+}
+
+// 到店线下收款订单：未付款前由店家在工作台收款并开始打印。
+function isOfflineOnsiteOrder(order) {
+  return isOfflineMerchantOnsiteOrder(order) && String(order?.paymentStatus || "") !== "paid";
 }
 
 function fillOrderAddressFromSaved(currentForm, account) {

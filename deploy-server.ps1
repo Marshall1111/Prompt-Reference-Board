@@ -1,4 +1,4 @@
-﻿﻿[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
   [string]$RemoteUser = "ubuntu",
   [string]$RemoteHost = "118.25.188.55",

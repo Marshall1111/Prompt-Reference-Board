@@ -1408,6 +1408,49 @@ export function createCommerceStore({ dbPath }) {
     };
   }
 
+  // 商户币账户间转账（新客奖励代付、兑换码预扣/退回）。调用方需已处于事务中。
+  function transferCreditsLocked({ fromAccountId, toAccountId, amount, reason = "merchant_transfer", referenceType = "merchant_transfer", referenceId = "", note = "" }) {
+    const fromId = String(fromAccountId || "");
+    const toId = String(toAccountId || "");
+    const safeAmount = Math.max(0, Math.trunc(Number(amount || 0)));
+    if (!fromId || !toId || fromId === toId || !safeAmount) return { ok: false, reason: "invalid" };
+    const from = readAccount(fromId);
+    const to = readAccount(toId);
+    if (!from || !to) return { ok: false, reason: "invalid" };
+    if (from.creditBalance < safeAmount) return { ok: false, reason: "insufficient" };
+    const refId = String(referenceId || randomUUID());
+    appendLedger(fromId, -safeAmount, { reason, referenceType, referenceId: refId, note });
+    appendLedger(toId, safeAmount, { reason, referenceType, referenceId: refId, note });
+    return { ok: true, from: readAccount(fromId), to: readAccount(toId) };
+  }
+
+  function transferCredits(options = {}) {
+    return withTransaction(db, () => transferCreditsLocked(options));
+  }
+
+  function refundCreditsFromAccount({ accountId, amount, reason = "merchant_refund", referenceType = "merchant_refund", referenceId = "", note = "" }) {
+    const safeAmount = Math.max(0, Math.trunc(Number(amount || 0)));
+    if (!safeAmount) return { ok: false, reason: "invalid" };
+    return withTransaction(db, () => ({
+      ok: true,
+      ...appendLedger(accountId, safeAmount, { reason, referenceType, referenceId: String(referenceId || randomUUID()), note })
+    }));
+  }
+
+  function chargeCreditsFromAccount({ accountId, amount, reason = "merchant_charge", referenceType = "merchant_charge", referenceId = "", note = "" }) {
+    const safeAmount = Math.max(0, Math.trunc(Number(amount || 0)));
+    if (!safeAmount) return { ok: false, reason: "invalid" };
+    try {
+      return withTransaction(db, () => ({
+        ok: true,
+        ...appendLedger(accountId, -safeAmount, { reason, referenceType, referenceId: String(referenceId || randomUUID()), note })
+      }));
+    } catch (error) {
+      if (error.code === "INSUFFICIENT_CREDITS") return { ok: false, reason: "insufficient" };
+      throw error;
+    }
+  }
+
   function appendReferralLedger(accountId, deltaCents, { reason, referenceType, referenceId, note = "", status = "available" } = {}) {
     const account = readAccount(accountId);
     if (!account) throw new Error("账户不存在。");
@@ -1562,11 +1605,14 @@ export function createCommerceStore({ dbPath }) {
     });
   }
 
-  function createOrGetWebAccount({ openId, visitorId, guestAccountId = "", nickname = "", avatarUrl = "", signupCredits = 5, signupBeans = 10 }) {
+  function createOrGetWebAccount({ openId, visitorId, guestAccountId = "", nickname = "", avatarUrl = "", signupCredits = 5, signupBeans = 10, clientIp = "", deviceId = "", signupFunderAccountId = "" }) {
     const normalizedOpenId = String(openId || "").trim();
     if (!normalizedOpenId) throw new Error("缺少微信用户标识。");
     const normalizedNickname = String(nickname || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 80);
     const normalizedAvatarUrl = String(avatarUrl || "").trim().slice(0, 500);
+    const normalizedIp = String(clientIp || "").trim();
+    const normalizedDeviceId = String(deviceId || "").trim();
+    const funderAccountId = String(signupFunderAccountId || "").trim();
     return withTransaction(db, () => {
       let account = readAccountByOpenId(normalizedOpenId);
       const now = nowIso();
@@ -1596,11 +1642,40 @@ export function createCommerceStore({ dbPath }) {
             VALUES (?, 'web_wechat', ?, 0, 0, NULL, ?, ?, ?, ?, ?, ?)
           `).run(id, normalizedOpenId, normalizedNickname, normalizedAvatarUrl, createdAt, createdAt, createdAt, createdAt);
           account = readAccount(id);
-          appendLedger(account.id, Math.max(0, Math.trunc(Number(signupCredits || 0))), {
-            reason: "signup_bonus",
-            referenceType: "account",
-            referenceId: account.id
-          });
+          const coinBonus = Math.max(0, Math.trunc(Number(signupCredits || 0)));
+          let signupCoins = coinBonus;
+          let funderGranted = false;
+          if (funderAccountId) {
+            const eligible = isSignupBonusEligible({ ip: normalizedIp, deviceId: normalizedDeviceId });
+            signupCoins = 0;
+            if (eligible && coinBonus > 0) {
+              const transfer = transferCreditsLocked({
+                fromAccountId: funderAccountId,
+                toAccountId: account.id,
+                amount: coinBonus,
+                reason: "merchant_signup_bonus",
+                referenceType: "signup_bonus",
+                referenceId: account.id,
+                note: "商户代付新客奖励"
+              });
+              funderGranted = transfer.ok;
+            }
+            if (funderGranted) {
+              recordSignupBonusGrant({
+                accountId: account.id,
+                visitorId,
+                ip: normalizedIp,
+                deviceId: normalizedDeviceId
+              });
+            }
+          }
+          if (!funderGranted) {
+            appendLedger(account.id, signupCoins, {
+              reason: "signup_bonus",
+              referenceType: "account",
+              referenceId: account.id
+            });
+          }
           appendBeanLedger(account.id, Math.max(0, Math.trunc(Number(signupBeans || 0))), {
             reason: "signup_bonus",
             referenceType: "account",
@@ -1629,11 +1704,12 @@ export function createCommerceStore({ dbPath }) {
     return readAccount(account.id);
   }
 
-  function createOrGetBrowserAccount({ visitorId, signupCredits = 5, signupBeans = 10, clientIp = "", deviceId = "" }) {
+  function createOrGetBrowserAccount({ visitorId, signupCredits = 5, signupBeans = 10, clientIp = "", deviceId = "", signupFunderAccountId = "" }) {
     const normalizedVisitorId = String(visitorId || "").trim();
     if (!normalizedVisitorId) throw new Error("缺少访客标识。");
     const normalizedIp = String(clientIp || "").trim();
     const normalizedDeviceId = String(deviceId || "").trim();
+    const funderAccountId = String(signupFunderAccountId || "").trim();
     return withTransaction(db, () => {
       let account = readAccountByOpenIdStatement.get("browser_guest", normalizedVisitorId);
       if (!account) {
@@ -1653,17 +1729,33 @@ export function createCommerceStore({ dbPath }) {
           VALUES (?, 'browser_guest', ?, 0, 0, NULL, ?, ?)
         `).run(id, normalizedVisitorId, createdAt, createdAt);
         account = readAccount(id);
-        appendLedger(account.id, eligible ? Math.max(0, Math.trunc(Number(signupCredits || 0))) : 0, {
-          reason: "signup_bonus",
-          referenceType: "account",
-          referenceId: account.id
-        });
+        const coinBonus = eligible ? Math.max(0, Math.trunc(Number(signupCredits || 0))) : 0;
+        let funderGranted = false;
+        if (funderAccountId && coinBonus > 0) {
+          const transfer = transferCreditsLocked({
+            fromAccountId: funderAccountId,
+            toAccountId: account.id,
+            amount: coinBonus,
+            reason: "merchant_signup_bonus",
+            referenceType: "signup_bonus",
+            referenceId: account.id,
+            note: "商户代付新客奖励"
+          });
+          funderGranted = transfer.ok;
+        }
+        if (!funderGranted) {
+          appendLedger(account.id, funderAccountId ? 0 : coinBonus, {
+            reason: "signup_bonus",
+            referenceType: "account",
+            referenceId: account.id
+          });
+        }
         appendBeanLedger(account.id, eligible ? Math.max(0, Math.trunc(Number(signupBeans || 0))) : 0, {
           reason: "signup_bonus",
           referenceType: "account",
           referenceId: account.id
         });
-        if (eligible) {
+        if (eligible && (!funderAccountId || funderGranted)) {
           recordSignupBonusGrant({
             accountId: account.id,
             visitorId: normalizedVisitorId,
@@ -2807,6 +2899,10 @@ export function createCommerceStore({ dbPath }) {
     hidePaymentIntentForUser,
     debitCredits,
     debitBeans,
+    transferCredits,
+    chargeCreditsFromAccount,
+    refundCreditsFromAccount,
+    getPaidCoinPurchaseCents,
     debitCreditsForGenerationJobs,
     refundCreditsForGenerationJobs,
     debitBeansForGenerationJobs,

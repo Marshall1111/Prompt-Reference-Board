@@ -126,6 +126,8 @@ const DEFAULT_REFERRAL_STANDARD_RATE_BPS = 2000;
 const DEFAULT_REFERRAL_INFLUENCER_RATE_BPS = 2000;
 const DEFAULT_FREE_SHIPPING_ITEM_COUNT = 2;
 const DEFAULT_ORDER_PAYMENT_MODE = "manual";
+const DEFAULT_ONSITE_PAYMENT_MODE = "offline";
+const ONSITE_PAYMENT_MODE_VALUES = new Set(["wechat", "offline"]);
 const DEFAULT_MANUAL_PAYMENT_EXPIRE_DAYS = 7;
 const DEFAULT_CONTACT_WECHAT_ID = "PetPaint";
 const WEB_SIGNUP_CREDITS = 5;
@@ -1387,14 +1389,25 @@ function toMerchantTask(order, unitPriceCents = 0) {
     quantity: Number(item?.quantity || 1),
     originalUrl: item?.jobId ? `/api/merchant/jobs/${encodeURIComponent(item.jobId)}/original` : ""
   }));
+  const paymentStatus = String(order?.paymentStatus || "");
+  const lastPaymentChannel = String(order?.lastPaymentChannel || "");
+  const fulfillmentMode = normalizeOrderFulfillmentMode(order?.fulfillmentMode);
+  const cancelled = String(order?.fulfillmentStatus || "") === "cancelled";
+  const isOfflinePending = paymentStatus !== "paid" && lastPaymentChannel === "offline_merchant" && fulfillmentMode === "onsite";
   return {
     taskNo,
     experienceType: normalizePublicExperienceType(order?.experienceType),
     buyerName: String(order?.buyerName || "访客"),
     imageCount,
     status: String(order?.fulfillmentStatus || "new"),
-    statusLabel: status.label,
-    statusTone: status.tone,
+    statusLabel: isOfflinePending ? "待店家收款" : status.label,
+    statusTone: isOfflinePending ? "is-pending" : status.tone,
+    paymentStatus,
+    lastPaymentChannel,
+    fulfillmentMode,
+    isOfflinePending,
+    canPrint: !cancelled && !printJob && fulfillmentMode === "onsite",
+    canDelete: !cancelled && !printJob && fulfillmentMode === "onsite",
     printJobId: printJob ? Number(printJob.id) : null,
     canRetry: printJob?.status === "failed",
     printError: String(printJob?.errorMessage || ""),
@@ -1484,6 +1497,11 @@ app.get("/api/merchant/overview", async (req, res, next) => {
         wechatId: account.storeWechatId || ""
       },
       stats,
+      // 商户币账户：1 币 = 生成 1 张图，商户购币走普通用户购币通道。
+      coins: {
+        balance: Number(account.creditBalance || 0),
+        totalPurchaseCents: commerceStore.getPaidCoinPurchaseCents(account.id)
+      },
       wallet: {
         balanceCents: earnings.balanceCents,
         todayIncomeCents: earnings.todayIncomeCents,
@@ -1524,6 +1542,41 @@ app.get("/api/merchant/overview", async (req, res, next) => {
   }
 });
 
+// 商户币流水：购币到账、新客奖励代付、兑换码预扣/退回。
+app.get("/api/merchant/coin-ledger", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const limit = Math.min(Math.max(Number(req.query?.limit || 20), 1), 100);
+    const reasonLabels = {
+      coin_purchase: "购买币到账",
+      signup_bonus: "新客奖励",
+      merchant_signup_bonus: "代付新客奖励",
+      merchant_redemption_escrow: "兑换码预扣",
+      merchant_redemption_refund: "兑换码退回",
+      coin_purchase_refund: "购币退款回收",
+      admin_adjust: "管理员调整",
+      admin_adjustment: "管理员调整",
+      admin_grant: "管理员补币"
+    };
+    const entries = commerceStore.listCreditLedger(account.id, limit).map((entry) => ({
+      id: entry.id,
+      delta: entry.delta,
+      balanceAfter: entry.balanceAfter,
+      reason: entry.reason,
+      label: reasonLabels[entry.reason] || entry.note || entry.reason,
+      note: entry.note,
+      createdAt: entry.createdAt
+    }));
+    res.json({
+      balance: Number(account.creditBalance || 0),
+      totalPurchaseCents: commerceStore.getPaidCoinPurchaseCents(account.id),
+      entries
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // 商户工作台兑换码：只返回后台创建时绑定到当前店家的兑换码。
 // 已兑换的兑换码仍保留在列表中，前端置灰并禁用复制。
 app.get("/api/merchant/redemption-codes", async (req, res, next) => {
@@ -1540,14 +1593,90 @@ app.get("/api/merchant/redemption-codes", async (req, res, next) => {
       redeemed: invite.redeemedCount >= invite.maxRedemptions,
       redeemedCount: invite.redeemedCount,
       remainingRedemptions: Math.max(0, invite.maxRedemptions - invite.redeemedCount),
+      funderAccountId: invite.funderAccountId,
+      funderName: invite.funderName,
+      // 只有商户自己出资且未兑换的码可以作废退币。
+      canManage: invite.funderAccountId === account.id && invite.redeemedCount === 0,
       createdAt: invite.createdAt
     }));
     res.json({
       totalCount: items.length,
       remainingCount: items.filter((item) => item.remainingRedemptions > 0).length,
       redeemedCount: items.filter((item) => item.redeemed).length,
+      merchantCoinBalance: Number(account.creditBalance || 0),
       items
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 商户生成币兑换码：创建时从商户币池预扣，用户兑换后直接得币。
+app.post("/api/merchant/redemption-codes", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const count = Math.min(Math.max(Math.trunc(Number(req.body?.count || 1)), 1), 20);
+    const coinBonus = Math.min(Math.max(Math.trunc(Number(req.body?.coinBonus || 0)), 1), 50);
+    const prefix = String(req.body?.prefix || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 8);
+    const totalCoins = count * coinBonus;
+    if (Number(account.creditBalance || 0) < totalCoins) {
+      throw createHttpError(400, "商户币不足，请先向平台购买。");
+    }
+    const batchId = randomUUID();
+    const funderName = String(account.storeName || "").trim() || getAccountDisplayName(account);
+    const charged = commerceStore.chargeCreditsFromAccount({
+      accountId: account.id,
+      amount: totalCoins,
+      reason: "merchant_redemption_escrow",
+      referenceType: "redemption_escrow",
+      referenceId: batchId,
+      note: `生成 ${count} 个兑换码，每个 ${coinBonus} 币`
+    });
+    if (!charged.ok) throw createHttpError(400, "商户币不足，请先向平台购买。");
+    try {
+      const created = await createInviteCodes(count, prefix, coinBonus, 0, 0, 0, 0, 0, account.id, funderName, account.id, funderName, batchId);
+      const latest = commerceStore.readAccount(account.id);
+      res.status(201).json({
+        inviteCodes: created.map(toPublicInviteCode),
+        merchantCoinBalance: Number(latest?.creditBalance || 0)
+      });
+    } catch (error) {
+      commerceStore.refundCreditsFromAccount({
+        accountId: account.id,
+        amount: totalCoins,
+        reason: "merchant_redemption_refund",
+        referenceType: "redemption_escrow_reversal",
+        referenceId: batchId,
+        note: "兑换码创建失败，退回预扣币"
+      });
+      throw error;
+    }
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.delete("/api/merchant/redemption-codes/:id", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const inviteCodes = await readInviteCodes();
+    const invite = inviteCodes.find((item) => item.id === req.params.id);
+    if (!invite) throw createHttpError(404, "兑换码不存在。");
+    if (invite.funderAccountId !== account.id) throw createHttpError(403, "该兑换码不是你的店铺生成的。");
+    if (invite.redeemedCount >= invite.maxRedemptions) {
+      throw createHttpError(409, "兑换码已被使用，不能作废。");
+    }
+    await updateInviteCode(invite.id, { enabled: false });
+    commerceStore.refundCreditsFromAccount({
+      accountId: account.id,
+      amount: invite.coinBonus,
+      reason: "merchant_redemption_refund",
+      referenceType: "redemption_refund",
+      referenceId: invite.id,
+      note: `作废兑换码 ${invite.code}，退回 ${invite.coinBonus} 币`
+    });
+    const latest = commerceStore.readAccount(account.id);
+    res.json({ success: true, merchantCoinBalance: Number(latest?.creditBalance || 0) });
   } catch (error) {
     next(error);
   }
@@ -1613,7 +1742,8 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
       visitorIds,
       paidFrom: todayOnly ? getShanghaiDayStartIso() : "",
       page: req.query?.page,
-      limit
+      limit,
+      includePending: true
     });
     const unitPriceCents = resolveMerchantUnitPriceCents((await readMerchantSettingsMap())[account.id]);
     res.json({
@@ -1716,6 +1846,89 @@ app.post("/api/merchant/tasks/:taskNo/reprint", async (req, res, next) => {
   }
 });
 
+// 店家确认线下收款并开始打印：标记已收款后立即创建打印任务（设备离线则排队）。
+app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const order = orderStore.readOrderByNo(String(req.params.taskNo || "").trim());
+    if (!order) throw createHttpError(404, "任务不存在。");
+    const visitorIds = await listStoreOwnerVisitorIds(account.id);
+    const owned = visitorIds.includes(String(order.visitorId || "")) ||
+      String(order.storeOwnerAccountId || "") === account.id;
+    if (!owned) throw createHttpError(403, "该任务不属于你的店铺。");
+    if (normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") {
+      throw createHttpError(400, "只有到店订单可以确认收款并打印。");
+    }
+    if (String(order.fulfillmentStatus || "") === "cancelled") throw createHttpError(409, "订单已取消，不能打印。");
+    const existingJob = printStore.findPrintJobByOrder(order.id);
+    if (existingJob) return res.json({ job: existingJob, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+
+    let printableOrder = order;
+    if (order.paymentStatus !== "paid") {
+      const paidAt = new Date().toISOString();
+      printableOrder = orderStore.updateOrderAndAppendEvent(order.id, {
+        paymentStatus: "paid",
+        fulfillmentStatus: "new",
+        lastPaymentChannel: "offline_merchant",
+        lastPaymentError: "",
+        paidAt
+      }, {
+        eventType: "merchant_offline_collection",
+        eventId: `${order.id}:merchant_offline_collection`,
+        success: true,
+        payload: { mode: "offline", confirmedBy: "merchant", storeOwnerAccountId: account.id }
+      });
+      queueOrderOriginalImageBundle(printableOrder);
+    }
+
+    const device = printStore.findPrintDeviceByStoreOwner(account.id);
+    if (!device) throw createHttpError(409, "请先绑定打印设备。");
+    const originals = collectOrderOriginalImages(printableOrder);
+    const imageUrls = originals.length ? originals : collectOrderGeneratedImages(printableOrder);
+    if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
+    const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
+    res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 店家删除尚未打印的到店订单；已提交打印的任务不能删除。
+app.post("/api/merchant/tasks/:taskNo/delete", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const order = orderStore.readOrderByNo(String(req.params.taskNo || "").trim());
+    if (!order) throw createHttpError(404, "任务不存在。");
+    const visitorIds = await listStoreOwnerVisitorIds(account.id);
+    const owned = visitorIds.includes(String(order.visitorId || "")) ||
+      String(order.storeOwnerAccountId || "") === account.id;
+    if (!owned) throw createHttpError(403, "该任务不属于你的店铺。");
+    if (normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") {
+      throw createHttpError(400, "只有到店订单可以在工作台删除。");
+    }
+    if (String(order.fulfillmentStatus || "") === "cancelled") {
+      return res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+    }
+    if (printStore.findPrintJobByOrder(order.id)) {
+      throw createHttpError(409, "已提交打印，不能删除。");
+    }
+    const cancelledAt = new Date().toISOString();
+    const cancelled = orderStore.updateOrderAndAppendEvent(order.id, {
+      fulfillmentStatus: "cancelled",
+      paymentStatus: order.paymentStatus === "unpaid" ? "expired" : order.paymentStatus,
+      cancelledAt
+    }, {
+      eventType: "merchant_order_cancelled",
+      eventId: `${order.id}:merchant_order_cancelled`,
+      success: true,
+      payload: { cancelledBy: "merchant", storeOwnerAccountId: account.id }
+    });
+    res.json({ order: toPublicOrder(cancelled) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/merchant/jobs/:jobId/original", async (req, res, next) => {
   try {
     // 客户已支付的订单，商家同样可以下载原图；未支付则拒绝。
@@ -1812,6 +2025,7 @@ app.get("/api/auth/wechat/callback", async (req, res, next) => {
     if (!code) throw createHttpError(400, "微信授权未返回 code。", "微信登录未完成，请重试。");
     const profile = await fetchWechatWebUserProfile(code);
     const guestAccountId = req.webAccount && !req.webAccount.isRegistered ? req.webAccount.id : "";
+    const signupStoreOwner = getActiveVisitorStoreOwner(await getVisitorState(req));
     const account = commerceStore.createOrGetWebAccount({
       openId: profile.openId,
       visitorId: req.visitorId,
@@ -1819,7 +2033,10 @@ app.get("/api/auth/wechat/callback", async (req, res, next) => {
       nickname: profile.nickname,
       avatarUrl: profile.avatarUrl,
       signupCredits: WEB_SIGNUP_CREDITS,
-      signupBeans: WEB_SIGNUP_BEANS
+      signupBeans: WEB_SIGNUP_BEANS,
+      clientIp: req.webClientIp || getClientIp(req),
+      deviceId: req.webDeviceId || "",
+      signupFunderAccountId: signupStoreOwner?.storeOwnerAccountId || ""
     });
     if (account.accountStatus === "disabled") throw createHttpError(403, "该账户已被禁用，请联系管理员。");
     commerceStore.markReferralRegistered(account.id);
@@ -2035,6 +2252,7 @@ app.post("/api/auth/miniprogram/login", async (req, res, next) => {
     const requestedAvatarUrl = String(req.body?.avatarUrl || "").trim();
     const avatarUrl = isTrustedWechatAvatarUrl(requestedAvatarUrl) ? requestedAvatarUrl : "";
     const existingAccount = commerceStore.readAccountByOpenId(identity.openId);
+    const signupStoreOwner = getActiveVisitorStoreOwner(await getVisitorState(req));
     const account = commerceStore.createOrGetWebAccount({
       openId: identity.openId,
       visitorId: req.visitorId,
@@ -2042,7 +2260,10 @@ app.post("/api/auth/miniprogram/login", async (req, res, next) => {
       nickname,
       avatarUrl,
       signupCredits: WEB_SIGNUP_CREDITS,
-      signupBeans: WEB_SIGNUP_BEANS
+      signupBeans: WEB_SIGNUP_BEANS,
+      clientIp: req.webClientIp || getClientIp(req),
+      deviceId: req.webDeviceId || "",
+      signupFunderAccountId: signupStoreOwner?.storeOwnerAccountId || ""
     });
     if (account.accountStatus === "disabled") throw createHttpError(403, "该账户已被禁用，请联系管理员。");
     const inviteToken = String(req.body?.invite || "").trim();
@@ -2441,11 +2662,11 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
       }
       onsiteStoreName = String(onsiteStoreOwner.storeOwnerName || "").trim();
       if (!onsiteStoreName) throw createHttpError(409, "该店家尚未设置店名，请联系店家。");
-      const onsiteDevice = printStore.findPrintDeviceByStoreOwner(onsiteStoreOwner.storeOwnerAccountId);
-      if (!resolveDeviceHealth(onsiteDevice).healthy) {
-        throw createHttpError(409, "当前设备异常，请提醒店家。");
-      }
+      // 设备在线状态只用于展示和打印队列兜底，不再阻塞下单。
     }
+
+    // 到店自取默认线下收款：不创建微信支付单，订单进入店家待收款/待打印。
+    const offlineOnsite = isOnsite && pricing.onsite?.paymentMode === "offline";
 
     const requestedItems = normalizeRequestedOrderItems(req.body || {});
     const jobIds = requestedItems.map((item) => item.jobId);
@@ -2493,7 +2714,8 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
     const now = new Date();
     const createdAt = now.toISOString();
     const paymentMode = normalizeOrderPaymentMode(pricing.paymentMode);
-    const expiresAt = new Date(now.getTime() + getOrderExpireMs(pricing)).toISOString();
+    // 线下收款的到店订单不自动过期，由店家删除或顾客自行取消。
+    const expiresAt = offlineOnsite ? null : new Date(now.getTime() + getOrderExpireMs(pricing)).toISOString();
     const orderId = randomUUID();
     const storedOrderItems = await buildStoredOrderItems({
       orderId,
@@ -2550,7 +2772,7 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
         wechatOpenId: "",
         wechatTransactionId: usesFridgeRedemption ? `REDEMPTION-${orderId}` : "",
         outTradeNo: generateWechatOutTradeNo("FM"),
-        lastPaymentChannel: usesFridgeRedemption ? "redemption_code" : (paymentMode === "manual" ? "manual_collection" : ""),
+        lastPaymentChannel: usesFridgeRedemption ? "redemption_code" : (offlineOnsite ? "offline_merchant" : (paymentMode === "manual" ? "manual_collection" : "")),
         lastPaymentError: "",
         expiresAt,
         paidAt: usesFridgeRedemption ? createdAt : null,
@@ -2603,6 +2825,13 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
       });
     }
 
+    if (offlineOnsite) {
+      return res.status(201).json({
+        order: toPublicOrder(created, { includeToken: true }),
+        payment: { status: "offline_pending", mode: "offline", expiresAt: null }
+      });
+    }
+
     const paymentIntent = commerceStore.createPaymentIntent({
       accountId: req.webAccount.id,
       outTradeNo: created.outTradeNo,
@@ -2632,6 +2861,9 @@ app.post("/api/orders/:orderId/pay", requireWebAccount, async (req, res, next) =
     }
     if (order.paymentStatus === "expired") throw createHttpError(409, "订单已过期，请重新下单。");
     if (order.paymentStatus !== "unpaid") throw createHttpError(409, "当前订单无法继续支付。");
+    if (String(order.lastPaymentChannel || "") === "offline_merchant") {
+      throw createHttpError(409, "到店订单由店家线下收款，无法在线支付。");
+    }
     const settings = await readAppSettings();
     const pricing = getOrderPricingSnapshot(settings);
     const intent = commerceStore.readPaymentIntentByOutTradeNo(order.outTradeNo);
@@ -5188,22 +5420,13 @@ app.delete("/api/admin/referrals/influencers/:accountId", requireAdmin, (req, re
 
 app.get("/api/admin/store-owners", requireAdmin, async (req, res, next) => {
   try {
-    // 商户列表附带经营数据：任务数、收益、提现与钱包余额（收益 = 已支付任务张数 × 单价）。
+    // 商户列表经营数据：设备状态、任务数、币余额与累计购买金额。
     const accounts = commerceStore.listStoreOwners();
     const todayStart = getShanghaiDayStartIso();
-    const settingsMap = await readMerchantSettingsMap();
-    const walletsMap = await readMerchantWalletsMap();
     const storeOwners = [];
     for (const account of accounts) {
       const visitorIds = await listStoreOwnerVisitorIds(account.id);
       const stats = orderStore.summarizeTasksForVisitors({ visitorIds, todayStart });
-      const unitPriceCents = resolveMerchantUnitPriceCents(settingsMap[account.id]);
-      const earnings = summarizeMerchantEarnings({
-        totalImages: stats.totalImages,
-        todayImages: stats.todayImages,
-        unitPriceCents,
-        wallet: walletsMap[account.id]
-      });
       const storeDevice = printStore.findPrintDeviceByStoreOwner(account.id);
       const storeDeviceHealth = resolveDeviceHealth(storeDevice);
       storeOwners.push({
@@ -5212,10 +5435,8 @@ app.get("/api/admin/store-owners", requireAdmin, async (req, res, next) => {
           deviceStatus: storeDeviceHealth.healthy ? "在线" : "异常",
           todayTasks: stats.todayTasks,
           totalTasks: stats.totalTasks,
-          totalIncomeCents: earnings.totalIncomeCents,
-          withdrawnCents: earnings.totalWithdrawnCents,
-          balanceCents: earnings.balanceCents,
-          unitPriceCents
+          coinBalance: Number(account.creditBalance || 0),
+          totalCoinPurchaseCents: commerceStore.getPaidCoinPurchaseCents(account.id)
         },
         staff: commerceStore.listStoreStaff(account.id).map(toPublicAdminUser)
       });
@@ -6585,6 +6806,9 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
       paymentMode: req.body?.paymentMode !== undefined
         ? normalizeOrderPaymentMode(req.body?.paymentMode)
         : current.paymentMode,
+      onsitePaymentMode: req.body?.onsitePaymentMode !== undefined
+        ? normalizeOnsitePaymentMode(req.body?.onsitePaymentMode)
+        : current.onsitePaymentMode,
       manualPaymentExpireDays: req.body?.manualPaymentExpireDays !== undefined
         ? normalizeManualPaymentExpireDays(req.body?.manualPaymentExpireDays)
         : current.manualPaymentExpireDays,
@@ -7441,12 +7665,16 @@ async function webAccountSessionMiddleware(req, res, next) {
       const looksLikeBot = /\b(bot|crawler|spider|scrapy|curl|wget|python-requests|headless|slurp|bingpreview|facebookexternalhit|semrush|ahrefs|bytespider|yandex|baiduspider|petalbot|gptbot|claudebot|ccbot)\b/.test(userAgent);
       if (looksLikeBot) return null;
       const settings = await readAppSettings();
+      // 扫码进入的访客：新客奖励由绑定商户代付；未绑定商户仍由平台出资。
+      const visitorState = await getVisitorState(req);
+      const signupStoreOwner = getActiveVisitorStoreOwner(visitorState);
       req.webAccount = commerceStore.createOrGetBrowserAccount({
         visitorId: req.visitorId,
         signupCredits: settings.defaultCoinBonus,
         signupBeans: settings.defaultBeanBonus,
         clientIp: req.webClientIp,
-        deviceId: req.webDeviceId
+        deviceId: req.webDeviceId,
+        signupFunderAccountId: signupStoreOwner?.storeOwnerAccountId || ""
       });
       setWebAccountCookie(req, res, req.webAccount.id);
       return req.webAccount;
@@ -8046,6 +8274,7 @@ function normalizeAppSettings(settings) {
     bodyBookPriceCents: normalizeMoneyCents(settings?.bodyBookPriceCents, DEFAULT_BODY_BOOK_PRICE_CENTS),
     bodyBookShippingFeeCents: normalizeMoneyCents(settings?.bodyBookShippingFeeCents, DEFAULT_BODY_BOOK_SHIPPING_FEE_CENTS),
     paymentMode: normalizeOrderPaymentMode(settings?.paymentMode),
+    onsitePaymentMode: normalizeOnsitePaymentMode(settings?.onsitePaymentMode),
     manualPaymentExpireDays: normalizeManualPaymentExpireDays(settings?.manualPaymentExpireDays),
     contactWechatId: normalizeContactWechatId(settings?.contactWechatId)
   };
@@ -8511,6 +8740,12 @@ function normalizeMoneyCents(value, fallback) {
 function normalizeOrderPaymentMode(value) {
   const next = String(value || DEFAULT_ORDER_PAYMENT_MODE).trim();
   return ORDER_PAYMENT_MODE_VALUES.has(next) ? next : DEFAULT_ORDER_PAYMENT_MODE;
+}
+
+// 到店自取默认由店家线下收款，不再创建微信支付单；需要线上支付时单独切回 wechat。
+function normalizeOnsitePaymentMode(value) {
+  const next = String(value || DEFAULT_ONSITE_PAYMENT_MODE).trim();
+  return ONSITE_PAYMENT_MODE_VALUES.has(next) ? next : DEFAULT_ONSITE_PAYMENT_MODE;
 }
 
 function normalizeManualPaymentExpireDays(value) {
@@ -10339,7 +10574,7 @@ function getOrderPricingSnapshot(settings) {
     onsite: {
       enabled: safeSettings.onsiteUnitPriceCents > 0,
       unitPriceCents: safeSettings.onsiteUnitPriceCents,
-      paymentMode: safeSettings.paymentMode
+      paymentMode: safeSettings.onsitePaymentMode
     },
     bodyBook: {
       enabled: safeSettings.bodyBookOrderingEnabled === true && safeSettings.bodyBookPriceCents > 0,
@@ -12654,6 +12889,8 @@ function collectOrderOriginalImages(order) {
 
 function enqueueOnsitePrintJob(order) {
   if (!order || normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") return null;
+  // 线下收款的到店订单由店家在工作台确认收款后手动入队，支付回调不自动打印。
+  if (String(order.lastPaymentChannel || "") === "offline_merchant" && order.paymentStatus !== "paid") return null;
   try {
     if (printStore.findPrintJobByOrder(order.id)) return null;
     const originals = collectOrderOriginalImages(order);
@@ -12851,6 +13088,10 @@ function normalizeInviteCode(inviteCode) {
     originalDownloadAllowanceCount: normalizeRedemptionEntitlementCount(inviteCode?.originalDownloadAllowanceCount),
     storeOwnerAccountId: String(inviteCode?.storeOwnerAccountId || ""),
     storeOwnerName: String(inviteCode?.storeOwnerName || ""),
+    // 商户自行生成的兑换码会记录出资商户和批次，用于作废退币。
+    funderAccountId: String(inviteCode?.funderAccountId || ""),
+    funderName: String(inviteCode?.funderName || ""),
+    batchId: String(inviteCode?.batchId || ""),
     redeemedCount: Math.max(0, Number(inviteCode?.redeemedCount || 0)),
     redeemedByVisitorIds: Array.isArray(inviteCode?.redeemedByVisitorIds) ? inviteCode.redeemedByVisitorIds.map(String) : [],
     redeemedByAccountIds: Array.isArray(inviteCode?.redeemedByAccountIds) ? inviteCode.redeemedByAccountIds.map(String) : [],
@@ -12874,6 +13115,9 @@ function toPublicInviteCode(inviteCode) {
     originalDownloadAllowanceCount: safeInvite.originalDownloadAllowanceCount,
     storeOwnerAccountId: safeInvite.storeOwnerAccountId,
     storeOwnerName: safeInvite.storeOwnerName,
+    funderAccountId: safeInvite.funderAccountId,
+    funderName: safeInvite.funderName,
+    batchId: safeInvite.batchId,
     redeemedCount: safeInvite.redeemedCount,
     remainingRedemptions: Math.max(0, safeInvite.maxRedemptions - safeInvite.redeemedCount),
     createdAt: safeInvite.createdAt,
@@ -12886,7 +13130,7 @@ function normalizeRedemptionEntitlementCount(value) {
   return Number.isFinite(normalized) ? Math.min(Math.max(normalized, 0), 999) : 0;
 }
 
-async function createInviteCodes(count, prefix = "", coinBonus = 5, beanBonus = 10, fridgeMagnetItemCount = 0, bodyBookPrintCount = 0, originalDownloadAllowanceCount = 0, bodyBookCouponCents = 0, storeOwnerAccountId = "", storeOwnerName = "") {
+async function createInviteCodes(count, prefix = "", coinBonus = 5, beanBonus = 10, fridgeMagnetItemCount = 0, bodyBookPrintCount = 0, originalDownloadAllowanceCount = 0, bodyBookCouponCents = 0, storeOwnerAccountId = "", storeOwnerName = "", funderAccountId = "", funderName = "", batchId = "") {
   const inviteCodes = await readInviteCodes();
   const now = new Date().toISOString();
   const created = Array.from({ length: count }, () => normalizeInviteCode({
@@ -12902,6 +13146,9 @@ async function createInviteCodes(count, prefix = "", coinBonus = 5, beanBonus = 
     originalDownloadAllowanceCount,
     storeOwnerAccountId,
     storeOwnerName,
+    funderAccountId,
+    funderName,
+    batchId,
     redeemedCount: 0,
     redeemedByVisitorIds: [],
     redeemedByAccountIds: [],

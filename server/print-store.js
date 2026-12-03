@@ -681,10 +681,14 @@ export function createPrintStore({ dbPath }) {
       .run(nowIso(), new Date(Date.now() - 10 * 60 * 1000).toISOString()).changes;
   }
 
-  function listMerchantTaskReferences({ ownerId, visitorIds = [], paidFrom = "", page = 1, limit = 20 }) {
+  function listMerchantTaskReferences({ ownerId, visitorIds = [], paidFrom = "", page = 1, limit = 20, includePending = false }) {
     const ownership = visitorIds.length ? `(store_owner_account_id = ? OR visitor_id IN (${visitorIds.map(() => "?").join(",")}))` : "store_owner_account_id = ?";
+    // 待打印：线下收款的到店订单在确认收款前也进入店家任务列表。
+    const paymentCondition = includePending
+      ? `(payment_status = 'paid' OR (payment_status = 'unpaid' AND last_payment_channel = 'offline_merchant' AND fulfillment_mode = 'onsite'))`
+      : "payment_status = 'paid'";
     const query = `SELECT 'order' AS kind, id, COALESCE(paid_at, created_at) AS sort_at FROM orders
-      WHERE ${ownership} AND payment_status = 'paid' AND experience_type <> 'body-book' ${paidFrom ? "AND paid_at >= ?" : ""}
+      WHERE ${ownership} AND ${paymentCondition} AND experience_type <> 'body-book' AND fulfillment_status <> 'cancelled' ${paidFrom ? "AND paid_at >= ?" : ""}
       UNION ALL SELECT 'custom' AS kind, CAST(id AS TEXT) AS id, created_at AS sort_at FROM print_jobs
       WHERE store_owner_account_id = ? AND layout_mode = 'custom-sheet-v1' ${paidFrom ? "AND created_at >= ?" : ""}`;
     const params = [ownerId, ...visitorIds, ...(paidFrom ? [paidFrom] : []), ownerId, ...(paidFrom ? [paidFrom] : [])];
