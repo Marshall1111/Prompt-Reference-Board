@@ -585,6 +585,18 @@ setInterval(() => {
   }
 }, 60 * 1000).unref?.();
 commerceStore.releaseCompletedReferralPayments();
+try {
+  commerceStore.settleExpiredMerchantSignupGrants();
+} catch (error) {
+  console.error("[commerce] 结算商户代付新客奖励失败", error);
+}
+setInterval(() => {
+  try {
+    commerceStore.settleExpiredMerchantSignupGrants();
+  } catch (error) {
+    console.error("[commerce] 结算商户代付新客奖励失败", error);
+  }
+}, 5 * 60 * 1000).unref?.();
 const merchantStore = createMerchantStore({ filePath: merchantDataPath });
 
 const app = express();
@@ -1251,6 +1263,12 @@ function resolveMerchantUnitPriceCents(settings) {
   return Number.isFinite(value) && value > 0 ? value : DEFAULT_MERCHANT_UNIT_PRICE_CENTS;
 }
 
+// 商户确认收款并打印时按图片张数扣币；后台按商户维护，未配置按 0 处理。
+function resolveMerchantConfirmPrintCoinCost(settings) {
+  const value = Math.trunc(Number(settings?.confirmPrintCoinCostPerImage));
+  return Number.isFinite(value) && value > 0 ? Math.min(value, 1000) : 0;
+}
+
 // 提现流水：amountCents 为负数；收益不落库，按任务张数 × 单价实时计算。
 function readMerchantWithdrawals(wallet) {
   return (Array.isArray(wallet?.entries) ? wallet.entries : [])
@@ -1377,19 +1395,20 @@ function merchantPrintTaskStatus(printJob) {
 }
 
 // 商户口径：平台收到已支付订单后派发一个打印任务，多张图仍算一个任务。
-function toMerchantTask(order, unitPriceCents = 0) {
+function toMerchantTask(order, unitPriceCents = 0, confirmPrintCoinCostPerImage = 0) {
   const printJob = order?.printJob || null;
   const status = merchantPrintTaskStatus(printJob) || merchantTaskStatus(order?.fulfillmentStatus);
   const taskNo = String(order?.orderNo || "");
+  const paymentStatus = String(order?.paymentStatus || "");
+  const originalUnlocked = paymentStatus === "paid" || Boolean(printJob);
   const imageCount = Number(order?.itemCount || (Array.isArray(order?.items) ? order.items.length : 0));
   const images = (Array.isArray(order?.items) ? order.items : []).map((item) => ({
     jobId: String(item?.jobId || ""),
     styleName: String(item?.styleName || ""),
     thumbnailUrl: String(item?.thumbnailUrl || ""),
     quantity: Number(item?.quantity || 1),
-    originalUrl: item?.jobId ? `/api/merchant/jobs/${encodeURIComponent(item.jobId)}/original` : ""
+    originalUrl: originalUnlocked && item?.jobId ? `/api/merchant/jobs/${encodeURIComponent(item.jobId)}/original` : ""
   }));
-  const paymentStatus = String(order?.paymentStatus || "");
   const lastPaymentChannel = String(order?.lastPaymentChannel || "");
   const fulfillmentMode = normalizeOrderFulfillmentMode(order?.fulfillmentMode);
   const cancelled = String(order?.fulfillmentStatus || "") === "cancelled";
@@ -1406,6 +1425,8 @@ function toMerchantTask(order, unitPriceCents = 0) {
     lastPaymentChannel,
     fulfillmentMode,
     isOfflinePending,
+    originalLocked: !originalUnlocked,
+    printCoinCost: originalUnlocked ? 0 : imageCount * Number(confirmPrintCoinCostPerImage || 0),
     canPrint: !cancelled && !printJob && fulfillmentMode === "onsite",
     canDelete: !cancelled && !printJob && fulfillmentMode === "onsite",
     printJobId: printJob ? Number(printJob.id) : null,
@@ -1446,6 +1467,9 @@ app.get("/api/merchant/me", async (req, res, next) => {
     }
     const isMerchant = Boolean(merchantAccount);
     const settingsMap = isMerchant ? await readMerchantSettingsMap() : {};
+    const merchantCoinPurchaseUnitPriceCents = isMerchant
+      ? getOrderPricingSnapshot(await readAppSettings()).merchantCoinPurchaseUnitPriceCents
+      : 0;
     res.json({
       authenticated: true,
       isMerchant,
@@ -1462,6 +1486,7 @@ app.get("/api/merchant/me", async (req, res, next) => {
         ? {
             phone: String(settingsMap[merchantAccount.id]?.phone || ""),
             unitPriceCents: resolveMerchantUnitPriceCents(settingsMap[merchantAccount.id]),
+            coinPurchaseUnitPriceCents: merchantCoinPurchaseUnitPriceCents,
             wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false
           }
         : null
@@ -1551,6 +1576,9 @@ app.get("/api/merchant/coin-ledger", async (req, res, next) => {
       coin_purchase: "购买币到账",
       signup_bonus: "新客奖励",
       merchant_signup_bonus: "代付新客奖励",
+      merchant_signup_bonus_refund: "新客奖励退回",
+      merchant_confirm_print_charge: "确认收款并打印扣币",
+      merchant_confirm_print_charge_refund: "确认失败退回",
       merchant_redemption_escrow: "兑换码预扣",
       merchant_redemption_refund: "兑换码退回",
       coin_purchase_refund: "购币退款回收",
@@ -1745,12 +1773,15 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
       limit,
       includePending: true
     });
-    const unitPriceCents = resolveMerchantUnitPriceCents((await readMerchantSettingsMap())[account.id]);
+    const settingsMap = await readMerchantSettingsMap();
+    const unitPriceCents = resolveMerchantUnitPriceCents(settingsMap[account.id]);
+    const confirmPrintCoinCostPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
     res.json({
       total: result.total,
       page: result.page,
       limit: result.limit,
       unitPriceCents,
+      confirmPrintCoinCostPerImage,
       items: result.items.map((reference) => {
         if (reference.kind === "custom") return customPrintService.toTask(printStore.readPrintJob(reference.id));
         const order = orderStore.readOrderWithRelations(reference.id);
@@ -1761,7 +1792,8 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
             buyerName: buyer ? getAccountDisplayName(buyer) : "访客",
             printJob: printStore.findPrintJobByOrder(order.id)
           },
-          unitPriceCents
+          unitPriceCents,
+          confirmPrintCoinCostPerImage
         );
       })
     });
@@ -1863,31 +1895,73 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
     const existingJob = printStore.findPrintJobByOrder(order.id);
     if (existingJob) return res.json({ job: existingJob, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
 
-    let printableOrder = order;
-    if (order.paymentStatus !== "paid") {
-      const paidAt = new Date().toISOString();
-      printableOrder = orderStore.updateOrderAndAppendEvent(order.id, {
-        paymentStatus: "paid",
-        fulfillmentStatus: "new",
-        lastPaymentChannel: "offline_merchant",
-        lastPaymentError: "",
-        paidAt
-      }, {
-        eventType: "merchant_offline_collection",
-        eventId: `${order.id}:merchant_offline_collection`,
-        success: true,
-        payload: { mode: "offline", confirmedBy: "merchant", storeOwnerAccountId: account.id }
-      });
-      queueOrderOriginalImageBundle(printableOrder);
-    }
-
     const device = printStore.findPrintDeviceByStoreOwner(account.id);
     if (!device) throw createHttpError(409, "请先绑定打印设备。");
-    const originals = collectOrderOriginalImages(printableOrder);
-    const imageUrls = originals.length ? originals : collectOrderGeneratedImages(printableOrder);
+    const originals = collectOrderOriginalImages(order);
+    const imageUrls = originals.length ? originals : collectOrderGeneratedImages(order);
     if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
-    const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
-    res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+
+    // 确认线下收款时按「图片张数 × 每张扣币数」从商户账户扣币。
+    let chargedAmount = 0;
+    let chargedCreated = false;
+    if (order.paymentStatus !== "paid") {
+      const settingsMap = await readMerchantSettingsMap();
+      const costPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
+      const imageCount = orderStore.readOrderItems(order.id).length || Number(order.itemCount || 0) || imageUrls.length;
+      const totalCost = costPerImage * imageCount;
+      if (totalCost > 0) {
+        const charge = commerceStore.chargeCreditsFromAccount({
+          accountId: account.id,
+          amount: totalCost,
+          reason: "merchant_confirm_print_charge",
+          referenceType: "merchant_confirm_print_charge",
+          referenceId: order.id,
+          note: `确认收款并打印：${imageCount} 张 × ${costPerImage} 币`
+        });
+        if (!charge.ok) throw createHttpError(409, "币余额不足，请先购买币后再确认收款。");
+        chargedAmount = totalCost;
+        chargedCreated = charge.created === true;
+      }
+    }
+
+    try {
+      let printableOrder = order;
+      if (order.paymentStatus !== "paid") {
+        const paidAt = new Date().toISOString();
+        printableOrder = orderStore.updateOrderAndAppendEvent(order.id, {
+          paymentStatus: "paid",
+          fulfillmentStatus: "new",
+          lastPaymentChannel: "offline_merchant",
+          lastPaymentError: "",
+          paidAt
+        }, {
+          eventType: "merchant_offline_collection",
+          eventId: `${order.id}:merchant_offline_collection`,
+          success: true,
+          payload: { mode: "offline", confirmedBy: "merchant", storeOwnerAccountId: account.id }
+        });
+        queueOrderOriginalImageBundle(printableOrder);
+      }
+
+      const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
+      res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+    } catch (error) {
+      if (chargedAmount > 0 && chargedCreated) {
+        try {
+          commerceStore.refundCreditsFromAccount({
+            accountId: account.id,
+            amount: chargedAmount,
+            reason: "merchant_confirm_print_charge_refund",
+            referenceType: "merchant_confirm_print_charge_refund",
+            referenceId: order.id,
+            note: "确认收款并打印失败，退回扣币"
+          });
+        } catch (refundError) {
+          console.error("[merchant] 确认收款打印失败退回扣币失败", refundError);
+        }
+      }
+      throw error;
+    }
   } catch (error) {
     next(error);
   }
@@ -1942,7 +2016,7 @@ app.get("/api/merchant/jobs/:jobId/original", async (req, res, next) => {
     if (!owned) throw createHttpError(403, "该任务不属于你的店铺。", "该任务不属于你的店铺。");
     const paidJobIds = new Set(orderStore.listPaidJobIdsForVisitors({ visitorIds }));
     if (!paidJobIds.has(String(job.jobId || ""))) {
-      throw createHttpError(403, "客户还未完成支付，暂不能下载原图。", "客户还未完成支付，暂不能下载原图。");
+      throw createHttpError(403, "请确认收款后再查看原图。", "请确认收款后再查看原图。");
     }
     const file = await resolveJobImageFile(job);
     if (!file) throw createHttpError(404, "原图不存在。");
@@ -3034,7 +3108,7 @@ app.post("/api/coin-purchases", requireWebAccount, async (req, res, next) => {
     const coinCount = normalizeCoinPurchaseCount(req.body?.coinCount);
     const settings = await readAppSettings();
     const pricing = getOrderPricingSnapshot(settings);
-    const unitPriceCents = pricing.coinPurchaseUnitPriceCents;
+    const unitPriceCents = await resolveCoinPurchaseUnitPriceCents(req, pricing);
     const now = new Date();
     const intent = commerceStore.createPaymentIntent({
       accountId: req.webAccount.id,
@@ -5850,6 +5924,7 @@ app.get("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req, 
         phone: String(settings.phone || ""),
         onsiteUnitPriceCents: resolveStoreOnsiteUnitPriceCents(settings, globalOnsiteUnitPriceCents),
         unitPriceCents: resolveMerchantUnitPriceCents(settings),
+        confirmPrintCoinCostPerImage: resolveMerchantConfirmPrintCoinCost(settings),
         logoUrl,
         logoEnabled: settings.logoEnabled === true
       },
@@ -5882,9 +5957,15 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
     if (!Number.isFinite(unitPriceCents) || unitPriceCents < 1 || unitPriceCents > 10000) {
       throw createHttpError(400, "结算单价需在 0.01 元到 100 元之间。");
     }
+    const settingsMap = await readMerchantSettingsMap();
+    const confirmPrintCoinCostPerImage = req.body?.confirmPrintCoinCostPerImage !== undefined
+      ? Math.trunc(Number(req.body.confirmPrintCoinCostPerImage))
+      : resolveMerchantConfirmPrintCoinCost(settingsMap[accountId]);
+    if (!Number.isFinite(confirmPrintCoinCostPerImage) || confirmPrintCoinCostPerImage < 0 || confirmPrintCoinCostPerImage > 1000) {
+      throw createHttpError(400, "确认收款每张图扣币数需为 0 到 1000 的整数。");
+    }
     account = commerceStore.updateStoreOwnerName(accountId, storeName);
     account = commerceStore.updateStoreOwnerWechat(accountId, wechatId);
-    const settingsMap = await readMerchantSettingsMap();
     const hasLogoEnabled = req.body?.logoEnabled !== undefined && req.body?.logoEnabled !== null;
     const logoEnabled = hasLogoEnabled ? req.body.logoEnabled === true : settingsMap[accountId]?.logoEnabled === true;
     settingsMap[accountId] = {
@@ -5892,12 +5973,13 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
       phone,
       onsiteUnitPriceCents,
       unitPriceCents,
+      confirmPrintCoinCostPerImage,
       logoEnabled,
       updatedAt: new Date().toISOString()
     };
     await writeMerchantSettingsMap(settingsMap);
     const logoUrl = await resolveStoreOwnerLogoUrl(accountId, settingsMap[accountId]);
-    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, unitPriceCents, logoUrl, logoEnabled } });
+    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, unitPriceCents, confirmPrintCoinCostPerImage, logoUrl, logoEnabled } });
   } catch (error) {
     next(error);
   }
@@ -6774,6 +6856,9 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
       coinPurchaseUnitPriceCents: req.body?.coinPurchaseUnitPriceCents !== undefined
         ? normalizeVirtualCreditUnitPriceCents(req.body?.coinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS)
         : current.coinPurchaseUnitPriceCents,
+      merchantCoinPurchaseUnitPriceCents: req.body?.merchantCoinPurchaseUnitPriceCents !== undefined
+        ? normalizeVirtualCreditUnitPriceCents(req.body?.merchantCoinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS)
+        : current.merchantCoinPurchaseUnitPriceCents,
       beanPurchaseUnitPriceCents: req.body?.beanPurchaseUnitPriceCents !== undefined
         ? normalizeVirtualCreditUnitPriceCents(req.body?.beanPurchaseUnitPriceCents, DEFAULT_BEAN_PURCHASE_UNIT_PRICE_CENTS)
         : current.beanPurchaseUnitPriceCents,
@@ -8266,6 +8351,7 @@ function normalizeAppSettings(settings) {
     defaultCoinBonus: normalizeWalletBonus(settings?.defaultCoinBonus, WEB_SIGNUP_CREDITS),
     defaultBeanBonus: normalizeWalletBonus(settings?.defaultBeanBonus, WEB_SIGNUP_BEANS),
     coinPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.coinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS),
+    merchantCoinPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS),
     beanPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.beanPurchaseUnitPriceCents, DEFAULT_BEAN_PURCHASE_UNIT_PRICE_CENTS),
     referralStandardRateBps: normalizeReferralRateBps(settings?.referralStandardRateBps, DEFAULT_REFERRAL_STANDARD_RATE_BPS),
     referralInfluencerRateBps: normalizeReferralRateBps(settings?.referralInfluencerRateBps, DEFAULT_REFERRAL_INFLUENCER_RATE_BPS),
@@ -10568,6 +10654,7 @@ function getOrderPricingSnapshot(settings) {
   return {
     enabled: safeSettings.fridgeMagnetOrderingEnabled === true,
     coinPurchaseUnitPriceCents: safeSettings.coinPurchaseUnitPriceCents,
+    merchantCoinPurchaseUnitPriceCents: safeSettings.merchantCoinPurchaseUnitPriceCents,
     beanPurchaseUnitPriceCents: safeSettings.beanPurchaseUnitPriceCents,
     unitPriceCents: safeSettings.fridgeMagnetUnitPriceCents,
     singleItemShippingFeeCents: safeSettings.singleItemShippingFeeCents,
@@ -10586,6 +10673,16 @@ function getOrderPricingSnapshot(settings) {
       shippingFeeCents: safeSettings.bodyBookShippingFeeCents
     }
   };
+}
+
+// 商户工作台购币按商户价，普通用户按普通价。
+async function resolveCoinPurchaseUnitPriceCents(req, pricing) {
+  try {
+    await resolveMerchantAccess(req);
+    return pricing.merchantCoinPurchaseUnitPriceCents;
+  } catch {
+    return pricing.coinPurchaseUnitPriceCents;
+  }
 }
 
 async function enrichBodyBookOrderThemeName(order) {

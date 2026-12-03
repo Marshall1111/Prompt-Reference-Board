@@ -7,6 +7,8 @@ const ORIGINAL_IMAGE_DOWNLOAD_UNLOCK_CENTS = 20 * 100;
 // 新手奖励限领窗口：同一 IP 在该窗口内最多发放 N 次（设备维度永久只发一次）。
 const SIGNUP_BONUS_IP_WINDOW_MS = 24 * 60 * 60 * 1000;
 const SIGNUP_BONUS_IP_LIMIT = Math.max(1, Math.trunc(Number(process.env.SIGNUP_BONUS_IP_DAILY_LIMIT || 3)));
+// 商户代付新客奖励：用户 24 小时内未提交定制订单时，未消耗部分退回商户。
+const MERCHANT_SIGNUP_BONUS_REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function nowIso() {
   return new Date().toISOString();
@@ -152,6 +154,26 @@ export function createCommerceStore({ dbPath }) {
       visitor_id TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    -- 商户代付的新客奖励记录：24 小时内未提交定制订单时，未消耗部分退回商户。
+    CREATE TABLE IF NOT EXISTS commerce_merchant_signup_grants (
+      id TEXT PRIMARY KEY,
+      merchant_account_id TEXT NOT NULL,
+      user_account_id TEXT NOT NULL,
+      amount INTEGER NOT NULL DEFAULT 0,
+      granted_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      refunded_amount INTEGER NOT NULL DEFAULT 0,
+      settled_at TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(user_account_id),
+      FOREIGN KEY (merchant_account_id) REFERENCES commerce_accounts(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_account_id) REFERENCES commerce_accounts(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_merchant_signup_grants_status_expires
+      ON commerce_merchant_signup_grants(status, expires_at);
 
     CREATE TABLE IF NOT EXISTS commerce_credit_ledger (
       id TEXT PRIMARY KEY,
@@ -1369,7 +1391,7 @@ export function createCommerceStore({ dbPath }) {
       SELECT * FROM commerce_credit_ledger
       WHERE account_id = ? AND reference_type = ? AND reference_id = ?
     `).get(String(accountId), String(referenceType || ""), String(referenceId || ""));
-    if (existing) return { ledger: mapLedgerRow(existing), account };
+    if (existing) return { ledger: mapLedgerRow(existing), account, created: false };
 
     const safeDelta = Math.trunc(Number(delta || 0));
     const nextBalance = account.creditBalance + safeDelta;
@@ -1390,7 +1412,8 @@ export function createCommerceStore({ dbPath }) {
     return {
       ledger: mapLedgerRow(db.prepare("SELECT * FROM commerce_credit_ledger WHERE account_id = ? AND reference_type = ? AND reference_id = ?")
         .get(account.id, String(referenceType || ""), String(referenceId || ""))),
-      account: readAccount(account.id)
+      account: readAccount(account.id),
+      created: true
     };
   }
 
@@ -1554,6 +1577,76 @@ export function createCommerceStore({ dbPath }) {
     return completedOrderIds.reduce((total, orderId) => total + releaseReferralPaymentForOrder(orderId), 0);
   }
 
+  // 结算已到期的商户代付新客奖励：
+  // 窗口内提交过定制订单（含未付款）视为已使用；否则按窗口内消耗的币计算剩余，
+  // 最多退用户当前余额，避免把用户余额扣成负数。
+  function settleExpiredMerchantSignupGrants({ now = nowIso() } = {}) {
+    const expired = db.prepare(`
+      SELECT id FROM commerce_merchant_signup_grants
+      WHERE status = 'pending' AND expires_at <= ?
+      ORDER BY expires_at ASC
+      LIMIT 500
+    `).all(String(now));
+
+    let settledCount = 0;
+    for (const row of expired) {
+      const settled = withTransaction(db, () => {
+        const grant = db.prepare("SELECT * FROM commerce_merchant_signup_grants WHERE id = ?").get(String(row.id || ""));
+        if (!grant || String(grant.status || "") !== "pending") return false;
+        const settledAt = nowIso();
+        const hasOrder = Boolean(db.prepare(`
+          SELECT 1
+          FROM orders o
+          WHERE (o.account_id = ? OR o.visitor_id IN (
+              SELECT visitor_id FROM commerce_account_visitors WHERE account_id = ?
+            ))
+            AND o.created_at >= ?
+            AND o.created_at <= ?
+          LIMIT 1
+        `).get(String(grant.user_account_id), String(grant.user_account_id), String(grant.granted_at), String(grant.expires_at)));
+
+        if (hasOrder) {
+          db.prepare(`
+            UPDATE commerce_merchant_signup_grants
+            SET status = 'kept', settled_at = ?
+            WHERE id = ?
+          `).run(settledAt, grant.id);
+          return true;
+        }
+
+        const spent = Math.max(0, Math.trunc(Number(db.prepare(`
+          SELECT COALESCE(SUM(-delta), 0) AS spent
+          FROM commerce_credit_ledger
+          WHERE account_id = ? AND delta < 0 AND created_at >= ? AND created_at <= ?
+        `).get(String(grant.user_account_id), String(grant.granted_at), String(grant.expires_at))?.spent || 0)));
+        const remaining = Math.max(0, Number(grant.amount || 0) - spent);
+        const user = readAccount(grant.user_account_id);
+        const refundable = Math.min(remaining, Math.max(0, Number(user?.creditBalance || 0)));
+        let refunded = 0;
+        if (refundable > 0) {
+          const transfer = transferCreditsLocked({
+            fromAccountId: grant.user_account_id,
+            toAccountId: grant.merchant_account_id,
+            amount: refundable,
+            reason: "merchant_signup_bonus_refund",
+            referenceType: "merchant_signup_bonus_refund",
+            referenceId: grant.id,
+            note: "新客奖励24小时内未提交定制订单，退回商户"
+          });
+          if (transfer.ok) refunded = refundable;
+        }
+        db.prepare(`
+          UPDATE commerce_merchant_signup_grants
+          SET status = ?, refunded_amount = ?, settled_at = ?
+          WHERE id = ?
+        `).run(refunded > 0 ? "refunded" : "expired", refunded, settledAt, grant.id);
+        return true;
+      });
+      if (settled) settledCount += 1;
+    }
+    return settledCount;
+  }
+
   function reverseReferralPaymentForRefund(intent) {
     if (!intent?.id) return null;
     const original = db.prepare(`
@@ -1685,6 +1778,11 @@ export function createCommerceStore({ dbPath }) {
                 ip: normalizedIp,
                 deviceId: normalizedDeviceId
               });
+              recordMerchantSignupGrant({
+                merchantAccountId: funderAccountId,
+                userAccountId: account.id,
+                amount: coinBonus
+              });
             }
           }
           if (!funderGranted) {
@@ -1781,6 +1879,13 @@ export function createCommerceStore({ dbPath }) {
             deviceId: normalizedDeviceId
           });
         }
+        if (funderGranted) {
+          recordMerchantSignupGrant({
+            merchantAccountId: funderAccountId,
+            userAccountId: account.id,
+            amount: coinBonus
+          });
+        }
       }
       linkVisitor(account.id, normalizedVisitorId);
       return readAccount(account.id);
@@ -1819,6 +1924,25 @@ export function createCommerceStore({ dbPath }) {
       String(visitorId || "").trim(),
       nowIso()
     );
+  }
+
+  // 记录商户代付的新客奖励，到期未提交定制订单时按未消耗部分退回商户。
+  function recordMerchantSignupGrant({ merchantAccountId, userAccountId, amount, grantedAt = nowIso() }) {
+    const safeMerchantId = String(merchantAccountId || "").trim();
+    const safeUserId = String(userAccountId || "").trim();
+    const safeAmount = Math.max(0, Math.trunc(Number(amount || 0)));
+    if (!safeMerchantId || !safeUserId || !safeAmount) return null;
+    const parsedGrantedAt = new Date(grantedAt);
+    const grantedTime = Number.isNaN(parsedGrantedAt.getTime()) ? Date.now() : parsedGrantedAt.getTime();
+    const grantedAtIso = new Date(grantedTime).toISOString();
+    const expiresAt = new Date(grantedTime + MERCHANT_SIGNUP_BONUS_REFUND_WINDOW_MS).toISOString();
+    const id = randomUUID();
+    db.prepare(`
+      INSERT INTO commerce_merchant_signup_grants (
+        id, merchant_account_id, user_account_id, amount, granted_at, expires_at, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+    `).run(id, safeMerchantId, safeUserId, safeAmount, grantedAtIso, expiresAt, nowIso());
+    return { id, merchantAccountId: safeMerchantId, userAccountId: safeUserId, amount: safeAmount, grantedAt: grantedAtIso, expiresAt };
   }
 
   function createPaymentIntent({ accountId, outTradeNo, kind, amountCents, creditAmount = 0, targetOrderId = "", expiresAt = null, metadata = {} }) {
@@ -2959,6 +3083,7 @@ export function createCommerceStore({ dbPath }) {
     withdrawReferralBalance,
     releaseReferralPaymentForOrder,
     releaseCompletedReferralPayments,
+    settleExpiredMerchantSignupGrants,
     authorizeBookOriginalDownload,
     authorizeDrawOriginalDownload,
     canDownloadBookOriginal,

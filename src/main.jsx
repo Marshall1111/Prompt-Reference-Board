@@ -1002,12 +1002,7 @@ function MerchantDashboardPage() {
   async function openCoinPurchase() {
     setCoinPurchaseOpen(true);
     resetCoinPurchase();
-    try {
-      const config = await fetchOrderConfig();
-      setCoinPurchaseUnitPriceCents(Number(config?.coinPurchaseUnitPriceCents || 100));
-    } catch {
-      // 读取配置失败时先用购买单返回的单价兜底。
-    }
+    setCoinPurchaseUnitPriceCents(Number(payload?.settings?.coinPurchaseUnitPriceCents || 100));
   }
 
   async function applyCoinPurchasePayment(result) {
@@ -1064,9 +1059,14 @@ function MerchantDashboardPage() {
     }
   }
 
-  async function printMerchantTask(taskNo) {
-    if (!taskNo) return;
-    if (!window.confirm("确认已收到顾客付款并开始打印吗？")) return;
+  async function printMerchantTask(task) {
+    if (!task?.taskNo) return;
+    const coinCost = Number(task.printCoinCost || 0);
+    const confirmMessage = coinCost > 0
+      ? `确认已收到顾客付款并开始打印吗？本任务共 ${task.imageCount} 张图，将扣除 ${coinCost} 币。`
+      : "确认已收到顾客付款并开始打印吗？";
+    if (!window.confirm(confirmMessage)) return;
+    const taskNo = task.taskNo;
     setTaskActionNo(taskNo);
     setTaskError("");
     try {
@@ -1347,18 +1347,20 @@ function MerchantDashboardPage() {
                         {task.images.map((image, index) => (
                           <figure key={`${task.taskNo}-${image.jobId || index}`}>
                             {image.thumbnailUrl ? (
-                              image.originalUrl ? (
-                                <button
-                                  className="merchant-task-thumb"
-                                  onClick={() => setPreviewImage({ url: image.originalUrl, alt: image.styleName || `第 ${index + 1} 张` })}
-                                  title="点击查看原图"
-                                  type="button"
-                                >
-                                  <img alt={image.styleName || `第 ${index + 1} 张`} loading="lazy" src={image.thumbnailUrl} />
-                                </button>
-                              ) : (
+                              <button
+                                className="merchant-task-thumb"
+                                onClick={() => {
+                                  if (image.originalUrl) {
+                                    setPreviewImage({ url: image.originalUrl, alt: image.styleName || `第 ${index + 1} 张` });
+                                  } else if (task.originalLocked) {
+                                    void showAppDialog({ message: "请确认收款" });
+                                  }
+                                }}
+                                title={image.originalUrl ? "点击查看原图" : task.originalLocked ? "请确认收款" : `第 ${index + 1} 张`}
+                                type="button"
+                              >
                                 <img alt={image.styleName || `第 ${index + 1} 张`} loading="lazy" src={image.thumbnailUrl} />
-                              )
+                              </button>
                             ) : (
                               <div className="merchant-job-placeholder">无预览</div>
                             )}
@@ -1368,14 +1370,14 @@ function MerchantDashboardPage() {
                     ) : null}
                     {task.isOfflinePending ? (
                       <div className="merchant-task-actions">
-                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task.taskNo)} type="button">
+                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
                           {taskActionNo === task.taskNo ? "处理中" : "确认收款并打印"}
                         </button>
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>
                     ) : task.canPrint ? (
                       <div className="merchant-task-actions">
-                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task.taskNo)} type="button">
+                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
                           {taskActionNo === task.taskNo ? "处理中" : "开始打印"}
                         </button>
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
@@ -13663,6 +13665,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
   const [bodyBookPriceCents, setBodyBookPriceCents] = useState(settings?.bodyBookPriceCents || 0);
   const [bodyBookShippingFeeCents, setBodyBookShippingFeeCents] = useState(settings?.bodyBookShippingFeeCents || 0);
   const [coinPurchaseUnitPriceCents, setCoinPurchaseUnitPriceCents] = useState(settings?.coinPurchaseUnitPriceCents || 100);
+  const [merchantCoinPurchaseUnitPriceCents, setMerchantCoinPurchaseUnitPriceCents] = useState(settings?.merchantCoinPurchaseUnitPriceCents || 100);
   const [beanPurchaseUnitPriceCents, setBeanPurchaseUnitPriceCents] = useState(settings?.beanPurchaseUnitPriceCents || 100);
   const [paymentMode, setPaymentMode] = useState(settings?.paymentMode || "wechat");
   const [onsitePaymentMode, setOnsitePaymentMode] = useState(settings?.onsitePaymentMode || "offline");
@@ -13698,6 +13701,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
     setBodyBookPriceCents(settings?.bodyBookPriceCents || 0);
     setBodyBookShippingFeeCents(settings?.bodyBookShippingFeeCents || 0);
     setCoinPurchaseUnitPriceCents(settings?.coinPurchaseUnitPriceCents || 100);
+    setMerchantCoinPurchaseUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents || 100);
     setBeanPurchaseUnitPriceCents(settings?.beanPurchaseUnitPriceCents || 100);
     setPaymentMode(settings?.paymentMode || "wechat");
     setOnsitePaymentMode(settings?.onsitePaymentMode || "offline");
@@ -13781,6 +13785,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
         bodyBookPriceCents,
         bodyBookShippingFeeCents,
         coinPurchaseUnitPriceCents,
+        merchantCoinPurchaseUnitPriceCents,
         beanPurchaseUnitPriceCents,
         paymentMode,
         onsitePaymentMode,
@@ -13955,8 +13960,8 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
               <div className="order-settings-fields"><label className="field-label">固定售价（分）<input min="0" onChange={(event) => setBodyBookPriceCents(Number(event.target.value) || 0)} type="number" value={bodyBookPriceCents} /></label><label className="field-label">固定邮费（分）<input min="0" onChange={(event) => setBodyBookShippingFeeCents(Number(event.target.value) || 0)} type="number" value={bodyBookShippingFeeCents} /></label></div>
             </section>
             <section className="order-settings-group">
-              <div className="order-settings-group-head"><div><h4>购买币与豆豆</h4><p>单价只用于新建购买单；已创建的购买单仍按原金额支付。</p></div></div>
-              <div className="order-settings-fields"><label className="field-label">币单价（分）<input min="1" onChange={(event) => setCoinPurchaseUnitPriceCents(Math.max(1, Number(event.target.value) || 1))} type="number" value={coinPurchaseUnitPriceCents} /></label><label className="field-label">豆豆单价（分）<input min="1" onChange={(event) => setBeanPurchaseUnitPriceCents(Math.max(1, Number(event.target.value) || 1))} type="number" value={beanPurchaseUnitPriceCents} /></label></div>
+              <div className="order-settings-group-head"><div><h4>购买币与豆豆</h4><p>单价只用于新建购买单；商户工作台购币按商户单价计费。</p></div></div>
+              <div className="order-settings-fields"><label className="field-label">币单价（分）<input min="1" onChange={(event) => setCoinPurchaseUnitPriceCents(Math.max(1, Number(event.target.value) || 1))} type="number" value={coinPurchaseUnitPriceCents} /></label><label className="field-label">商户币单价（分）<input min="1" onChange={(event) => setMerchantCoinPurchaseUnitPriceCents(Math.max(1, Number(event.target.value) || 1))} type="number" value={merchantCoinPurchaseUnitPriceCents} /></label><label className="field-label">豆豆单价（分）<input min="1" onChange={(event) => setBeanPurchaseUnitPriceCents(Math.max(1, Number(event.target.value) || 1))} type="number" value={beanPurchaseUnitPriceCents} /></label></div>
             </section>
             <section className="order-settings-group order-settings-payment-group">
               <div className="order-settings-group-head"><div><h4>支付与确认</h4><p>微信支付由回调更新订单；人工收款由管理员确认。</p></div></div>
@@ -14311,7 +14316,7 @@ function StoreOwnerAdminPage() {
   const [busy, setBusy] = useState(false);
   const [profileFor, setProfileFor] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", unitYuan: "", logoEnabled: false });
+  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", unitYuan: "", printCoinCost: "0", logoEnabled: false });
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
@@ -14404,6 +14409,7 @@ function StoreOwnerAdminPage() {
         phone: detail.phone || "",
         onsiteYuan: (Number(detail.onsiteUnitPriceCents || 0) / 100).toFixed(2),
         unitYuan: (Number(detail.unitPriceCents || 0) / 100).toFixed(2),
+        printCoinCost: String(detail.confirmPrintCoinCostPerImage ?? 0),
         logoEnabled: detail.logoEnabled === true
       });
       const nextStaffDraft = {};
@@ -14423,8 +14429,10 @@ function StoreOwnerAdminPage() {
     if (!profileFor) return;
     const onsiteCents = Math.round(Number(profileForm.onsiteYuan) * 100);
     const unitCents = Math.round(Number(profileForm.unitYuan) * 100);
+    const printCoinCost = Math.trunc(Number(profileForm.printCoinCost));
     if (!Number.isFinite(onsiteCents) || onsiteCents <= 0) { setProfileError("请填写大于 0 的冰箱贴单价。"); return; }
     if (!Number.isFinite(unitCents) || unitCents <= 0) { setProfileError("请填写大于 0 的佣金结算单价。"); return; }
+    if (!Number.isFinite(printCoinCost) || printCoinCost < 0 || printCoinCost > 1000) { setProfileError("请填写 0 到 1000 之间的每张确认扣币数。"); return; }
     setBusy(true); setProfileError(""); setProfileSaved("");
     try {
       await updateAdminStoreOwnerProfile(profileFor.id, {
@@ -14433,6 +14441,7 @@ function StoreOwnerAdminPage() {
         phone: profileForm.phone.trim(),
         onsiteUnitPriceCents: onsiteCents,
         unitPriceCents: unitCents,
+        confirmPrintCoinCostPerImage: printCoinCost,
         logoEnabled: profileForm.logoEnabled === true
       });
       const next = await refreshAll();
@@ -14652,6 +14661,7 @@ function StoreOwnerAdminPage() {
             <label className="field-label">通知手机号<input className="field-inline-input" placeholder="接收订单通知的 11 位手机号" value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} /></label>
             <label className="field-label">冰箱贴单价（元）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.onsiteYuan} onChange={(event) => setProfileForm((current) => ({ ...current, onsiteYuan: event.target.value }))} /></label>
             <label className="field-label">佣金结算单价（元/张）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.unitYuan} onChange={(event) => setProfileForm((current) => ({ ...current, unitYuan: event.target.value }))} /></label>
+            <label className="field-label">确认收款并打印扣币（币/张）<input className="field-inline-input" min="0" step="1" type="number" value={profileForm.printCoinCost} onChange={(event) => setProfileForm((current) => ({ ...current, printCoinCost: event.target.value }))} /></label>
           </div>
           <div className="store-logo-panel">
             <div className="store-logo-preview">
