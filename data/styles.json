@@ -1,5 +1,145 @@
 [
   {
+    "id": "style_1796258462449",
+    "title": "宠物手账剪贴画",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796258462449/cover.webp",
+    "imageUpdatedAt": "2026-12-03T00:41:02.449Z",
+    "personImage": "/style-previews/style_1796258462449/cover.webp",
+    "personImageUpdatedAt": "2026-12-03T00:41:02.449Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796258462449/cover.webp",
+    "petImageUpdatedAt": "2026-12-03T00:41:02.449Z",
+    "petThumbnailImage": "",
+    "prompt": "将输入图中的宠物作为画面中心主体，保留宠物脸型、透亮眼睛、脸蛋、软萌沉静表情和毛色质感，转化为高清写实宠物照片质感但整体融入复古手账拼贴海报。竖版构图，泛黄做旧牛皮纸底色，斑驳油墨噪点、脏斑点肌理、旧报纸印刷颗粒、撕碎纸片边缘、手撕毛边效果、胶带痕迹。宠物肖像外轮廓加白色不规则剪纸边。四周铺满大量复古贴纸、手撕便签、印刷标签、手绘小图案、黑白棋盘格碎片、手绘箭头、五角星、爱心涂鸦。顶部大字粗黑衬线字体“CUTE.”；蓝色撕边纸条文字“LIFE IS BETTER”；米黄撕边纸条文字“WITH A CUTE FRIEND.”；左上角粉色碎纸文字“CATALOGUE OF GOOD MOODS”并配手绘五角星；右上方蓝色方形贴纸画一杯咖啡图案，文字“MORE COFFEE, MORE CATTITUDE”；右上角粉色便签文字“Don't stress meowt.”并配手绘小黑爱心；右侧灰色旧报纸碎片文字“PET MAGAZINE”；左侧牛皮纸夹子便签文字“Today's plan: ✔ Eat ✔ Sleep ✔ Be cute ✔ Repeat”；黑色碎纸片文字“Tiny cute, Big dreams”并配粉色手绘爱心；左下角吊牌标签文字“Cute‑001”“HANDLE WITH CARE”“20270001”并加条形码；底部蓝色碎纸条文字“keep it pawsitive.”并配手绘五角星；右下角粉色圆形印章贴纸文字“GOOD DAY FOR A PET DAY”并配小黑猫和小黑狗头像。复古低饱和配色，米黄、藏蓝、脏粉色、焦糖棕，复古治愈氛围，完整保留全部撕边和胶带痕迹，细节清晰。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796258439108",
+    "title": "发财麻将",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796258439108/cover.webp",
+    "imageUpdatedAt": "2026-12-03T00:40:39.108Z",
+    "personImage": "/style-previews/style_1796258439108/cover.webp",
+    "personImageUpdatedAt": "2026-12-03T00:40:39.108Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796258439108/cover.webp",
+    "petImageUpdatedAt": "2026-12-03T00:40:39.108Z",
+    "petThumbnailImage": "",
+    "prompt": "参考上传的照片，保持宠物样貌一致，生成的复古港风写真，采用低角度平视偏仰拍的近景视角，浅景深效果，前景的“恭喜发财”四张麻将牌被推到镜头前，牌面清晰锐利，字迹为真实麻将刻字。画面主体是一只大眼睛的宠物，红色墨镜架在头顶，表情自信甜美。身穿红色针织上衣，坐在铺着红色绒布的麻将桌前，一只爪举着“發”字麻将牌贴近脸颊，另一只爪向前推，爪掌按在前景的“恭喜发财”四张麻将牌上，将其推到镜头正前方。背景为纯深红色墙面，桌上散落着红白配色的麻将牌堆。整体柔和室内布光，高饱和红色为主色调，搭配白色和金色点缀，呈现浓郁复古港风风格，轻微柔焦的宠物特写。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796258352904",
+    "title": "90年代生日留念",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796258352904/cover.webp",
+    "imageUpdatedAt": "2026-12-03T00:39:12.904Z",
+    "personImage": "/style-previews/style_1796258352904/cover.webp",
+    "personImageUpdatedAt": "2026-12-03T00:39:12.904Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796258352904/cover.webp",
+    "petImageUpdatedAt": "2026-12-03T00:39:12.904Z",
+    "petThumbnailImage": "",
+    "prompt": "以输入图中的宠物作为唯一主体来源，保留宠物的毛色、条纹、脸部识别特征与温和气质，可爱模样，正面平视坐在藤编小椅子上，四肢自然放在椅子边缘，姿态乖巧。身穿粉色碎花夹棉连体衣，衣服正面印有清晰的兔子图案，眼神柔和直视镜头。画面左侧摆放白色兔子毛绒玩偶和卡通手摇拨浪鼓，右下角放置一个带蜡烛、正面写有“生日快乐”字样的奶油生日蛋糕。场景为复古照相馆布景，背景是印刷感假风景，有成片红色、黄色花丛与淡蓝色远景，地面铺青绿色绒面布景布；画面四周环绕彩色花边贴纸，贴纸包含礼物盒、玫瑰花、奖杯图案。整体为90年代复古写真风格，怀旧照相馆写真，写实摄影，软萌童趣；老旧相纸质感，复古CCD老照片滤镜，细微划痕、杂色颗粒，轻微褪色，边角做旧磨损，柔光柔和，年代冲印朦胧感，轻微暗角；整体暖调柔和，主色调为粉色、米白，搭配红、黄花卉，低饱和复古胶片配色，藤椅纹理清晰，毛绒玩偶绒毛细腻，正面平视居中构图，主体位于画面中心，道具分布在左右下方，四周保留完整装饰花边。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796256212414",
+    "title": "九宫格拆解",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796256212414/cover.webp",
+    "imageUpdatedAt": "2026-12-03T00:03:32.414Z",
+    "personImage": "/style-previews/style_1796256212414/cover.webp",
+    "personImageUpdatedAt": "2026-12-03T00:03:32.414Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796256212414/cover.webp",
+    "petImageUpdatedAt": "2026-12-03T00:03:32.414Z",
+    "petThumbnailImage": "",
+    "prompt": "请将我上传的照片制作成一张独立的高级设计海报。提取照片中最具识别性的**主体、局部元素、动作线索、物件细节与叙事关系**，重构为一套 **3×3 模块化图标网格 + 手绘稚拙涂鸦插画 + 蜡笔/彩铅颗粒质感 + 手写文字** 的视觉系统。不要完整描摹原图，也不要做写实插画，而是将复杂信息压缩为 9 个最值得被记住的视觉单元：可以是主体本身、局部特征、随身物件、植物、食物、交通方式、姿态、情绪符号或场景中的小记忆点。每个单元都应来自上方同一画面的语义延伸，使人一眼感到它们属于同一张照片的“记忆清单”。 构图采用**隐性的 3×3 松散网格**。九宫格只作为底层秩序，不必画得过于工整；每个图标的位置、大小、角度和落点都可轻微偏移，形成既有秩序又不机械的 **loose grid/organic grid** 感。每个图标下方写一个英文手写单词或短语。画面顶部可加入一个简短手写标题，并配少量轻松的小波浪线、星点或符号；底部可加入一句极小的手写 caption，使整体像一页私人手帐、视觉日记或 collection sheet。留白必须充足，版面要松弛、可爱、克制而不凌乱。 画风采用**Naïve Hand-drawn Doodle Illustration**：形体简洁、略带稚拙感，轮廓轻微抖动、粗细不均、不完全闭合，保留有意识的不完美。填色不要铺得太满，允许看到纸纹、白色颗粒和边缘毛糙感。可混合黑色细线轮廓、彩铅/蜡笔填色和少量局部色块，不依赖真实光影塑造，而以 flat color / spot color 的方式建立图形关系。网格辅助线若出现，应极淡，像铅笔轻轻打出的底稿，而不是电脑绘制的规则表格。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796251085231",
+    "title": "三色丝网印刷",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796251085231/cover.webp",
+    "imageUpdatedAt": "2026-12-02T22:38:05.231Z",
+    "personImage": "/style-previews/style_1796251085231/cover.webp",
+    "personImageUpdatedAt": "2026-12-02T22:38:05.231Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796251085231/cover.webp",
+    "petImageUpdatedAt": "2026-12-02T22:38:05.231Z",
+    "petThumbnailImage": "",
+    "prompt": "把这张照片重画成一张 三色丝网印刷海报  ，不是给照片上色，是重新设计。只用三种墨：朱橘、靛蓝、墨黑，印在冷白色的纸上。保持输入图的机位、取景、主体在画面中的大小和位置完全不变，主体的朝向、头部角度、轮廓都要和原图一致，只换画法。所有形状用大色块平涂，不要渐变，不要写实阴影，不要照片质感。浅色留成纸白，暗部用整块靛蓝平涂，结构线用墨黑单线勾，线条要有手刮的轻微不匀。明暗简化成不超过五块色块，毛的细节一律省略。纸上有极细的纤维和轻微油墨。整体像一九六零年代日本动物海报：极简，少色，克制。不要写实照片感，不要密集排线，不要热成像效果，不要背景细节，不要文字，不要签名。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796221932084",
+    "title": "异形卡片",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796221932084/cover.webp",
+    "imageUpdatedAt": "2026-12-02T14:32:12.084Z",
+    "personImage": "/style-previews/style_1796221932084/cover.webp",
+    "personImageUpdatedAt": "2026-12-02T14:32:12.084Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796221932084/cover.webp",
+    "petImageUpdatedAt": "2026-12-02T14:32:12.084Z",
+    "petThumbnailImage": "",
+    "prompt": "根据上传的照片画一张复古丝网印刷风插画。保留原照主体的轮廓、姿势、朝向、主色和最有辨识度的细节。把场景简化成一张位于画面中央的异形卡片，卡片有浅米色边缘和暖黄内底。选一到两个和主体相连的细节伸出边缘，让遮挡关系清楚。用粗黑手绘轮廓、四到五种平涂色和局部网点画阴影，在有墨的地方保留少量套印偏移和细颗粒。外底用纯白色（#FFFFFF），四周留出大块干净的空间。上方排一行复古粗衬线英文标题，侧边只放一条简短的小字横幅，文字内容从照片里的主题提取。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796221812196",
+    "title": "九宫格插画",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796221812196/cover.webp",
+    "imageUpdatedAt": "2026-12-02T14:30:12.196Z",
+    "personImage": "/style-previews/style_1796221812196/cover.webp",
+    "personImageUpdatedAt": "2026-12-02T14:30:12.196Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796221812196/cover.webp",
+    "petImageUpdatedAt": "2026-12-02T14:30:12.196Z",
+    "petThumbnailImage": "",
+    "prompt": "将上传的照片转化为一张艺术海报，\r\n采用温暖的米白色纸张背景，呈现一个 3×3 的网格，内含日式复古手绘插画。从照片中提取主要人物、物体、自然纹理和独特的视觉元素，将它们转化为九幅独特、俏皮的迷你插画。\r\n运用流畅的黑色墨线勾勒轮廓、有限的平面配色、自然的色块形状和细腻的纸张纹理，营造真实的手工质感。\r\n在中央九宫格周围保留充足的艺术留白。沿左右两侧加入纤细的英文字体、微缩文字、精致线条和几何符号。\r\n整体构图应体现简洁精致的瑞士编辑设计风格，并融合怀旧的日式复古插画，在俏皮的视觉叙事与极简图形美学之间取得平衡。",
+    "useStyleImageAsReference": false
+  },
+  {
     "id": "style_1796195724310",
     "title": "黏土动画",
     "tags": [
@@ -10,11 +150,11 @@
     "drawCardWeight": 100,
     "image": "/style-previews/style_1796195724310/cover.webp",
     "imageUpdatedAt": "2026-12-02T07:15:24.310Z",
-    "personImage": "",
-    "personImageUpdatedAt": null,
+    "personImage": "/style-previews/style_1796195724310/cover.webp",
+    "personImageUpdatedAt": "2026-12-02T07:15:24.310Z",
     "personThumbnailImage": "",
-    "petImage": "",
-    "petImageUpdatedAt": null,
+    "petImage": "/style-previews/style_1796195724310/cover.webp",
+    "petImageUpdatedAt": "2026-12-02T07:15:24.310Z",
     "petThumbnailImage": "",
     "prompt": "将参考图片重新制作成高品质写实黏土动画风格 3D 作品（realistic claymation 3D artwork）。\r\n严格保持原始图片的构图、镜头角度、摄影视角、空间布局、人物/动物/物体数量、位置关系、比例关系、动作姿态和整体结构，不改变原图核心内容，不添加、不删除、不重新设计任何元素，不改变主体身份特征。\r\n将整个画面转化为阿德曼动画（Aardman Animation）风格的荒诞黏土定格动画世界，呈现真实电影级黏土动画质感，像一帧来自高预算黏土动画电影的画面\r\n所有人物、动物、物体和环境均采用高精度塑形黏土材质（plasticine clay material）、柔软橡皮泥质感（soft rubbery clay texture）、手工雕刻痕迹、细腻的不规则表面纹理、微小指纹、捏塑痕迹、黏土颗粒细节和真实黏土重量感，避免光滑塑料感和普通 CG 模型感。\r\n角色保持原图身份特征、服饰、造型和动作姿态，同时重新塑造成高级阿德曼式黏土动画角色设计，不是简单覆盖黏土材质，而是进行专业定格动画角色塑造。\r\n动物以及人物角色都要可爱一些，脸部有轻微气血感。人物保持真实结构基础，手部细小些不要有粗壮感。拥有柔软圆润的黏土身体轮廓、轻微夸张的头身比例、笨拙但讨喜的角色气质，避免严重畸形和怪物化设计。面部保持原人物五官识别度，重新塑造为具有电影动画美学的黏土脸部结构。拥有流畅的脸部轮廓、协调夸张的五官比例、立体眉毛、柔软塑形鼻子、富有表现力的嘴部结构和生动的面部细节。强化阿德曼动画式喜剧表演，角色需要具有戏剧化、滑稽、荒诞、幽默的情绪表现，夸张但自然的眉毛动作，灵活变化的眼神，大而有神且具有方向感的黏土圆圆大眼睛，夸张但协调的嘴部表情，让角色像专业黏土动画演员一样具有强烈表现力，而不是恐怖怪物或丑陋变形人。\r\n整体角色效果要求：笨拙、可爱、幽默、有生命力，具有《小羊肖恩》《超级无敌掌门狗》般的荒诞喜剧魅力。场景保持原图环境结构，转化为真实存在的黏土微缩世界，具有手工制作环境细节和电影级空间质感。\r\n采用真实摄影级灯光、微距摄影质感、电影级景深、柔和自然光影、高动态范围 HDR、真实材质反射、全局光照（Global Illumination）、PBR 物理渲染，呈现高级 3D 电影渲染效果。\r\n最终画面效果为：真实摄影质感 + 阿德曼黏土动画风格 + 荒诞喜剧美学 + 高品质电影级 3D 渲染，画面像真实拍摄的一帧黏土定格动画电影，而不是普通卡通 3D 作品。",
     "useStyleImageAsReference": false
