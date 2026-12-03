@@ -692,6 +692,23 @@ export function createCommerceStore({ dbPath }) {
     `).get(safeAccountId, safeAccountId, safeJobId));
   }
 
+  // 已提交定制但尚未付款（商家未确认收款）：用于给出更准确的下载提示。
+  function hasSubmittedDrawOrder(accountId, jobId) {
+    const safeAccountId = String(accountId || "");
+    const safeJobId = String(jobId || "");
+    if (!safeAccountId || !safeJobId) return false;
+    return Boolean(db.prepare(`
+      SELECT 1
+      FROM orders o
+      INNER JOIN order_items i ON i.order_id = o.id
+      WHERE (o.account_id = ? OR o.visitor_id IN (
+          SELECT visitor_id FROM commerce_account_visitors WHERE account_id = ?
+        ))
+        AND i.job_id = ?
+      LIMIT 1
+    `).get(safeAccountId, safeAccountId, safeJobId));
+  }
+
   function hasPurchasedBookOriginal(accountId, projectId) {
     const safeAccountId = String(accountId || "");
     const safeProjectId = String(projectId || "");
@@ -763,11 +780,12 @@ export function createCommerceStore({ dbPath }) {
     if (!allowed) return { allowed: false, source: "none", usedNow: false };
     if (!recordUse) return { allowed: true, source: "customized", usedNow: false };
     return withTransaction(db, () => {
-      db.prepare(`
-        INSERT INTO commerce_original_download_uses (account_id, resource_type, resource_id, created_at)
+      // 同一账号对同一原图重复下载只保留一条使用记录，避免唯一约束报错。
+      const result = db.prepare(`
+        INSERT OR IGNORE INTO commerce_original_download_uses (account_id, resource_type, resource_id, created_at)
         VALUES (?, ?, ?, ?)
       `).run(safeAccountId, safeResourceType, safeResourceId, nowIso());
-      return { allowed: true, source: "customized", usedNow: true };
+      return { allowed: true, source: "customized", usedNow: Number(result.changes || 0) > 0 };
     });
   }
 
@@ -2945,6 +2963,7 @@ export function createCommerceStore({ dbPath }) {
     authorizeDrawOriginalDownload,
     canDownloadBookOriginal,
     canDownloadDrawOriginal,
+    hasSubmittedDrawOrder,
     getPaidOriginalDownloadCents,
     getOriginalDownloadAllowance,
     listOriginalDownloadAllowanceAdjustments,

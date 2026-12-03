@@ -4589,6 +4589,10 @@ app.get("/api/public/clip-items/:jobId/download-original", requireWebAccount, as
       recordUse: String(req.query?.preview || "") !== "1"
     });
     if (!authorization.allowed) {
+      // 已提交定制但商家尚未确认收款时，明确提示等待商家确认。
+      if (commerceStore.hasSubmittedDrawOrder(req.webAccount.id, job.jobId)) {
+        throw createHttpError(403, "商家确认后可下载原图。", "商家确认后可下载原图。");
+      }
       throw createHttpError(403, "提交定制后获得原图下载权限。", "提交定制后获得原图下载权限。");
     }
     // preview=1 仅用于长按保存的原图预览展示：只做权限校验，不记录下载流水。

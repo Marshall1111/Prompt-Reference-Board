@@ -7818,11 +7818,14 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       setError("");
     } catch (nextError) {
       const message = nextError.message || "下载原图失败，请稍后再试。";
-      if (message.includes("提交定制后获得原图下载权限")) {
+      if (message.includes("商家确认后可下载原图")) {
+        await showAppDialog({ message: "商家确认后可下载原图。" });
+      }
+      else if (message.includes("提交定制后获得原图下载权限")) {
         await showAppDialog({ message: "提交定制后获得原图下载权限。" });
       }
       else if (isInsufficientBalanceMessage(message)) setBalanceAlert(message);
-      else setError(message);
+      else await showAppDialog({ message });
     } finally {
       setOriginalPreviewLoadingJobId("");
     }
