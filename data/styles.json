@@ -1,5 +1,65 @@
 [
   {
+    "id": "style_1796428046663",
+    "title": "GTA6",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796428046663/cover.webp",
+    "imageUpdatedAt": "2026-12-04T23:47:26.663Z",
+    "personImage": "",
+    "personImageUpdatedAt": null,
+    "personThumbnailImage": "",
+    "petImage": "",
+    "petImageUpdatedAt": null,
+    "petThumbnailImage": "",
+    "prompt": "把上传的照片重绘成 GTA VI 官方主封面风格的硬朗高反差矢量赛璐璐拼贴海报。全图纯锐利阶梯平涂矢量插画，不要照片感、喷枪柔焦、发灰和油光皮肤。\r\n\t\r\n照片是唯一内容来源。主角五官、神态、手势、穿搭和物件照原图还原，锁住原生眼型、眼线、鼻梁、脸型和小痣，画得酷感帅气一眼认出本人，不放大眼睛、不削下巴改网红脸；衣物头饰保留原底色与细密花纹。周边分格全取自原图真实物件、招牌与陈设，绝不编造直升机、跑车、枪械、棕榈海滩或高楼。\r\n\t\r\n深茄紫黑粗外框与微倾分格线紧贴四边、不留黑楔，切出顶 2 格、底 3 格共 5 个特写格。顶格特写上半环境，宽招牌或文字牌那格给足宽幅不挤字；底格切分左下、中下、右下三格，一格一物零重复，不融成整图。\r\n\t\r\n主角大比例半身居中压满中区、位于前景层：头顶压过顶格边线，肩臂腰侧跨压底格边线，分格线隐入身后不描白边。彻底清空身后墙面、货架、路人和桌面，中区只留纯净矢量黄昏天空和极简暮紫剪影，无残留台面或悬浮小格。\r\n\t\r\n全图用深紫黑矢量线（面部克制）和硬切平涂塑形：皮肤清透暖橘桃、无油光；肩臂发饰和道具打暖金橙硬边逆光，暗部切沉厚暮紫与深紫黑硬影；玻璃金属灯光用锐利纯白亮黄几何高光点睛。天空用硬边矢量云块画暗梅紫→玫瑰粉→落日金橙三段渐变，不用正红火烧云；周边分格穿插暮蓝灰、青蓝和暮紫撞色。清晰大招牌和品牌字逐字照抄，瓶罐远景极小字省成无字色块，零乱码。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796388266444",
+    "title": "黏土玩偶",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796388266444/cover.webp",
+    "imageUpdatedAt": "2026-12-04T12:44:26.444Z",
+    "personImage": "/style-previews/style_1796388266444/cover.webp",
+    "personImageUpdatedAt": "2026-12-04T12:44:26.444Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796388266444/cover.webp",
+    "petImageUpdatedAt": "2026-12-04T12:44:26.444Z",
+    "petThumbnailImage": "",
+    "prompt": "Create a vertical “Handmade Clay Little World — Deadpan Chibi” poster.\r\n\r\nRecreate the subjects in the same pose as a clay diorama on warm off-white, with soft light, shadows and empty space. Use 3–4 muted photo colors. Create oversized-head, short-bodied chibi figures, preserving features, hair, outfits and relationships. Give them deadpan fish eyes: white eyeballs, tiny pupils, heavy lids, crooked brows, offset noses and tilted mouths.\r\nAdd fingerprints, dents, uneven shapes, clay seams and matte textures. Exaggerate one original object for humor. Balance 70% likeness with 30% asymmetry. Tactile, melancholic, dryly funny, handmade stop-motion style.\r\nno borders or extra panels. No glossy plastic, CGI, anime eyes, invented subjects, logos or watermarks.",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1796374738399",
+    "title": "复古手绘漫画报",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796374738399/cover.webp",
+    "imageUpdatedAt": "2026-12-04T08:58:58.399Z",
+    "personImage": "/style-previews/style_1796374738399/cover.webp",
+    "personImageUpdatedAt": "2026-12-04T08:58:58.399Z",
+    "personThumbnailImage": "",
+    "petImage": "/style-previews/style_1796374738399/cover.webp",
+    "petImageUpdatedAt": "2026-12-04T08:58:58.399Z",
+    "petThumbnailImage": "",
+    "prompt": "以天蓝色纸面为底，居中安排紧凑的插画徽章。标题位于横向23%—77%、纵向7%—27%；主体与场景框整体位于横向20%—80%、纵向29%—88%。标题含投影约占画面宽54%，不超过56%；插画组约占宽58%，不超过60%。两侧保持大片蓝色留白，场景仅在徽章内部简化呈现，不横向铺满。这些坐标只是排版要求，不要画出辅助线或数字。\n插画采用复古商业漫画风格：有粗细变化的黑色轮廓、简化平涂色块、少量细排线和半色调网点。保留主体辨识度与关键颜色，避免写实、3D和夸大的动漫眼睛。用奶油色边缘的不规则折角剪纸框包围场景，内部为金黄色或简化背景；少量前景可突破边缘，但整体仍在指定范围内。辅助配色为奶油色、黑色、金黄、番茄红与青绿。\n根据照片内容生成简短英文标题，使用厚重流畅的复古花体、奶油色填充和向右下偏移的黑色实心投影，保持笔画干净、阴影适度。标题放在徽章上方，不做横跨全宽的大字。徽章右上侧加入小型奶油色飘带，写简短相关副标题。只点缀少量星芒、短射线和角落小网点，不填满两侧留白。\n背景保持干净天蓝色，仅添加细微纸张颗粒，不要深色污渍、重划痕、斑驳脏感或严重磨损边缘。在下半区纵向95%附近居中添加小而清晰的署名“Made by PetPaint”，与插画保持间距。不添加其他署名、水印或虚构地名。整体呈现蓝色留白中的复古贴纸海报，文字、图案和轻微印刷质感保持平衡。",
+    "useStyleImageAsReference": false
+  },
+  {
     "id": "style_1796368933891",
     "title": "朴拙怪趣漫画",
     "tags": [
@@ -10,11 +70,11 @@
     "drawCardWeight": 100,
     "image": "/style-previews/style_1796368933891/cover.webp",
     "imageUpdatedAt": "2026-12-04T07:22:13.891Z",
-    "personImage": "",
-    "personImageUpdatedAt": null,
+    "personImage": "/style-previews/style_1796368933891/cover.webp",
+    "personImageUpdatedAt": "2026-12-04T07:22:13.891Z",
     "personThumbnailImage": "",
-    "petImage": "",
-    "petImageUpdatedAt": null,
+    "petImage": "/style-previews/style_1796368933891/cover.webp",
+    "petImageUpdatedAt": "2026-12-04T07:22:13.891Z",
     "petThumbnailImage": "",
     "prompt": "独立漫画插画（Indie Cartoon/Comic）×  新稚拙波普  （Neo-naive Pop）版本。\r\n【 Indie Cartoon   × Neo-naive Pop】\r\n插画铺满，人物、物件与背景统一转绘。\r\n融合丑萌美学、街头艺术、低保真涂鸦、荒诞幽默、反精致气质、细黑线与平涂填色。\r\n保留原图核心主体、关键物件、主要构图和互动关系。\r\n有人物时，保留身份辨识特征、发型、服装、朝向、视线、动作与原有情绪，不改变人数，不自动转身或重新摆姿势。\r\n没有人物时不新增人物。\r\n【 朴拙怪趣造型  】\r\n轮廓略歪，左右轻微不对称，局部比例适度夸张，圆钝形状与生硬折角并存。\r\n允许笨拙、不协调和不完美，但保持主体可辨、动作清楚。\r\n人物或动物可选择少量不规则眼睛、别扭鼻子、简单牙齿或歪嘴等特征，延续原有情绪，不统一画成瞪眼、龇牙或吐舌。\r\n不变成恐怖畸形或甜美Q版。\r\n【细黑线与平涂】\r\n使用细黑色钢笔或针管笔般的轮廓线，略有抖动、停顿、断线和少量短距离重复。\r\n局部轮廓可以不完全闭合，不使用粗重马克笔外框、光滑矢量曲线或密集排线。\r\n\r\n从原图提取代表性色彩，重组为少量醒目的平涂色块。\r\n可用酸黄、番茄红、钴蓝、草绿或脏粉形成不完全协调但有节奏的撞色，搭配米白或黑色留出呼吸空间。\r\n\r\n保留主体关键配色，允许轻微越界、漏白和套色偏移。\r\n不使用柔和渐变、写实高光、细腻阴影塑形或3D质感。\r\n低保真体现在绘画手感，画面仍应清楚，不做模糊、低分辨率或厚重污渍效果。\r\n\r\n【 街头气质  与冷幽默】\r\n通过歪斜形状、局部比例、一本正经的表情和小幅错位表达荒诞，不靠添加大量无关物品制造笑点。\r\n保留原背景主要结构并加以简化。\r\n在空隙中可放极少量粗糙星形、短线、箭头或手绘符号，不遮挡主体，不自动添加喷漆墙、标签字或街景。\r\n\r\n整体像独立漫画刊物或地下艺术小志中的一页，怪趣、松弛、略带叛逆；反精致但构图有秩序。\r\n\r\n【最终检查】\r\n满幅Indie Cartoon × Neo-naive Pop插画。\r\n上下取景与人物状态对应。\r\n不新增标题、品牌、Logo、标签或其他文字。",
     "useStyleImageAsReference": false
@@ -218,26 +278,6 @@
     "petThumbnailImage": "",
     "prompt": "将参考图片重新制作成高品质写实黏土动画风格 3D 作品（realistic claymation 3D artwork）。\r\n严格保持原始图片的构图、镜头角度、摄影视角、空间布局、人物/动物/物体数量、位置关系、比例关系、动作姿态和整体结构，不改变原图核心内容，不添加、不删除、不重新设计任何元素，不改变主体身份特征。\r\n将整个画面转化为阿德曼动画（Aardman Animation）风格的荒诞黏土定格动画世界，呈现真实电影级黏土动画质感，像一帧来自高预算黏土动画电影的画面\r\n所有人物、动物、物体和环境均采用高精度塑形黏土材质（plasticine clay material）、柔软橡皮泥质感（soft rubbery clay texture）、手工雕刻痕迹、细腻的不规则表面纹理、微小指纹、捏塑痕迹、黏土颗粒细节和真实黏土重量感，避免光滑塑料感和普通 CG 模型感。\r\n角色保持原图身份特征、服饰、造型和动作姿态，同时重新塑造成高级阿德曼式黏土动画角色设计，不是简单覆盖黏土材质，而是进行专业定格动画角色塑造。\r\n动物以及人物角色都要可爱一些，脸部有轻微气血感。人物保持真实结构基础，手部细小些不要有粗壮感。拥有柔软圆润的黏土身体轮廓、轻微夸张的头身比例、笨拙但讨喜的角色气质，避免严重畸形和怪物化设计。面部保持原人物五官识别度，重新塑造为具有电影动画美学的黏土脸部结构。拥有流畅的脸部轮廓、协调夸张的五官比例、立体眉毛、柔软塑形鼻子、富有表现力的嘴部结构和生动的面部细节。强化阿德曼动画式喜剧表演，角色需要具有戏剧化、滑稽、荒诞、幽默的情绪表现，夸张但自然的眉毛动作，灵活变化的眼神，大而有神且具有方向感的黏土圆圆大眼睛，夸张但协调的嘴部表情，让角色像专业黏土动画演员一样具有强烈表现力，而不是恐怖怪物或丑陋变形人。\r\n整体角色效果要求：笨拙、可爱、幽默、有生命力，具有《小羊肖恩》《超级无敌掌门狗》般的荒诞喜剧魅力。场景保持原图环境结构，转化为真实存在的黏土微缩世界，具有手工制作环境细节和电影级空间质感。\r\n采用真实摄影级灯光、微距摄影质感、电影级景深、柔和自然光影、高动态范围 HDR、真实材质反射、全局光照（Global Illumination）、PBR 物理渲染，呈现高级 3D 电影渲染效果。\r\n最终画面效果为：真实摄影质感 + 阿德曼黏土动画风格 + 荒诞喜剧美学 + 高品质电影级 3D 渲染，画面像真实拍摄的一帧黏土定格动画电影，而不是普通卡通 3D 作品。",
     "useStyleImageAsReference": false
-  },
-  {
-    "id": "style_1796191987867",
-    "title": "复古手绘漫画海报",
-    "tags": [
-      "新风格"
-    ],
-    "subjectType": "both",
-    "drawCardEnabled": true,
-    "drawCardWeight": 100,
-    "image": "/style-previews/style_1796191987867/cover-person.jpg",
-    "imageUpdatedAt": "2026-12-02T06:13:31.443Z",
-    "personImage": "/style-previews/style_1796191987867/cover-person.jpg",
-    "personImageUpdatedAt": "2026-12-02T06:13:31.443Z",
-    "personThumbnailImage": "/style-previews/style_1796191987867/cover-person-thumbnail.webp",
-    "petImage": "/style-previews/style_1796191987867/cover.webp",
-    "petImageUpdatedAt": "2026-12-02T06:13:07.867Z",
-    "petThumbnailImage": "",
-    "prompt": "参考图一的画风和配色，将图二照片重绘为一张鲜亮的手绘复古漫画海报。先铺满明亮的天空蓝。把标题、人物、黄色多边形和所有装饰视为一个整体，等比缩小并居中。所有元素（包括文字阴影和伸出多边形的部分）都落在画布中央 60% 宽、65% 高的范围内。左右各留至少 20% 画布宽度、上下各留至少 17.5% 画布高度的连续蓝底。四角保持空净，只保留轻微纸纹。\r\n\r\n画面分三层：最底层是天空蓝纸底；中层是一块阳光黄色的不对称多边形衬景，由长短不同的直边、斜切角和一两处折角组成，沿几何边缘画一道清晰的暖白边。多边形内部只保留两三块能交代场景的简化色形。最前层是主体。让一两处有辨识度的轮廓（例如手肘、头发、鞋尖或车轮）明确跨过多边形边线，直接落在蓝底上。主体挡住白边的地方，白线中断，并在另一侧继续。白边始终沿多边形走，不绕着主体描边。跨出的部分仍须留在画布中央的构图区内。\r\n\r\n保留原图中最有辨识度的姿态、动作、互动和服装主色，把人物重新画成简洁的漫画角色。用略带手绘起伏的粗黑墨线勾外轮廓，用少量细线画五官、手势和衣褶。头发画成两三块清晰色形；脸和手用平涂底色，最多加一块硬边阴影。让表情和动作传达情绪，不沿用原照的皮肤纹理、发丝或连续光影。\r\n\r\n配色以鲜亮天空蓝、阳光黄、暖白和墨黑为主，用少量番茄红或鲜草绿点缀。色块明快、对比清楚；复古感来自招牌字、黑墨线和轻微纸纹。网点或小星芒只少量放在中央构图区，不填四周留白。\r\n\r\n根据画面最鲜明的动作、场景或情绪，自动拟一个自然的英文主标题，2–4 个词。标题放在插画上方，单行排版，连同阴影不超过画布一半宽。用暖白色的粗重复古招牌字、黑描边和向右下偏移的硬阴影。只有副标题能补充信息时，才在插画右上加一条小暖白飘带，写 2–4 个英文词。成图只出现新拟的英文文案，不沿用输入图文字，不加水印或署名。只输出一张独立海报。",
-    "useStyleImageAsReference": true
   },
   {
     "id": "style_1796179941740",
