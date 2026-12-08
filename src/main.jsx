@@ -5355,6 +5355,7 @@ function DrawCardCheckoutPage() {
   const [storeOwnerContext, setStoreOwnerContext] = useState(null);
   const [deviceStatus, setDeviceStatus] = useState({ state: "loading", healthy: false, message: "正在检测设备状态…" });
   const [storeOnsiteUnitPriceCents, setStoreOnsiteUnitPriceCents] = useState(0);
+  const [storeOnsitePaymentMode, setStoreOnsitePaymentMode] = useState("");
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const userMenuRef = useRef(null);
@@ -5453,6 +5454,7 @@ function DrawCardCheckoutPage() {
         if (!response.ok) throw new Error(data.message || "设备状态读取失败");
         if (!isActive) return;
         if (Number(data.onsiteUnitPriceCents) > 0) setStoreOnsiteUnitPriceCents(Number(data.onsiteUnitPriceCents));
+        if (data.onsitePaymentMode) setStoreOnsitePaymentMode(data.onsitePaymentMode === "wechat" ? "wechat" : "offline");
         setDeviceStatus({
           state: data.healthy ? "ok" : "error",
           healthy: Boolean(data.healthy),
@@ -5505,6 +5507,7 @@ function DrawCardCheckoutPage() {
   const isOnsiteCheckout = fulfillmentMode === "onsite";
   const onsiteUnitPriceCents = Number(storeOnsiteUnitPriceCents || orderConfig?.onsite?.unitPriceCents || 0);
   const onsiteEnabled = orderConfig?.onsite?.enabled === true;
+  const onsitePaymentMode = storeOnsitePaymentMode || orderConfig?.onsite?.paymentMode || "offline";
   const onsitePayableCents = onsiteUnitPriceCents * Math.max(0, totalItemCount);
 
   function toggleSelectedItem(jobId) {
@@ -5810,7 +5813,7 @@ function DrawCardCheckoutPage() {
                   </div>
                   <div className="draw-card-order-summary">
                     <p>数量 {totalItemCount} 份</p>
-                    <p>实付金额由店家现场确认，提交订单后到店付款即可。</p>
+                    <p>{onsitePaymentMode === "wechat" ? `应付 ${formatCurrencyCents(onsitePayableCents)}，提交订单后在线微信支付。` : "实付金额由店家现场确认，提交订单后到店付款即可。"}</p>
                   </div>
                   <div className="card-actions">
                     <button
@@ -5998,6 +6001,10 @@ function FridgeMagnetOrderPage() {
   }, [orderId, token]);
 
   const isOnsiteOrder = order?.fulfillmentMode === "onsite";
+  // 到店自取订单按店家配置的收款方式发起支付，其余订单沿用全局支付方式。
+  const expectsOnlinePayment = isOnsiteOrder
+    ? orderConfig?.onsite?.paymentMode === "wechat"
+    : orderConfig?.paymentMode === "wechat";
   const onsitePrintStatus = String(order?.printStatus || "");
   const onsitePrintFinished = onsitePrintStatus === "printed" || onsitePrintStatus === "failed";
 
@@ -6020,7 +6027,7 @@ function FridgeMagnetOrderPage() {
   }, [isOnsiteOrder, order?.id, onsitePrintFinished, token]);
 
   useEffect(() => {
-    if (!order?.id || order.orderStatus !== "pending_payment" || orderConfig?.paymentMode !== "wechat" || isOfflineOnsiteOrder(order)) return undefined;
+    if (!order?.id || order.orderStatus !== "pending_payment" || !expectsOnlinePayment || isOfflineOnsiteOrder(order)) return undefined;
     const requestKey = `${order.id}:${payCode || "native"}`;
     if (paymentRequestRef.current === requestKey) return undefined;
     paymentRequestRef.current = requestKey;
@@ -6075,7 +6082,7 @@ function FridgeMagnetOrderPage() {
 
     void startPayment();
     return () => { isActive = false; };
-  }, [order?.id, order?.orderStatus, orderConfig?.paymentMode, payCode, token]);
+  }, [order?.id, order?.orderStatus, expectsOnlinePayment, payCode, token]);
 
   async function handleCopyOrderNo() {
     if (!order?.orderNo) return;
@@ -13668,7 +13675,6 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
   const [merchantCoinPurchaseUnitPriceCents, setMerchantCoinPurchaseUnitPriceCents] = useState(settings?.merchantCoinPurchaseUnitPriceCents || 100);
   const [beanPurchaseUnitPriceCents, setBeanPurchaseUnitPriceCents] = useState(settings?.beanPurchaseUnitPriceCents || 100);
   const [paymentMode, setPaymentMode] = useState(settings?.paymentMode || "wechat");
-  const [onsitePaymentMode, setOnsitePaymentMode] = useState(settings?.onsitePaymentMode || "offline");
   const [manualPaymentExpireDays, setManualPaymentExpireDays] = useState(settings?.manualPaymentExpireDays || 7);
   const [contactWechatId, setContactWechatId] = useState(settings?.contactWechatId || DEFAULT_CONTACT_WECHAT_ID);
   const [error, setError] = useState("");
@@ -13704,7 +13710,6 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
     setMerchantCoinPurchaseUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents || 100);
     setBeanPurchaseUnitPriceCents(settings?.beanPurchaseUnitPriceCents || 100);
     setPaymentMode(settings?.paymentMode || "wechat");
-    setOnsitePaymentMode(settings?.onsitePaymentMode || "offline");
     setManualPaymentExpireDays(settings?.manualPaymentExpireDays || 7);
     setContactWechatId(settings?.contactWechatId || DEFAULT_CONTACT_WECHAT_ID);
   }, [settings]);
@@ -13788,7 +13793,6 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
         merchantCoinPurchaseUnitPriceCents,
         beanPurchaseUnitPriceCents,
         paymentMode,
-        onsitePaymentMode,
         manualPaymentExpireDays,
         contactWechatId
       });
@@ -13965,7 +13969,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
             </section>
             <section className="order-settings-group order-settings-payment-group">
               <div className="order-settings-group-head"><div><h4>支付与确认</h4><p>微信支付由回调更新订单；人工收款由管理员确认。</p></div></div>
-              <div className="order-settings-fields"><label className="field-label">支付方式<select onChange={(event) => setPaymentMode(event.target.value)} value={paymentMode}><option value="manual">人工收款码</option><option value="wechat">微信支付（JSAPI / Native）</option></select></label><label className="field-label">到店自取收款方式<select onChange={(event) => setOnsitePaymentMode(event.target.value)} value={onsitePaymentMode}><option value="offline">线下收款（店家工作台确认）</option><option value="wechat">线上微信支付</option></select></label><label className="field-label">人工收款有效期（天）<input min="1" onChange={(event) => setManualPaymentExpireDays(Number(event.target.value) || 1)} type="number" value={manualPaymentExpireDays} /></label><label className="field-label">客服微信<input onChange={(event) => setContactWechatId(event.target.value)} type="text" value={contactWechatId} /></label></div>
+              <div className="order-settings-fields"><label className="field-label">支付方式<select onChange={(event) => setPaymentMode(event.target.value)} value={paymentMode}><option value="manual">人工收款码</option><option value="wechat">微信支付（JSAPI / Native）</option></select></label><label className="field-label">人工收款有效期（天）<input min="1" onChange={(event) => setManualPaymentExpireDays(Number(event.target.value) || 1)} type="number" value={manualPaymentExpireDays} /></label><label className="field-label">客服微信<input onChange={(event) => setContactWechatId(event.target.value)} type="text" value={contactWechatId} /></label></div>
             </section>
             <div className="order-settings-save">
               <button className="secondary-button" disabled={isBusy} onClick={saveOrderSettings} type="button">
@@ -14316,7 +14320,7 @@ function StoreOwnerAdminPage() {
   const [busy, setBusy] = useState(false);
   const [profileFor, setProfileFor] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", unitYuan: "", printCoinCost: "0", logoEnabled: false });
+  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", onsitePaymentMode: "offline", unitYuan: "", printCoinCost: "0", logoEnabled: false });
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
@@ -14408,6 +14412,7 @@ function StoreOwnerAdminPage() {
         wechatId: detail.wechatId || "",
         phone: detail.phone || "",
         onsiteYuan: (Number(detail.onsiteUnitPriceCents || 0) / 100).toFixed(2),
+        onsitePaymentMode: detail.onsitePaymentMode === "wechat" ? "wechat" : "offline",
         unitYuan: (Number(detail.unitPriceCents || 0) / 100).toFixed(2),
         printCoinCost: String(detail.confirmPrintCoinCostPerImage ?? 0),
         logoEnabled: detail.logoEnabled === true
@@ -14440,6 +14445,7 @@ function StoreOwnerAdminPage() {
         wechatId: profileForm.wechatId.trim(),
         phone: profileForm.phone.trim(),
         onsiteUnitPriceCents: onsiteCents,
+        onsitePaymentMode: profileForm.onsitePaymentMode,
         unitPriceCents: unitCents,
         confirmPrintCoinCostPerImage: printCoinCost,
         logoEnabled: profileForm.logoEnabled === true
@@ -14622,7 +14628,7 @@ function StoreOwnerAdminPage() {
   }
 
   return <section className="task-page referral-admin-page" aria-label="商户管理">
-    <div className="task-toolbar"><div><p className="eyebrow">Merchants</p><h2>商户</h2><p className="storage-note">将注册用户设为小画店家；店名、店家微信号、通知手机号、冰箱贴单价、结算单价、店员通知设置和打印设备统一在“信息维护”弹窗中管理。打印设备从「设备库存」中选择绑定。</p></div><div className="task-toolbar-actions"><button className="secondary-button" disabled={busy} onClick={copyMerchantEntry} type="button"><Clipboard size={16} /><span>复制商户入口</span></button><button className="secondary-button" disabled={busy} onClick={refreshAll} type="button"><RefreshCw size={18} /><span>{busy ? "刷新中" : "刷新"}</span></button></div></div>
+    <div className="task-toolbar"><div><p className="eyebrow">Merchants</p><h2>商户</h2><p className="storage-note">将注册用户设为小画店家；店名、店家微信号、通知手机号、冰箱贴单价、到店自取收款方式、结算单价、店员通知设置和打印设备统一在“信息维护”弹窗中管理。打印设备从「设备库存」中选择绑定。</p></div><div className="task-toolbar-actions"><button className="secondary-button" disabled={busy} onClick={copyMerchantEntry} type="button"><Clipboard size={16} /><span>复制商户入口</span></button><button className="secondary-button" disabled={busy} onClick={refreshAll} type="button"><RefreshCw size={18} /><span>{busy ? "刷新中" : "刷新"}</span></button></div></div>
     {error ? <p className="error-note">{error}</p> : null}{notice ? <p className="success-note">{notice}</p> : null}
 
     <div className="referral-admin-card referral-influencer-card">
@@ -14651,7 +14657,7 @@ function StoreOwnerAdminPage() {
 
     {profileFor ? <div className="referral-withdrawal-backdrop" role="presentation" onClick={() => setProfileFor(null)}>
       <div className="referral-withdrawal-modal store-profile-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="task-toolbar compact-toolbar"><div><p className="eyebrow">Profile</p><h3>信息维护 · {identity(profileFor)}</h3><p className="storage-note">店名和冰箱贴单价会直接决定顾客现场制作页的展示与金额，保存后立即生效。</p></div><button className="secondary-button" onClick={() => setProfileFor(null)} type="button">关闭</button></div>
+        <div className="task-toolbar compact-toolbar"><div><p className="eyebrow">Profile</p><h3>信息维护 · {identity(profileFor)}</h3><p className="storage-note">店名、冰箱贴单价和到店自取收款方式会直接决定顾客现场制作页的展示、金额与收款流程，保存后立即生效。</p></div><button className="secondary-button" onClick={() => setProfileFor(null)} type="button">关闭</button></div>
         {profileError ? <p className="error-note">{profileError}</p> : null}{profileSaved ? <p className="success-note">{profileSaved}</p> : null}
         {profileLoading && !profile ? <p className="storage-note">正在加载店家信息…</p> : null}
         {profile ? <>
@@ -14660,6 +14666,7 @@ function StoreOwnerAdminPage() {
             <label className="field-label">店家微信号<input className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, wechatId: event.target.value }))} value={profileForm.wechatId} /></label>
             <label className="field-label">通知手机号<input className="field-inline-input" placeholder="接收订单通知的 11 位手机号" value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} /></label>
             <label className="field-label">冰箱贴单价（元）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.onsiteYuan} onChange={(event) => setProfileForm((current) => ({ ...current, onsiteYuan: event.target.value }))} /></label>
+            <label className="field-label">到店自取收款方式<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, onsitePaymentMode: event.target.value }))} value={profileForm.onsitePaymentMode}><option value="offline">线下收款（店家工作台确认）</option><option value="wechat">线上微信支付</option></select></label>
             <label className="field-label">佣金结算单价（元/张）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.unitYuan} onChange={(event) => setProfileForm((current) => ({ ...current, unitYuan: event.target.value }))} /></label>
             <label className="field-label">确认收款并打印扣币（币/张）<input className="field-inline-input" min="0" step="1" type="number" value={profileForm.printCoinCost} onChange={(event) => setProfileForm((current) => ({ ...current, printCoinCost: event.target.value }))} /></label>
           </div>
@@ -16532,7 +16539,10 @@ function buildOrderDetailUrl(orderId, token = "", experienceType = "") {
 }
 
 function isManualPaymentOrder(order, config) {
-  return ["manual", "manual_collection"].includes(String(order?.lastPaymentChannel || "")) || String(config?.paymentMode || "") === "manual";
+  if (["manual", "manual_collection"].includes(String(order?.lastPaymentChannel || ""))) return true;
+  // 到店自取订单按店家配置走线上微信支付或线下收款，不使用全局的人工收款码流程。
+  if (String(order?.fulfillmentMode || "") === "onsite") return false;
+  return String(config?.paymentMode || "") === "manual";
 }
 
 // 线下收款的到店订单：金额由店家现场决定，用户端不展示金额。

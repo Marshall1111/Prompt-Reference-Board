@@ -2713,6 +2713,7 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
     const isOnsite = fulfillmentMode === "onsite";
     let onsiteStoreOwner = null;
     let onsiteStoreName = "";
+    let onsiteMerchantSettings = null;
 
     const requestedExperienceType = String(req.body?.experienceType || "fridge-magnet").trim().toLowerCase();
     if (requestedExperienceType === "body-book") {
@@ -2736,11 +2737,15 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
       }
       onsiteStoreName = String(onsiteStoreOwner.storeOwnerName || "").trim();
       if (!onsiteStoreName) throw createHttpError(409, "该店家尚未设置店名，请联系店家。");
+      onsiteMerchantSettings = (await readMerchantSettingsMap())[onsiteStoreOwner.storeOwnerAccountId] || {};
       // 设备在线状态只用于展示和打印队列兜底，不再阻塞下单。
     }
 
-    // 到店自取默认线下收款：不创建微信支付单，订单进入店家待收款/待打印。
-    const offlineOnsite = isOnsite && pricing.onsite?.paymentMode === "offline";
+    // 到店自取收款方式按店家配置：线下收款不创建微信支付单，订单进入店家待收款/待打印。
+    const onsitePaymentMode = isOnsite
+      ? resolveStoreOnsitePaymentMode(onsiteMerchantSettings, pricing.onsite?.paymentMode)
+      : "";
+    const offlineOnsite = isOnsite && onsitePaymentMode === "offline";
 
     const requestedItems = normalizeRequestedOrderItems(req.body || {});
     const jobIds = requestedItems.map((item) => item.jobId);
@@ -2767,14 +2772,11 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
 
     const orderableJobById = new Map(orderableJobs.map((job) => [String(job.jobId || ""), job]));
     const totalRequestedItemCount = requestedItems.reduce((sum, item) => sum + item.quantity, 0);
-    // 现场制作的冰箱贴单价支持按店家单独配置，未配置时回落到全局单价。
-    const onsitePricing = isOnsite && onsiteStoreOwner?.storeOwnerAccountId
+    // 现场制作的冰箱贴单价和收款方式支持按店家单独配置，未配置时回落到全局值。
+    const onsitePricing = isOnsite
       ? {
           ...pricing.onsite,
-          unitPriceCents: resolveStoreOnsiteUnitPriceCents(
-            (await readMerchantSettingsMap())[onsiteStoreOwner.storeOwnerAccountId],
-            pricing.onsite?.unitPriceCents
-          )
+          unitPriceCents: resolveStoreOnsiteUnitPriceCents(onsiteMerchantSettings, pricing.onsite?.unitPriceCents)
         }
       : pricing.onsite;
     const amount = isOnsite
@@ -2787,9 +2789,13 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
     const merchantSource = { sourceMerchantId: "", sourceMerchantName: "", commissionRateBps: 0, sourceClaimedAt: null };
     const now = new Date();
     const createdAt = now.toISOString();
-    const paymentMode = normalizeOrderPaymentMode(pricing.paymentMode);
+    // 到店自取订单按店家配置的收款方式计价与发起支付，其余订单沿用全局配置。
+    const paymentPricing = isOnsite
+      ? { ...pricing, paymentMode: onsitePaymentMode === "wechat" ? "wechat" : "manual" }
+      : pricing;
+    const paymentMode = normalizeOrderPaymentMode(paymentPricing.paymentMode);
     // 线下收款的到店订单不自动过期，由店家删除或顾客自行取消。
-    const expiresAt = offlineOnsite ? null : new Date(now.getTime() + getOrderExpireMs(pricing)).toISOString();
+    const expiresAt = offlineOnsite ? null : new Date(now.getTime() + getOrderExpireMs(paymentPricing)).toISOString();
     const orderId = randomUUID();
     const storedOrderItems = await buildStoredOrderItems({
       orderId,
@@ -2917,7 +2923,7 @@ app.post("/api/orders", requireWebAccount, async (req, res, next) => {
     });
     res.status(201).json({
       order: toPublicOrder(created, { includeToken: true }),
-      payment: prepareInitialOrderPayment(created, pricing, paymentIntent)
+      payment: prepareInitialOrderPayment(created, paymentPricing, paymentIntent)
     });
   } catch (error) {
     next(error);
@@ -2940,6 +2946,10 @@ app.post("/api/orders/:orderId/pay", requireWebAccount, async (req, res, next) =
     }
     const settings = await readAppSettings();
     const pricing = getOrderPricingSnapshot(settings);
+    // 到店自取订单按店家配置的收款方式发起支付，避免沿用全局的人工收款模式。
+    const paymentPricing = normalizeOrderFulfillmentMode(order.fulfillmentMode) === "onsite"
+      ? { ...pricing, paymentMode: (await resolveOrderOnsitePaymentMode(order, pricing)) === "wechat" ? "wechat" : "manual" }
+      : pricing;
     const intent = commerceStore.readPaymentIntentByOutTradeNo(order.outTradeNo);
     if (!intent || intent.accountId !== order.accountId || intent.amountCents !== getOrderPayableCents(order)) {
       throw createHttpError(409, "订单支付单不存在或金额不匹配，请重新下单。");
@@ -2948,7 +2958,7 @@ app.post("/api/orders/:orderId/pay", requireWebAccount, async (req, res, next) =
       req,
       order,
       intent,
-      pricing,
+      pricing: paymentPricing,
       oauthCode: String(req.body?.code || "").trim()
     });
     const updatedOrder = orderStore.readOrderWithRelations(order.id) || order;
@@ -2961,12 +2971,11 @@ app.post("/api/orders/:orderId/pay", requireWebAccount, async (req, res, next) =
 app.get("/api/orders/:orderId", requireWebAccount, async (req, res, next) => {
   try {
     orderStore.expireUnpaidOrders();
-    const settings = await readAppSettings();
     const order = orderStore.readOrderWithRelations(req.params.orderId);
     assertWebAccountOwnsOrder(req, order);
     res.json({
       order: toPublicOrder(order),
-      config: getOrderPricingSnapshot(settings)
+      config: await buildOrderPricingConfig(order)
     });
   } catch (error) {
     next(error);
@@ -5891,6 +5900,13 @@ function resolveStoreOnsiteUnitPriceCents(settings, fallbackCents) {
   return normalizeMoneyCents(fallbackCents, DEFAULT_ONSITE_UNIT_PRICE_CENTS);
 }
 
+// 到店自取收款方式按店家配置，未配置时回落到全局默认值。
+function resolveStoreOnsitePaymentMode(settings, fallbackMode) {
+  const value = String(settings?.onsitePaymentMode || "").trim();
+  if (ONSITE_PAYMENT_MODE_VALUES.has(value)) return value;
+  return normalizeOnsitePaymentMode(fallbackMode);
+}
+
 async function resolveStoreOwnerLogoUrl(accountId, settings) {
   const filePath = path.join(merchantLogoPublicRoot, `${String(accountId || "")}.png`);
   if (!(await fileExists(filePath))) return "";
@@ -5906,7 +5922,8 @@ app.get("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req, 
     const settingsMap = await readMerchantSettingsMap();
     const settings = settingsMap[account.id] || {};
     const logoUrl = await resolveStoreOwnerLogoUrl(account.id, settings);
-    const globalOnsiteUnitPriceCents = (await readAppSettings()).onsiteUnitPriceCents;
+    const globalSettings = await readAppSettings();
+    const globalOnsiteUnitPriceCents = globalSettings.onsiteUnitPriceCents;
     const device = printStore.findPrintDeviceByStoreOwner(account.id);
     const staff = commerceStore.listStoreStaff(account.id).map((staffAccount) => {
       const staffSettings = settingsMap[staffAccount.id] || {};
@@ -5923,6 +5940,7 @@ app.get("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req, 
         wechatId: account.storeWechatId || "",
         phone: String(settings.phone || ""),
         onsiteUnitPriceCents: resolveStoreOnsiteUnitPriceCents(settings, globalOnsiteUnitPriceCents),
+        onsitePaymentMode: resolveStoreOnsitePaymentMode(settings, globalSettings.onsitePaymentMode),
         unitPriceCents: resolveMerchantUnitPriceCents(settings),
         confirmPrintCoinCostPerImage: resolveMerchantConfirmPrintCoinCost(settings),
         logoUrl,
@@ -5957,6 +5975,10 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
     if (!Number.isFinite(unitPriceCents) || unitPriceCents < 1 || unitPriceCents > 10000) {
       throw createHttpError(400, "结算单价需在 0.01 元到 100 元之间。");
     }
+    const onsitePaymentMode = String(req.body?.onsitePaymentMode || "").trim();
+    if (!ONSITE_PAYMENT_MODE_VALUES.has(onsitePaymentMode)) {
+      throw createHttpError(400, "请选择到店自取收款方式。");
+    }
     const settingsMap = await readMerchantSettingsMap();
     const confirmPrintCoinCostPerImage = req.body?.confirmPrintCoinCostPerImage !== undefined
       ? Math.trunc(Number(req.body.confirmPrintCoinCostPerImage))
@@ -5972,6 +5994,7 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
       ...(settingsMap[accountId] || {}),
       phone,
       onsiteUnitPriceCents,
+      onsitePaymentMode,
       unitPriceCents,
       confirmPrintCoinCostPerImage,
       logoEnabled,
@@ -5979,7 +6002,7 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
     };
     await writeMerchantSettingsMap(settingsMap);
     const logoUrl = await resolveStoreOwnerLogoUrl(accountId, settingsMap[accountId]);
-    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, unitPriceCents, confirmPrintCoinCostPerImage, logoUrl, logoEnabled } });
+    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, onsitePaymentMode, unitPriceCents, confirmPrintCoinCostPerImage, logoUrl, logoEnabled } });
   } catch (error) {
     next(error);
   }
@@ -6150,21 +6173,20 @@ app.get("/api/public/store-owner/device-status", async (req, res, next) => {
     const visitor = await getVisitorState(req);
     const storeOwner = getActiveVisitorStoreOwner(visitor);
     if (!storeOwner?.storeOwnerAccountId) {
-      return res.json({ healthy: false, code: "no_store", message: "未识别店家", printerState: null, lastSeenAt: null, onsiteUnitPriceCents: null });
+      return res.json({ healthy: false, code: "no_store", message: "未识别店家", printerState: null, lastSeenAt: null, onsiteUnitPriceCents: null, onsitePaymentMode: null });
     }
     const device = printStore.findPrintDeviceByStoreOwner(storeOwner.storeOwnerAccountId);
     const health = resolveDeviceHealth(device);
-    const globalOnsiteUnitPriceCents = (await readAppSettings()).onsiteUnitPriceCents;
+    const globalSettings = await readAppSettings();
+    const storeSettings = (await readMerchantSettingsMap())[storeOwner.storeOwnerAccountId];
     res.json({
       healthy: health.healthy,
       code: health.code,
       message: health.message,
       printerState: device?.printerState || null,
       lastSeenAt: device?.lastSeenAt || null,
-      onsiteUnitPriceCents: resolveStoreOnsiteUnitPriceCents(
-        (await readMerchantSettingsMap())[storeOwner.storeOwnerAccountId],
-        globalOnsiteUnitPriceCents
-      )
+      onsiteUnitPriceCents: resolveStoreOnsiteUnitPriceCents(storeSettings, globalSettings.onsiteUnitPriceCents),
+      onsitePaymentMode: resolveStoreOnsitePaymentMode(storeSettings, globalSettings.onsitePaymentMode)
     });
   } catch (error) {
     next(error);
@@ -10671,6 +10693,26 @@ function getOrderPricingSnapshot(settings) {
       enabled: safeSettings.bodyBookOrderingEnabled === true && safeSettings.bodyBookPriceCents > 0,
       priceCents: safeSettings.bodyBookPriceCents,
       shippingFeeCents: safeSettings.bodyBookShippingFeeCents
+    }
+  };
+}
+
+// 到店订单的收款方式按订单所属店家解析，未识别到店家时回落到全局配置。
+async function resolveOrderOnsitePaymentMode(order, pricing) {
+  const storeOwnerAccountId = String(order?.storeOwnerAccountId || "");
+  if (!storeOwnerAccountId) return normalizeOnsitePaymentMode(pricing?.onsite?.paymentMode);
+  const storeSettings = (await readMerchantSettingsMap())[storeOwnerAccountId];
+  return resolveStoreOnsitePaymentMode(storeSettings, pricing?.onsite?.paymentMode);
+}
+
+async function buildOrderPricingConfig(order) {
+  const pricing = getOrderPricingSnapshot(await readAppSettings());
+  if (normalizeOrderFulfillmentMode(order?.fulfillmentMode) !== "onsite") return pricing;
+  return {
+    ...pricing,
+    onsite: {
+      ...pricing.onsite,
+      paymentMode: await resolveOrderOnsitePaymentMode(order, pricing)
     }
   };
 }
