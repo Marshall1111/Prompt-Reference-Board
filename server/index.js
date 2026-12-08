@@ -4342,6 +4342,8 @@ app.post("/api/image-jobs", requireAdmin, upload.array("reference", 10), async (
 const BATCH_MAX_PHOTOS = 20;
 const BATCH_MAX_JOBS = 200;
 const BATCH_MAX_REFERENCES_PER_JOB = 10;
+// 风格自带参考图上限，需为用户自己上传的参考图至少留 1 张。
+const STYLE_REFERENCE_IMAGES_MAX = 9;
 const BATCH_COMPARISON_SIZE_VERTICAL = "1024x1365";
 const BATCH_COMPARISON_SIZE_HORIZONTAL = "1365x1024";
 const BATCH_QR_TEXT = "扫码做同款";
@@ -7304,7 +7306,8 @@ app.post("/api/styles", requireAdmin, async (req, res) => {
     image: "/style-previews/default/cover.svg",
     imageUpdatedAt: now,
     prompt: String(req.body.prompt || "在这里填写这个风格对应的提示词。").trim(),
-    useStyleImageAsReference: Boolean(req.body.useStyleImageAsReference)
+    useStyleImageAsReference: Boolean(req.body.useStyleImageAsReference),
+    styleReferenceImages: []
   };
   styles.unshift(style);
   await saveStyles(styles);
@@ -7337,6 +7340,9 @@ app.put("/api/styles/:id", requireAdmin, async (req, res) => {
   style.drawCardWeight = normalizeDrawCardWeight(req.body.drawCardWeight);
   style.prompt = String(req.body.prompt || "").trim();
   style.useStyleImageAsReference = Boolean(req.body.useStyleImageAsReference);
+  if (Array.isArray(req.body.styleReferenceImages)) {
+    style.styleReferenceImages = normalizeStyleReferenceImages(req.body.styleReferenceImages);
+  }
   // 开启“示例图作为参考图”时，参考图必须指向当前示例图，避免仍使用替换前的旧封面。
   if (style.useStyleImageAsReference) {
     const sample = resolveStyleSampleImage(style);
@@ -7412,6 +7418,72 @@ app.post("/api/styles/:id/image", requireAdmin, upload.single("image"), async (r
     }
     console.error(error);
     res.status(500).json({ message: "图片保存失败。" });
+  }
+});
+
+app.post("/api/styles/:id/style-references", requireAdmin, upload.array("images", STYLE_REFERENCE_IMAGES_MAX), async (req, res) => {
+  try {
+    const styles = await readStyles();
+    const style = styles.find((item) => item.id === req.params.id);
+    if (!style) return res.status(404).json({ message: "风格不存在。" });
+
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (!files.length) return res.status(400).json({ message: "请选择参考图。" });
+    if (files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.mimetype))) {
+      return res.status(400).json({ message: "自带参考图仅支持 JPG、PNG 或 WebP 图片。" });
+    }
+
+    const current = normalizeStyleReferenceImages(style.styleReferenceImages);
+    if (current.length + files.length > STYLE_REFERENCE_IMAGES_MAX) {
+      return res.status(400).json({ message: `自带参考图最多 ${STYLE_REFERENCE_IMAGES_MAX} 张，需为用户自己上传的参考图留出至少 1 张。` });
+    }
+
+    const dir = path.join(previewRoot, style.id);
+    await mkdir(dir, { recursive: true });
+    const urls = [];
+    for (const [index, file] of files.entries()) {
+      const filename = `reference-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}.${extensionForMime(file.mimetype)}`;
+      await writeFile(path.join(dir, filename), file.buffer);
+      urls.push(`/style-previews/${style.id}/${filename}`);
+    }
+    style.styleReferenceImages = [...current, ...urls];
+    // 上传自带参考图即视为开启自动带入，避免草稿被刷新后开关仍为关闭。
+    style.useStyleImageAsReference = true;
+    await saveStyles(styles);
+    res.status(201).json(await buildStyleResponse(style));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "参考图保存失败。" });
+  }
+});
+
+app.put("/api/styles/:id/style-references", requireAdmin, async (req, res) => {
+  try {
+    const styles = await readStyles();
+    const style = styles.find((item) => item.id === req.params.id);
+    if (!style) return res.status(404).json({ message: "风格不存在。" });
+
+    const rawImages = Array.isArray(req.body?.images) ? req.body.images : [];
+    if (rawImages.length > STYLE_REFERENCE_IMAGES_MAX) {
+      return res.status(400).json({ message: `自带参考图最多 ${STYLE_REFERENCE_IMAGES_MAX} 张。` });
+    }
+    const images = normalizeStyleReferenceImages(rawImages);
+    const dirPrefix = `/style-previews/${style.id}/`;
+    if (images.some((url) => !url.startsWith(dirPrefix))) {
+      return res.status(400).json({ message: "参考图地址无效。" });
+    }
+
+    const removed = normalizeStyleReferenceImages(style.styleReferenceImages).filter((url) => !images.includes(url));
+    style.styleReferenceImages = images;
+    await saveStyles(styles);
+    // 移除的参考图同步删除文件，避免遗留孤儿文件。
+    for (const url of removed) {
+      await rm(getPreviewFilePath(url), { force: true });
+    }
+    res.json(await buildStyleResponse(style));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "参考图保存失败。" });
   }
 });
 
@@ -7547,7 +7619,8 @@ async function readStyles() {
         petThumbnailImage,
         petGalleryImage: String(petThumbnailImage || (petImage === image ? galleryImage : petImage) || galleryImage || image),
         prompt: String(style.prompt || ""),
-        useStyleImageAsReference: Boolean(style.useStyleImageAsReference)
+        useStyleImageAsReference: Boolean(style.useStyleImageAsReference),
+        styleReferenceImages: normalizeStyleReferenceImages(style.styleReferenceImages)
       };
     })
   );
@@ -18293,19 +18366,51 @@ async function persistImageJobReferences(jobId, referenceFiles, options = {}) {
 }
 
 async function buildBatchReferenceFiles(style, sharedReferenceFiles) {
-  const styleReference = await createStyleReferenceFile(style);
-  const files = styleReference
-    ? [styleReference].concat(sharedReferenceFiles.map(cloneReferenceFile))
-    : sharedReferenceFiles.map(cloneReferenceFile);
+  const styleReferences = await createStyleReferenceFiles(style);
+  const files = styleReferences.concat(sharedReferenceFiles.map(cloneReferenceFile));
 
-  if (files.length > 10) {
-    const error = new Error(styleReference ? "Styles with an auto reference can use at most 9 shared reference images." : "At most 10 reference images are allowed.");
+  if (files.length > BATCH_MAX_REFERENCES_PER_JOB) {
+    const error = new Error(styleReferences.length
+      ? `该风格自带 ${styleReferences.length} 张参考图，再上传的参考图最多 ${BATCH_MAX_REFERENCES_PER_JOB - styleReferences.length} 张。`
+      : `At most ${BATCH_MAX_REFERENCES_PER_JOB} reference images are allowed.`);
     error.status = 400;
     error.publicMessage = error.message;
     throw error;
   }
 
   return files;
+}
+
+// 风格自带参考图优先使用多图列表，未配置时回落到示例图单图（兼容旧风格）。
+async function createStyleReferenceFiles(style) {
+  if (!style?.useStyleImageAsReference) return [];
+  const urls = normalizeStyleReferenceImages(style.styleReferenceImages);
+  if (urls.length) {
+    const files = [];
+    for (const [index, url] of urls.entries()) {
+      const file = await readPreviewReferenceFile(url, `${String(style.id || "style")}-style-reference-${index + 1}`);
+      if (file) files.push(file);
+    }
+    if (files.length) return files;
+  }
+  const legacy = await createStyleReferenceFile(style);
+  return legacy ? [legacy] : [];
+}
+
+async function readPreviewReferenceFile(url, basename) {
+  const previewPath = getPreviewFilePath(url);
+  const ext = path.extname(String(previewPath || "")).toLowerCase();
+  const mimeType = mimeForExtension(ext);
+  if (!previewPath || !mimeType || mimeType === "image/svg+xml") return null;
+  if (!(await fileExists(previewPath))) return null;
+
+  const buffer = await readFile(previewPath);
+  return {
+    originalname: `${basename}.${extensionForMime(mimeType)}`,
+    mimetype: mimeType,
+    size: buffer.length,
+    buffer
+  };
 }
 
 async function createStyleReferenceFile(style) {
@@ -19511,7 +19616,8 @@ async function saveStyles(styles) {
     petImageUpdatedAt: style?.petImageUpdatedAt || null,
     petThumbnailImage: String(style?.petThumbnailImage || "").trim(),
     prompt: String(style?.prompt || ""),
-    useStyleImageAsReference: Boolean(style?.useStyleImageAsReference)
+    useStyleImageAsReference: Boolean(style?.useStyleImageAsReference),
+    styleReferenceImages: normalizeStyleReferenceImages(style?.styleReferenceImages)
   }));
   await writeFile(dataPath, `${JSON.stringify(storedStyles, null, 2)}\n`, "utf-8");
   await syncMiniProgram(storedStyles);
@@ -19604,6 +19710,19 @@ function getStyleGalleryImage(style) {
     ? style?.personThumbnailImage || style?.personImage || style?.image
     : style?.image;
   return String(image || "").trim() || "/style-previews/default/cover.svg";
+}
+
+async function buildStyleResponse(style) {
+  const galleryImage = await getWebGalleryImage(style);
+  return {
+    ...style,
+    galleryImage,
+    personGalleryImage: String(style.personThumbnailImage || style.personImage || galleryImage || style.image || ""),
+    personImageUpdatedAt: style.personImageUpdatedAt || style.imageUpdatedAt || null,
+    petGalleryImage: String(style.petThumbnailImage || style.petImage || galleryImage || style.image || ""),
+    petImageUpdatedAt: style.petImageUpdatedAt || style.imageUpdatedAt || null,
+    styleReferenceImages: normalizeStyleReferenceImages(style.styleReferenceImages)
+  };
 }
 
 function hasDistinctPersonGalleryImage(style) {
@@ -19770,6 +19889,20 @@ function normalizeStyleTitle(value, fallback = "") {
   const title = String(value || "").trim().replace(/\s+/g, " ");
   if (title) return title.slice(0, 40);
   return String(fallback || "").trim().replace(/\s+/g, " ").slice(0, 40);
+}
+
+// 风格自带参考图按顺序保存为 /style-previews/<styleId>/... 的地址列表。
+function normalizeStyleReferenceImages(value) {
+  const raw = Array.isArray(value) ? value : [];
+  const urls = [];
+  for (const item of raw) {
+    const url = String(item || "").trim();
+    if (!url.startsWith("/style-previews/")) continue;
+    if (urls.includes(url)) continue;
+    urls.push(url);
+    if (urls.length >= STYLE_REFERENCE_IMAGES_MAX) break;
+  }
+  return urls;
 }
 
 function extensionForMime(mimeType) {

@@ -126,6 +126,8 @@ function getSizeLabel(size) {
 const GALLERY_INITIAL_BATCH = 18;
 const GALLERY_BATCH_STEP = 12;
 const DEFAULT_DRAW_CARD_WEIGHT = 100;
+// 风格自带参考图上限，需为用户自己上传的参考图至少留 1 张。
+const STYLE_REFERENCE_IMAGES_MAX = 9;
 
 const REFERENCE_UPLOAD_LIMITS = {
   maxBytes: 4 * 1024 * 1024,
@@ -2019,6 +2021,31 @@ function AdminApp({ navigate, route }) {
     return updated;
   }
 
+  async function uploadStyleReferences(styleId, files) {
+    const formData = new FormData();
+    for (const file of files) formData.append("images", file);
+    const response = await fetch(`/api/styles/${styleId}/style-references`, {
+      method: "POST",
+      body: formData
+    });
+    const updated = await readJsonPayload(response, "上传自带参考图失败。");
+    if (!response.ok) throw new Error(updated.message || "上传自带参考图失败。");
+    setStyles((current) => current.map((style) => (style.id === styleId ? updated : style)));
+    return updated;
+  }
+
+  async function updateStyleReferences(styleId, images) {
+    const response = await fetch(`/api/styles/${styleId}/style-references`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ images })
+    });
+    const updated = await readJsonPayload(response, "保存自带参考图失败。");
+    if (!response.ok) throw new Error(updated.message || "保存自带参考图失败。");
+    setStyles((current) => current.map((style) => (style.id === styleId ? updated : style)));
+    return updated;
+  }
+
   async function reorderVisibleStyles(orderedVisibleIds) {
     if (!orderedVisibleIds.length) return;
     const visibleIds = new Set(orderedVisibleIds);
@@ -2188,6 +2215,8 @@ function AdminApp({ navigate, route }) {
             onReorderStyles={reorderVisibleStyles}
             onStyleChange={updateStyle}
             onUploadImage={uploadStyleImage}
+            onUploadStyleReferences={uploadStyleReferences}
+            onUpdateStyleReferences={updateStyleReferences}
             onViewPrompt={setActivePrompt}
             onViewImages={openStyleImages}
             searchQuery={query}
@@ -2265,6 +2294,8 @@ function AdminApp({ navigate, route }) {
             onReorderStyles={reorderVisibleStyles}
             onStyleChange={updateStyle}
             onUploadImage={uploadStyleImage}
+            onUploadStyleReferences={uploadStyleReferences}
+            onUpdateStyleReferences={updateStyleReferences}
             onViewPrompt={setActivePrompt}
             onViewImages={openStyleImages}
             searchQuery={query}
@@ -8965,7 +8996,7 @@ async function createStyleQrPreview(style) {
   };
 }
 
-function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles, onReorderStyles, onStyleChange, onUploadImage, onViewPrompt, onViewImages, searchQuery, onSearchChange, styles }) {
+function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles, onReorderStyles, onStyleChange, onUploadImage, onUploadStyleReferences, onUpdateStyleReferences, onViewPrompt, onViewImages, searchQuery, onSearchChange, styles }) {
   const [drafts, setDrafts] = useState({});
   const [savingId, setSavingId] = useState("");
   const [draggingId, setDraggingId] = useState("");
@@ -9046,6 +9077,59 @@ function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles
       await onUploadImage(style.id, file, variant);
     } catch (error) {
       setActionError(error.message || "上传图片失败，请稍后重试。");
+    } finally {
+      setSavingId("");
+    }
+  }
+
+  function getStyleReferenceUrls(style) {
+    return Array.isArray(style?.styleReferenceImages) ? style.styleReferenceImages : [];
+  }
+
+  async function handleUploadStyleReferences(style, fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const remaining = STYLE_REFERENCE_IMAGES_MAX - getStyleReferenceUrls(style).length;
+    if (remaining <= 0) {
+      setActionError(`自带参考图最多 ${STYLE_REFERENCE_IMAGES_MAX} 张，需为用户自己上传的参考图至少留 1 张。`);
+      return;
+    }
+    setSavingId(style.id);
+    setActionError("");
+    try {
+      await onUploadStyleReferences(style.id, files.slice(0, remaining));
+    } catch (error) {
+      setActionError(error.message || "上传自带参考图失败，请稍后重试。");
+    } finally {
+      setSavingId("");
+    }
+  }
+
+  async function handleMoveStyleReference(style, fromIndex, toIndex) {
+    const urls = getStyleReferenceUrls(style);
+    if (toIndex < 0 || toIndex >= urls.length || fromIndex === toIndex) return;
+    const nextUrls = [...urls];
+    const [moved] = nextUrls.splice(fromIndex, 1);
+    nextUrls.splice(toIndex, 0, moved);
+    setSavingId(style.id);
+    setActionError("");
+    try {
+      await onUpdateStyleReferences(style.id, nextUrls);
+    } catch (error) {
+      setActionError(error.message || "保存自带参考图失败，请稍后重试。");
+    } finally {
+      setSavingId("");
+    }
+  }
+
+  async function handleRemoveStyleReference(style, url) {
+    const nextUrls = getStyleReferenceUrls(style).filter((item) => item !== url);
+    setSavingId(style.id);
+    setActionError("");
+    try {
+      await onUpdateStyleReferences(style.id, nextUrls);
+    } catch (error) {
+      setActionError(error.message || "删除自带参考图失败，请稍后重试。");
     } finally {
       setSavingId("");
     }
@@ -9242,7 +9326,7 @@ function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles
                 <textarea onChange={(event) => updateDraft(activeEditingStyle, { prompt: event.target.value })} value={activeDraft.prompt} />
               </label>
               <label className="field-label checkbox-field style-editor-reference">
-                <span>是否将示例图作为生图参考图</span>
+                <span>是否自动带入风格参考图</span>
                 <div className="toggle-field">
                   <input
                     checked={Boolean(activeDraft.useStyleImageAsReference)}
@@ -9252,6 +9336,67 @@ function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles
                   <span>{activeDraft.useStyleImageAsReference ? "是" : "否"}</span>
                 </div>
               </label>
+              {activeDraft.useStyleImageAsReference ? (
+                <div className="field-label style-editor-reference-images">
+                  <span>自带参考图（最多 {STYLE_REFERENCE_IMAGES_MAX} 张）</span>
+                  <p className="storage-note">按下方顺序自动作为图一、图二…带入生图；未添加时仍使用上方示例图作为唯一参考图。</p>
+                  {getStyleReferenceUrls(activeEditingStyle).length ? (
+                    <div className="reference-list">
+                      {getStyleReferenceUrls(activeEditingStyle).map((url, index, list) => (
+                        <article className="reference-item" key={url}>
+                          <img alt={`自带参考图${index + 1}`} src={url} />
+                          <div className="reference-meta">
+                            <strong>图{index + 1}</strong>
+                            <span>{url.slice(url.lastIndexOf("/") + 1)}</span>
+                          </div>
+                          <div className="card-actions">
+                            <button
+                              aria-label="上移参考图"
+                              className="icon-button"
+                              disabled={index === 0 || savingId === activeEditingStyle.id}
+                              onClick={() => handleMoveStyleReference(activeEditingStyle, index, index - 1)}
+                              type="button"
+                            >
+                              <ArrowUp size={16} />
+                            </button>
+                            <button
+                              aria-label="下移参考图"
+                              className="icon-button"
+                              disabled={index === list.length - 1 || savingId === activeEditingStyle.id}
+                              onClick={() => handleMoveStyleReference(activeEditingStyle, index, index + 1)}
+                              type="button"
+                            >
+                              <ArrowDown size={16} />
+                            </button>
+                            <button
+                              aria-label="删除参考图"
+                              className="icon-button"
+                              disabled={savingId === activeEditingStyle.id}
+                              onClick={() => handleRemoveStyleReference(activeEditingStyle, url)}
+                              type="button"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+                  <label className="secondary-button file-button">
+                    <ImageUp size={18} />
+                    <span>添加自带参考图</span>
+                    <input
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      onChange={(event) => {
+                        void handleUploadStyleReferences(activeEditingStyle, event.target.files);
+                        event.target.value = "";
+                      }}
+                      type="file"
+                    />
+                  </label>
+                </div>
+              ) : null}
             </div>
             <div className="card-actions manage-actions style-editor-actions">
               <button className="secondary-button" onClick={() => setEditingId("")} type="button">
@@ -9381,42 +9526,54 @@ function ImageGeneratorModal({ onClose, style }) {
 
     async function preloadStyleReference() {
       if (!style.useStyleImageAsReference) return;
-      if (!isUploadableReferenceImage(style.image)) {
-        setReferenceNotice("当前示例图不是可直接作为参考图上传的位图格式，已跳过自动带入。");
+      const configured = Array.isArray(style.styleReferenceImages) ? style.styleReferenceImages : [];
+      const sources = (configured.length
+        ? configured.map((url) => ({ url, fetchUrl: url }))
+        : [{ url: style.image, fetchUrl: cacheBust(style.image, style.imageUpdatedAt) }]
+      ).filter((source) => isUploadableReferenceImage(source.url));
+      if (!sources.length) {
+        setReferenceNotice("当前风格没有可直接作为参考图的位图，已跳过自动带入。");
         return;
       }
 
       try {
-        const response = await fetch(cacheBust(style.image, style.imageUpdatedAt));
-        if (!response.ok) throw new Error("Failed to fetch style preview");
+        const loaded = [];
+        for (const [index, source] of sources.entries()) {
+          const response = await fetch(source.fetchUrl);
+          if (!response.ok) continue;
 
-        const blob = await response.blob();
+          const blob = await response.blob();
+          if (!isActive) return;
+
+          const mimeType = normalizeReferenceMimeType(blob.type, source.url);
+          if (!mimeType) continue;
+
+          const file = new File([blob], `${style.id}-style-reference-${index + 1}.${extensionFromMimeType(mimeType)}`, {
+            type: mimeType,
+            lastModified: Date.now()
+          });
+
+          loaded.push({
+            id: `style-reference-${style.id}-${index}`,
+            file,
+            order: index,
+            previewUrl: URL.createObjectURL(file),
+            locked: true
+          });
+        }
         if (!isActive) return;
-
-        const mimeType = normalizeReferenceMimeType(blob.type, style.image);
-        if (!mimeType) {
-          setReferenceNotice("当前示例图格式暂不支持作为参考图上传，已跳过自动带入。");
+        if (!loaded.length) {
+          setReferenceNotice("风格参考图自动带入失败，请手动上传参考图。");
           return;
         }
 
-        const file = new File([blob], `${style.id}-style-reference.${extensionFromMimeType(mimeType)}`, {
-          type: mimeType,
-          lastModified: Date.now()
-        });
-
-        setReferences([
-          {
-            id: `style-reference-${style.id}`,
-            file,
-            order: 0,
-            previewUrl: URL.createObjectURL(file),
-            locked: true
-          }
-        ]);
-        setReferenceNotice("已自动将本风格示例图加入为图一。");
+        setReferences(loaded);
+        setReferenceNotice(loaded.length > 1
+          ? `已自动将本风格自带的 ${loaded.length} 张参考图加入为图一…图${loaded.length}。`
+          : "已自动将本风格示例图加入为图一。");
       } catch {
         if (!isActive) return;
-        setReferenceNotice("示例图自动带入失败，请手动上传参考图。");
+        setReferenceNotice("参考图自动带入失败，请手动上传参考图。");
       }
     }
 
@@ -9424,7 +9581,7 @@ function ImageGeneratorModal({ onClose, style }) {
     return () => {
       isActive = false;
     };
-  }, [style.id, style.image, style.useStyleImageAsReference]);
+  }, [style.id, style.image, style.imageUpdatedAt, style.useStyleImageAsReference, style.styleReferenceImages]);
 
   useEffect(() => {
     if (!isGenerating) return undefined;
