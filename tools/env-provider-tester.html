@@ -91,7 +91,7 @@
           </select>
         </label>
         <label class="span-2">视觉模型（可选）
-          <input class="provider-field" id="visionModel" value="gpt-5.4-mini" placeholder="gpt-5.4-mini" autocomplete="off">
+          <input class="provider-field" id="visionModel" value="gpt-5.6-luna" placeholder="gpt-5.6-luna" autocomplete="off">
         </label>
       </div>
     </section>
@@ -137,7 +137,7 @@
           apiKey: readField("apiKey"),
           model: readField("model"),
           route: readField("route"),
-          visionModel: readField("visionModel") || "gpt-5.4-mini"
+          visionModel: readField("visionModel") || "gpt-5.6-luna"
         };
       }
       function signature() {
@@ -213,7 +213,7 @@
         $("apiKey").value = map.get(`IMAGE_API_${key}_KEY`) || "";
         $("model").value = map.get(`IMAGE_API_${key}_MODEL`) || "gpt-image-2";
         $("route").value = map.get(`IMAGE_API_${key}_ROUTE`) || "images";
-        $("visionModel").value = map.get(`IMAGE_API_${key}_VISION_MODEL`) || "gpt-5.4-mini";
+        $("visionModel").value = map.get(`IMAGE_API_${key}_VISION_MODEL`) || "gpt-5.6-luna";
         resetTestResult();
       }
       function clearProvider() {
@@ -224,7 +224,7 @@
         $("apiKey").value = "";
         $("model").value = "gpt-image-2";
         $("route").value = "images";
-        $("visionModel").value = "gpt-5.4-mini";
+        $("visionModel").value = "gpt-5.6-luna";
         $("referenceImage").value = "";
         resetTestResult();
       }

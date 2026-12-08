@@ -169,10 +169,14 @@ const DEFAULT_IMAGE_JOB_LIMIT = 20;
 const MAX_IMAGE_JOB_LIMIT = 100;
 const STYLE_PUBLICATION_TAGS = ["推荐", "儿童", "宠物", "旅行", "日常", "幽默"];
 const DEFAULT_PUBLIC_EXPERIENCE_TYPE = "draw-card";
-const DEFAULT_SUBJECT_CLASSIFIER_MODEL = "gpt-5.4-mini";
+const DEFAULT_SUBJECT_CLASSIFIER_MODEL = "gpt-5.6-luna";
 const DEFAULT_SUBJECT_CLASSIFIER_BASE_URL = "https://api.openai.com/v1";
 const SUBJECT_CLASSIFIER_TIMEOUT_MS = 30000;
 const SUBJECT_CLASSIFIER_CONFIDENCE_THRESHOLD = 0.55;
+const BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS = 45000;
+const BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS = 200;
+const BLIND_BOX_TOP_STYLE_LIMIT = 3;
+const BLIND_BOX_PREFERENCE_MAX_LENGTH = 60;
 const DRAW_CARD_MIN_STYLE_COUNT = 1;
 const DRAW_CARD_MAX_STYLE_COUNT = 6;
 const DRAW_CARD_DEFAULT_STYLE_COUNT = 2;
@@ -819,6 +823,14 @@ function normalizeUserSelectedSubject(value) {
   return "";
 }
 
+function normalizeBlindBoxPreference(value) {
+  return String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, BLIND_BOX_PREFERENCE_MAX_LENGTH);
+}
+
 function normalizePublicExperienceType(value) {
   const normalized = String(value || "").trim().toLowerCase();
   return PUBLIC_EXPERIENCE_CONFIGS[normalized] ? normalized : DEFAULT_PUBLIC_EXPERIENCE_TYPE;
@@ -1110,6 +1122,187 @@ async function classifyUploadedSubject(file, options = {}) {
     model: classifiers[0]?.model || "",
     reason: "all_failed"
   };
+}
+
+function buildBlindBoxStyleCatalog(styles) {
+  return (Array.isArray(styles) ? styles : [])
+    .map((style) => ({
+      id: String(style?.id || ""),
+      title: String(style?.title || "").trim(),
+      tags: normalizeTags(style?.tags).slice(0, 6),
+      subjectType: normalizeStyleSubjectType(style?.subjectType, style),
+      promptSummary: String(style?.prompt || "").replace(/\s+/g, " ").trim().slice(0, BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS)
+    }))
+    .filter((item) => item.id);
+}
+
+function buildBlindBoxSelectionPrompt(catalog, preference = "") {
+  const lines = [
+    "你是 AI 小画的风格匹配助手。",
+    "请先分析这张照片：主体类型（person/pet/mixed/other）、人数、年龄段、场景、氛围、主色调和可用的识别特征。",
+    "然后阅读下方候选风格列表，结合每个风格的标题、标签、适用主体和提示词摘要，判断哪些风格最适合这张照片。",
+    "只返回 JSON，不要输出其他内容：",
+    '{"subject":"pet","confidence":0.9,"rankedStyleIds":["风格id1","风格id2","风格id3"],"reason":"一句话理由"}',
+    "规则：",
+    "1. 只能从候选列表中选择 id，禁止编造。",
+    "2. rankedStyleIds 按匹配度从高到低排列，最多 3 个。",
+    "3. 优先选择 subjectType 与照片主体兼容的风格：人物照片避开只适用于宠物的风格，宠物照片避开只适用于人物的风格，通用风格可自由选择。",
+    "4. 同时考虑场景、氛围、色调和人物/宠物特征与风格提示词的契合度。",
+    "5. 如果照片主体无法判断，返回 unknown，但仍需从候选中给出最多 3 个风格。"
+  ];
+  if (preference) {
+    lines.push(
+      `6. 用户偏好关键词：${preference}。`,
+      "7. 在保证照片主体适配的前提下，优先满足用户偏好关键词；如果偏好与照片内容明显冲突，以照片内容为准，并在 reason 中简短说明。"
+    );
+  }
+  lines.push("", "候选风格列表：", JSON.stringify(catalog));
+  return lines.join("\n");
+}
+
+function parseBlindBoxSelectionResult(text, allowedStyleIds) {
+  const rawText = String(text || "").trim();
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  const candidate = jsonMatch ? jsonMatch[0] : rawText;
+
+  try {
+    const parsed = JSON.parse(candidate);
+    const rawIds = Array.isArray(parsed?.rankedStyleIds)
+      ? parsed.rankedStyleIds
+      : Array.isArray(parsed?.styleIds)
+        ? parsed.styleIds
+        : [];
+    const rankedStyleIds = rawIds
+      .map((value) => String(value || "").trim())
+      .filter((id, index, list) => id && allowedStyleIds.has(id) && list.indexOf(id) === index)
+      .slice(0, BLIND_BOX_TOP_STYLE_LIMIT);
+
+    return {
+      subject: normalizeDetectedSubject(parsed?.subject),
+      confidence: clampConfidence(parsed?.confidence),
+      rankedStyleIds,
+      reason: String(parsed?.reason || "").trim().slice(0, 300)
+    };
+  } catch {
+    return { subject: SUBJECT_UNKNOWN, confidence: null, rankedStyleIds: [], reason: "" };
+  }
+}
+
+async function selectBlindBoxStyle(file, styles, options = {}) {
+  const candidates = (Array.isArray(styles) ? styles : []).filter((style) => style?.id);
+  const allowedStyleIds = new Set(candidates.map((style) => String(style.id)));
+  const fallbackStyle = sampleWeightedStyles(candidates, 1)[0] || null;
+  const fallbackResult = {
+    style: fallbackStyle,
+    subject: SUBJECT_UNKNOWN,
+    confidence: null,
+    providerId: "",
+    provider: "",
+    model: "",
+    durationMs: null,
+    rankedStyleIds: [],
+    reason: "",
+    fallbackUsed: true
+  };
+  const classifiers = getSubjectClassifierChain(options?.providerId);
+  if (!classifiers.length || !file?.buffer?.length || !candidates.length) {
+    return {
+      ...fallbackResult,
+      reason: candidates.length ? (classifiers.length ? "missing_file" : "missing_config") : "missing_styles"
+    };
+  }
+
+  const traceId = String(options?.traceId || "").trim();
+  const preference = normalizeBlindBoxPreference(options?.preference);
+  const base64Image = Buffer.from(file.buffer).toString("base64");
+  const prompt = buildBlindBoxSelectionPrompt(buildBlindBoxStyleCatalog(candidates), preference);
+
+  for (const classifier of classifiers) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS);
+    const startedAtMs = nowMs();
+
+    try {
+      const response = await fetch(`${classifier.baseUrl.replace(/\/+$/, "")}/responses`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${classifier.apiKey}`
+        },
+        body: JSON.stringify({
+          model: classifier.model,
+          input: [
+            {
+              role: "user",
+              content: [
+                { type: "input_text", text: prompt },
+                {
+                  type: "input_image",
+                  image_url: `data:${file.mimetype || "image/jpeg"};base64,${base64Image}`
+                }
+              ]
+            }
+          ]
+        }),
+        signal: controller.signal
+      });
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message =
+          String(payload?.error?.message || payload?.message || "").trim() || `HTTP ${response.status}`;
+        throw new Error(message);
+      }
+
+      const parsed = parseBlindBoxSelectionResult(extractResponseText(payload), allowedStyleIds);
+      if (!parsed.rankedStyleIds.length) throw new Error("empty_style_selection");
+
+      const styleMap = new Map(candidates.map((style) => [String(style.id), style]));
+      const chosenStyleId = parsed.rankedStyleIds[Math.floor(Math.random() * parsed.rankedStyleIds.length)];
+      const result = {
+        style: styleMap.get(chosenStyleId) || fallbackStyle,
+        subject: parsed.subject,
+        confidence: parsed.confidence,
+        providerId: classifier.id,
+        provider: classifier.name,
+        model: classifier.model,
+        durationMs: elapsedMs(startedAtMs),
+        rankedStyleIds: parsed.rankedStyleIds,
+        reason: parsed.reason || "matched",
+        fallbackUsed: false
+      };
+
+      logDrawCardTelemetry("blind_box_selection_succeeded", {
+        traceId,
+        providerId: result.providerId,
+        provider: result.provider,
+        model: result.model,
+        subject: result.subject,
+        confidence: result.confidence,
+        candidateCount: candidates.length,
+        rankedStyleIds: result.rankedStyleIds,
+        chosenStyleId: String(result.style?.id || ""),
+        preference,
+        selectionMs: result.durationMs
+      });
+
+      return result;
+    } catch (error) {
+      logDrawCardTelemetry("blind_box_selection_failed", {
+        traceId,
+        providerId: classifier.id,
+        provider: classifier.name,
+        model: classifier.model,
+        candidateCount: candidates.length,
+        selectionMs: elapsedMs(startedAtMs),
+        message: error?.name === "AbortError" ? "timeout" : String(error?.message || "unknown_error")
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  return { ...fallbackResult, reason: "all_failed" };
 }
 
 function inferLegacyStyleSubjectType(style) {
@@ -4093,9 +4286,11 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
 
     const clientMetrics = parseDrawCardClientMetrics(req.body);
     const selectedStyleIds = config.experienceType === "draw-card" ? parseSelectedStyleIds(req.body?.selectedStyleIds) : [];
-    const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(req.body?.drawCount) : 1;
+    const blindBox = config.experienceType === "draw-card" && selectedStyleIds.length === 0 && normalizeDrawCardEnabled(req.body?.blindBox, false);
+    const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(blindBox ? 1 : req.body?.drawCount) : 1;
     const requestedSubjectType = config.experienceType === "draw-card" ? normalizeUserSelectedSubject(req.body?.subjectType) : "";
-    if (config.experienceType === "draw-card" && selectedStyleIds.length === 0 && !requestedSubjectType) {
+    const blindBoxPreference = blindBox ? normalizeBlindBoxPreference(req.body?.blindBoxPreference) : "";
+    if (config.experienceType === "draw-card" && !blindBox && selectedStyleIds.length === 0 && !requestedSubjectType) {
       return res.status(400).json({ message: "请选择照片主体类型。" });
     }
     logDrawCardTelemetry("request_parsed", {
@@ -4114,13 +4309,16 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
       clientWasCompressed: clientMetrics.wasCompressed,
       requestedStyleCount: selectedStyleIds.length,
       requestedDrawCount,
-      requestedSubjectType
+      requestedSubjectType,
+      blindBox,
+      blindBoxPreference
     });
 
     const estimatedCost = await estimateDrawCardQuotaCost({
       experienceType: config.experienceType,
       selectedStyleIds,
-      requestedDrawCount
+      requestedDrawCount,
+      blindBox
     });
     enforcePublicRateLimits(req);
     if (Number(req.webAccount.creditBalance || 0) < estimatedCost) {
@@ -4136,6 +4334,8 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
       selectedStyleIds,
       requestedDrawCount,
       requestedSubjectType,
+      blindBox,
+      blindBoxPreference,
       accountId: req.webAccount.id
     });
     res.status(202).json(toPublicDrawCardSession(session));
@@ -13478,6 +13678,7 @@ async function consumeVisitorQuotaForDrawCardSession(visitorId, sessionId, cost)
 
 async function estimateDrawCardQuotaCost(options = {}) {
   if (normalizePublicExperienceType(options?.experienceType) !== "draw-card") return 1;
+  if (options?.blindBox) return 1;
   const selectedCount = parseSelectedStyleIds(options?.selectedStyleIds).length;
   if (selectedCount > 0) return normalizeDrawCardCount(selectedCount, DRAW_CARD_MIN_STYLE_COUNT);
   return normalizeDrawCardCount(options?.requestedDrawCount);
@@ -13899,15 +14100,17 @@ async function createDrawCardSession(file, visitor, options = {}) {
   const sessionCreateStartedAtMs = nowMs();
   const [groups, styles] = await Promise.all([readStyleGroups(), readStyles()]);
   const requestedStyleIds = config.experienceType === "draw-card" ? parseSelectedStyleIds(options?.selectedStyleIds) : [];
-  const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(options?.requestedDrawCount) : 1;
+  const blindBox = config.experienceType === "draw-card" && requestedStyleIds.length === 0 && Boolean(options?.blindBox);
+  const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(blindBox ? 1 : options?.requestedDrawCount) : 1;
   const requestedSubjectType = config.experienceType === "draw-card" ? normalizeUserSelectedSubject(options?.requestedSubjectType) : "";
+  const blindBoxPreference = blindBox ? normalizeBlindBoxPreference(options?.blindBoxPreference) : "";
   if (requestedStyleIds.length > DRAW_CARD_MAX_STYLE_COUNT) {
     const error = new Error("Too many selected styles");
     error.status = 400;
     error.publicMessage = `最多选择 ${DRAW_CARD_MAX_STYLE_COUNT} 种风格。`;
     throw error;
   }
-  if (config.experienceType === "draw-card" && requestedStyleIds.length === 0 && !requestedSubjectType) {
+  if (config.experienceType === "draw-card" && !blindBox && requestedStyleIds.length === 0 && !requestedSubjectType) {
     const error = new Error("Missing draw card subject type");
     error.status = 400;
     error.publicMessage = "请选择照片主体类型。";
@@ -13961,7 +14164,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
     throw error;
   }
 
-  const subjectClassification = usesManualSelectedStyles || usesAllStylesForExperience
+  let subjectClassification = usesManualSelectedStyles || usesAllStylesForExperience
     ? {
         subject: usesAllStylesForExperience ? requestedSubjectType : SUBJECT_UNKNOWN,
         confidence: null,
@@ -13977,15 +14180,37 @@ async function createDrawCardSession(file, visitor, options = {}) {
       });
   const matchedStyles = usesManualSelectedStyles
     ? sourceStyles
-    : usesAllStylesForExperience
-      ? selectStylesForUserSubject(sourceStyles, requestedSubjectType)
-      : selectStylesForDetectedSubject(sourceStyles, subjectClassification.subject);
+    : blindBox
+      ? sourceStyles
+      : usesAllStylesForExperience
+        ? selectStylesForUserSubject(sourceStyles, requestedSubjectType)
+        : selectStylesForDetectedSubject(sourceStyles, subjectClassification.subject);
   const drawCardEligibleStyles = usesAllStylesForExperience ? filterDrawCardEligibleStyles(matchedStyles) : matchedStyles;
-  const selectedStyles = usesManualSelectedStyles
-    ? sourceStyles
-    : usesAllStylesForExperience
-      ? sampleWeightedStyles(drawCardEligibleStyles, requestedDrawCount)
-      : matchedStyles;
+  const blindBoxSelection = blindBox
+    ? await selectBlindBoxStyle(file, drawCardEligibleStyles, {
+        traceId,
+        providerId: options?.subjectClassifierProviderId,
+        preference: blindBoxPreference
+      })
+    : null;
+  if (blindBoxSelection) {
+    subjectClassification = {
+      subject: blindBoxSelection.subject,
+      confidence: blindBoxSelection.confidence,
+      providerId: blindBoxSelection.providerId,
+      provider: blindBoxSelection.provider,
+      model: blindBoxSelection.model,
+      durationMs: blindBoxSelection.durationMs,
+      reason: blindBoxSelection.fallbackUsed ? `blind_box_fallback:${blindBoxSelection.reason}` : "blind_box"
+    };
+  }
+  const selectedStyles = blindBox
+    ? (blindBoxSelection?.style ? [blindBoxSelection.style] : sampleWeightedStyles(drawCardEligibleStyles, 1))
+    : usesManualSelectedStyles
+      ? sourceStyles
+      : usesAllStylesForExperience
+        ? sampleWeightedStyles(drawCardEligibleStyles, requestedDrawCount)
+        : matchedStyles;
   const originalStyleCount = sourceStyles.length;
   const matchedStyleCount = matchedStyles.length;
   const drawCardEligibleStyleCount = drawCardEligibleStyles.length;
@@ -13996,7 +14221,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
     error.publicMessage = config.unavailableMessage;
     throw error;
   }
-  const styleSource = usesManualSelectedStyles ? "manual_selection" : usesAllStylesForExperience ? "all_styles" : "group";
+  const styleSource = usesManualSelectedStyles ? "manual_selection" : blindBox ? "blind_box" : usesAllStylesForExperience ? "all_styles" : "group";
 
   const providers = getImageProviders();
   const settings = await readAppSettings();
@@ -14041,6 +14266,10 @@ async function createDrawCardSession(file, visitor, options = {}) {
     requestedStyleCount: requestedStyleIds.length,
     requestedDrawCount,
     requestedSubjectType,
+    blindBox,
+    blindBoxPreference,
+    blindBoxRankedStyleIds: blindBoxSelection?.rankedStyleIds || [],
+    blindBoxFallback: Boolean(blindBoxSelection?.fallbackUsed),
     originalStyleCount,
     matchedStyleCount,
     drawCardEligibleStyleCount,
@@ -14212,6 +14441,10 @@ async function createDrawCardSession(file, visitor, options = {}) {
           styleSource,
           requestedDrawCount,
           requestedSubjectType,
+          blindBox,
+          blindBoxPreference,
+          blindBoxRankedStyleIds: blindBoxSelection?.rankedStyleIds || [],
+          blindBoxFallback: Boolean(blindBoxSelection?.fallbackUsed),
           originalStyleCount,
           matchedStyleCount,
           drawCardEligibleStyleCount,
@@ -14241,6 +14474,10 @@ async function createDrawCardSession(file, visitor, options = {}) {
       styleSource,
       requestedDrawCount,
       requestedSubjectType,
+      blindBox,
+      blindBoxPreference,
+      blindBoxRankedStyleIds: blindBoxSelection?.rankedStyleIds || [],
+      blindBoxFallback: Boolean(blindBoxSelection?.fallbackUsed),
       originalStyleCount,
       matchedStyleCount,
       drawCardEligibleStyleCount,

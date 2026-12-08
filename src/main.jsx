@@ -31,7 +31,7 @@ const DEFAULT_API_PROVIDER_FORM = {
   apiKey: "",
   model: "gpt-image-2",
   route: "images",
-  visionModel: "gpt-5.4-mini",
+  visionModel: "gpt-5.6-luna",
   enabled: true
 };
 const API_PROVIDER_ROUTE_OPTIONS = [
@@ -6438,6 +6438,8 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const [publishedStyles, setPublishedStyles] = useState([]);
   const [publishedTag, setPublishedTag] = useState("推荐");
   const [activePublishedStyle, setActivePublishedStyle] = useState(null);
+  const [blindBoxMode, setBlindBoxMode] = useState(false);
+  const [blindBoxPreference, setBlindBoxPreference] = useState("");
   const [selectedStyleIds, setSelectedStyleIds] = useState([]);
   const [sameStyleId, setSameStyleId] = useState("");
   const [stylePickerError, setStylePickerError] = useState("");
@@ -6447,6 +6449,10 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const [recentTaskItems, setRecentTaskItems] = useState([]);
   const [recentTasksLoading, setRecentTasksLoading] = useState(false);
   const [recentTasksError, setRecentTasksError] = useState("");
+  const [tasksViewActive, setTasksViewActive] = useState(Boolean(recentTasks));
+  const [pendingAnalysis, setPendingAnalysis] = useState(null);
+  const [generationStartedAt, setGenerationStartedAt] = useState(0);
+  const [recentTasksRefreshToken, setRecentTasksRefreshToken] = useState(0);
   const [sharedStyleId, setSharedStyleId] = useState(() => experienceType === "draw-card" ? String(new URLSearchParams(window.location.search).get("styleId") || "").trim() : "");
   const [linkedSameStyleId] = useState(() => experienceType === "draw-card" ? String(new URLSearchParams(window.location.search).get("sameStyleId") || "").trim() : "");
   const sharedStylePickerOpenedRef = useRef(false);
@@ -6751,6 +6757,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
 
   async function openStylePicker(options = {}) {
     if (isGenerationInProgress || isSubmitting || isRestoringSessionReference) return;
+    setBlindBoxMode(false);
     const lockedStyleId = String(options.sameStyleId || "").trim();
     const isSameStyleMode = Boolean(lockedStyleId);
 
@@ -7111,10 +7118,11 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
 
   // 有任务在等待时，每秒驱动一次重渲染，让秒数与进度条动起来。
   useEffect(() => {
-    if (!hasPendingItems && !hasPendingRecentTaskItems) return undefined;
+    const hasPendingAnalysis = tasksViewActive && Boolean(pendingAnalysis) && !pendingAnalysis.failed;
+    if (!hasPendingItems && !hasPendingRecentTaskItems && !hasPendingAnalysis) return undefined;
     const timer = window.setInterval(() => setElapsedTick((tick) => tick + 1), 1000);
     return () => window.clearInterval(timer);
-  }, [hasPendingItems, hasPendingRecentTaskItems]);
+  }, [hasPendingItems, hasPendingRecentTaskItems, tasksViewActive, pendingAnalysis]);
 
   // 检测刚完成的卡片，给入场动画 class，2.6 秒后移除。
   useEffect(() => {
@@ -7143,7 +7151,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
 
   // 最近任务页：挂载即拉取；只要有运行/排队中的任务就每 8s 轮询，全部结束后停止。
   useEffect(() => {
-    if (!recentTasks || experienceType !== "draw-card") return undefined;
+    if (!tasksViewActive || experienceType !== "draw-card") return undefined;
     let isActive = true;
     let timer = null;
 
@@ -7176,7 +7184,27 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       isActive = false;
       if (timer) window.clearInterval(timer);
     };
-  }, [recentTasks, experienceType, apiBase]);
+  }, [tasksViewActive, experienceType, apiBase, recentTasksRefreshToken]);
+
+  // 支持浏览器前进/后退时在最近任务页与上传页之间切换。
+  useEffect(() => {
+    function handleTasksRoutePop() {
+      setTasksViewActive(window.location.pathname === "/tasks");
+    }
+    window.addEventListener("popstate", handleTasksRoutePop);
+    return () => window.removeEventListener("popstate", handleTasksRoutePop);
+  }, []);
+
+  // 真实任务出现后移除“正在分析/正在生成”的合成卡片，避免重复展示。
+  useEffect(() => {
+    if (!pendingAnalysis?.analysisDoneAt || pendingAnalysis.failed) return;
+    const startedAtFloor = pendingAnalysis.startedAt - 5000;
+    const hasFreshTask = recentTaskItems.some((item) => {
+      const createdAt = Date.parse(item.createdAt || "") || 0;
+      return createdAt >= startedAtFloor;
+    });
+    if (hasFreshTask) setPendingAnalysis(null);
+  }, [recentTaskItems, pendingAnalysis]);
 
   function toDisplayResult(item) {
     if (!item?.result) return null;
@@ -7391,7 +7419,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const canScanQr = isDrawCardExperience && isWechatBrowserClient();
   const canStart = Boolean(referenceFile) && !isSubmitting;
   const canStartSameStyleDraw = Boolean(referenceFile) && Boolean(lockedSameStyle) && !isLoadingStylePicker && !isSubmitting;
-  const activeResult = activeResultIndex >= 0 ? toDisplayResult((recentTasks ? recentTaskDisplayItems : displayItems)[activeResultIndex]) : activeResultIndex === -3 ? activeClipPreview : null;
+  const activeResult = activeResultIndex >= 0 ? toDisplayResult((tasksViewActive ? recentTaskDisplayItems : displayItems)[activeResultIndex]) : activeResultIndex === -3 ? activeClipPreview : null;
   const succeededCount = Number(session?.summary?.succeeded ?? displayItems.filter((item) => item.status === "succeeded").length);
   const totalCount = Number(session?.summary?.total ?? displayItems.length);
   const currentSessionStatus = String(session?.status || "");
@@ -7602,7 +7630,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     // “做同款”必须使用一张新照片，不能沿用原任务的参考图。
     // 注意：这里不能先关闭弹窗。ModalRouteHistory 会在弹窗关闭时执行 history.go(-1)，
     // 该操作会取消刚刚发起、尚未提交的跨文档导航，导致点击后停留原页面。
-    if (recentTasks || standaloneClip) {
+    if (tasksViewActive || standaloneClip) {
       window.location.assign(`/?sameStyleId=${encodeURIComponent(safeStyleId)}`);
       return;
     }
@@ -7618,15 +7646,17 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     if (isSubmitting) return;
     const requestedStyleIds = Array.isArray(options.selectedStyleIds) ? options.selectedStyleIds.filter(Boolean).slice(0, MAX_PUBLIC_STYLE_SELECTION) : [];
     const isManualSelection = requestedStyleIds.length > 0;
+    const isBlindBox = Boolean(options.blindBox);
     const requestedSubjectType = String(options.subjectType || "").trim();
-    const requestedDrawCount = Math.min(Math.max(Number(options.drawCount) || DEFAULT_PUBLIC_DRAW_COUNT, MIN_PUBLIC_DRAW_COUNT), MAX_PUBLIC_STYLE_SELECTION);
-    const estimatedCost = isManualSelection ? requestedStyleIds.length : isDrawCardExperience ? requestedDrawCount : 1;
+    const requestedDrawCount = isBlindBox ? 1 : Math.min(Math.max(Number(options.drawCount) || DEFAULT_PUBLIC_DRAW_COUNT, MIN_PUBLIC_DRAW_COUNT), MAX_PUBLIC_STYLE_SELECTION);
+    const estimatedCost = isManualSelection ? requestedStyleIds.length : isBlindBox ? 1 : isDrawCardExperience ? requestedDrawCount : 1;
 
     setIsSubmitting(true);
     setError("");
     setStylePickerError("");
+    let enteredTasksView = false;
     try {
-      if (isDrawCardExperience && !isManualSelection && !requestedSubjectType) {
+      if (isDrawCardExperience && !isManualSelection && !isBlindBox && !requestedSubjectType) {
         setError("请先选择照片主体类型。");
         return;
       }
@@ -7646,14 +7676,33 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       }
       if (!latestVisitorState?.canGenerate) {
         setError(latestVisitorState?.contactMessage || clipContactFallback);
-        if (requestedStyleIds.length) setStylePickerError(latestVisitorState?.contactMessage || clipContactFallback);
+        if (requestedStyleIds.length || isBlindBox) setStylePickerError(latestVisitorState?.contactMessage || clipContactFallback);
         return;
       }
       if (Number(latestVisitorState?.quotaRemaining || 0) < estimatedCost) {
         const message = `本次最多需要 ${estimatedCost} 币，当前剩余 ${Number(latestVisitorState?.account?.coinBalance || 0)} 币。`;
         setError(message);
-        if (requestedStyleIds.length) setStylePickerError(message);
+        if (requestedStyleIds.length || isBlindBox) setStylePickerError(message);
         return;
+      }
+
+      // 点击开始生成后立即切到最近任务页，让上传和 AI 选风格在后台继续。
+      if (isDrawCardExperience) {
+        const startedAt = Date.now();
+        setGenerationStartedAt(startedAt);
+        setPendingAnalysis({
+          startedAt,
+          styleName: isBlindBox ? "盲盒" : (lockedSameStyle?.name || lockedSameStyle?.title || "已选风格"),
+          analysisDoneAt: null,
+          failed: false,
+          errorMessage: ""
+        });
+        setTasksViewActive(true);
+        enteredTasksView = true;
+        if (window.location.pathname !== "/tasks") {
+          window.history.pushState({ view: "tasks" }, "", "/tasks");
+        }
+        window.scrollTo(0, 0);
       }
 
       const traceId = createClientTraceId();
@@ -7673,6 +7722,11 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       } else if (isDrawCardExperience) {
         formData.append("drawCount", String(requestedDrawCount));
         formData.append("subjectType", requestedSubjectType);
+        if (isBlindBox) {
+          formData.append("blindBox", "1");
+          const blindBoxPreferenceValue = String(options.blindBoxPreference || "").trim().slice(0, 60);
+          if (blindBoxPreferenceValue) formData.append("blindBoxPreference", blindBoxPreferenceValue);
+        }
       }
 
       const response = await fetch(`${apiBase}/sessions`, {
@@ -7684,17 +7738,22 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       if (!response.ok) throw new Error(payload.message || createErrorMessage);
 
       setReferenceSessionId(String(payload?.sessionId || ""));
-      // 抽卡体验不再有独立结果页，提交后直接进入最近任务页查看进度与成果。
+      // 抽卡体验直接留在最近任务页，合成卡片继续展示“正在生成”。
       if (isDrawCardExperience) {
-        window.location.assign("/tasks");
+        setPendingAnalysis((current) => (current ? { ...current, analysisDoneAt: Date.now() } : current));
+        setRecentTasksRefreshToken((value) => value + 1);
+        refreshVisitorStateSilently();
         return;
       }
       applySession(payload);
       refreshVisitorStateSilently();
     } catch (nextError) {
-      setError(nextError.message || createErrorMessage);
-      if (requestedStyleIds.length) {
-        setStylePickerError(nextError.message || createErrorMessage);
+      const message = nextError.message || createErrorMessage;
+      setError(message);
+      if (enteredTasksView) {
+        setPendingAnalysis((current) => (current ? { ...current, failed: true, errorMessage: message } : current));
+      } else if (requestedStyleIds.length) {
+        setStylePickerError(message);
         setPhase("style-picker");
       } else {
         setPhase("ready");
@@ -7704,9 +7763,21 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     }
   }
 
+  function openBlindBoxStyle() {
+    if (isGenerationInProgress || isSubmitting || isRestoringSessionReference) return;
+    setSameStyleId("");
+    setBlindBoxMode(true);
+    setSelectedStyleIds([]);
+    setBlindBoxPreference("");
+    setPhase("ready");
+    window.scrollTo(0, 0);
+    setError("");
+    setStylePickerError("");
+    setSameStyleNotice("");
+  }
+
   async function addToClip(result) {
     if (!result?.jobId || result.isLiked) return true;
-
     try {
       const payload = await likeImageJob(result.jobId);
       const likedAt = payload.likedAt || new Date().toISOString();
@@ -8244,7 +8315,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       <div className="draw-card-ambient draw-card-ambient-b" />
       {experienceType === "draw-card" && !["idle", "ready", "style-picker"].includes(phase) ? renderDrawCardUtilityBar() : null}
 
-      {recentTasks && experienceType === "draw-card" ? (
+      {tasksViewActive && experienceType === "draw-card" ? (
         <section className="draw-card-stage">
           <div className="draw-card-recent-tasks-page">
             <div className="draw-card-recent-tasks-head">
@@ -8261,20 +8332,46 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
             <p className="draw-card-recent-tasks-note">仅保留最近 24 小时的任务，喜欢的图片请及时加入卡夹。</p>
 
             {recentTasksError ? <p className="error-note draw-card-inline-error">{recentTasksError}</p> : null}
-            {recentTasksLoading && !recentTaskItems.length ? <p className="storage-note">正在加载最近任务…</p> : null}
-            {!recentTasksLoading && !recentTaskItems.length ? (
+            {recentTasksLoading && !recentTaskItems.length && !pendingAnalysis ? <p className="storage-note">正在加载最近任务…</p> : null}
+            {!recentTasksLoading && !recentTaskItems.length && !pendingAnalysis ? (
               <div className="draw-card-recent-tasks-empty">
                 <p>最近 24 小时还没有任务。</p>
               </div>
             ) : (
               <div className="draw-card-recent-tasks-grid">
+                {pendingAnalysis ? (
+                  <article className={`draw-card-result-card ${pendingAnalysis.failed ? "is-failed" : "is-pending"}`} key="pending-analysis">
+                    <div className={`draw-card-result-placeholder ${pendingAnalysis.failed ? "is-failed" : "is-pending"}`}>
+                      {pendingAnalysis.failed ? <AlertTriangle size={22} /> : <LoaderCircle className="spin" size={22} />}
+                      <strong>{pendingAnalysis.failed ? "生成失败" : pendingAnalysis.analysisDoneAt ? "正在生成" : "正在分析"}</strong>
+                      {pendingAnalysis.failed ? null : (
+                        <WaitProgress
+                          elapsedSeconds={Math.max(0, Math.floor((Date.now() - pendingAnalysis.startedAt) / 1000))}
+                          estimatedSeconds={pendingAnalysis.analysisDoneAt ? recentEstimatedWaitSeconds : 15}
+                        />
+                      )}
+                      <span>
+                        {pendingAnalysis.failed
+                          ? (pendingAnalysis.errorMessage || "本次生成未能成功，请稍后重试。")
+                          : pendingAnalysis.analysisDoneAt
+                            ? "风格已选定，正在生成图片…"
+                            : "AI 正在分析照片并挑选风格…"}
+                      </span>
+                    </div>
+                    <div className="draw-card-result-meta">
+                      <span>{pendingAnalysis.styleName || "盲盒"}</span>
+                      {pendingAnalysis.failed ? <span className="task-status failed">生成失败</span> : <span className="task-status running">进行中</span>}
+                    </div>
+                  </article>
+                ) : null}
                 {recentTaskDisplayItems.map((item, index) => {
                   const result = toDisplayResult(item);
                   const isSucceeded = item.status === "succeeded" && result;
                   const isRunning = item.status === "running" || item.status === "queued";
                   const isFailed = item.status === "failed" || item.status === "cancelled";
                   const taskCreatedAtMs = Date.parse(item.createdAt || "") || 0;
-                  const taskElapsedSeconds = taskCreatedAtMs ? Math.max(0, Math.floor((Date.now() - taskCreatedAtMs) / 1000)) : 0;
+                  const taskStartedAtMs = generationStartedAt && taskCreatedAtMs >= generationStartedAt - 5000 ? generationStartedAt : taskCreatedAtMs;
+                  const taskElapsedSeconds = taskStartedAtMs ? Math.max(0, Math.floor((Date.now() - taskStartedAtMs) / 1000)) : 0;
                   const taskRemainingEstimate = Math.max(5, recentEstimatedWaitSeconds - taskElapsedSeconds);
                   const taskWaitingText = `预计还需约 ${taskRemainingEstimate} 秒`;
                   return (
@@ -8340,7 +8437,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         </section>
       ) : null}
 
-      {(phase === "idle" || phase === "ready") && !recentTasks && !standaloneClip && (
+      {(phase === "idle" || phase === "ready") && !tasksViewActive && !standaloneClip && (
         <section className="draw-card-stage">
           <div className={`draw-card-stage-layout${isDrawCardExperience ? " draw-card-stage-layout-no-account" : ""}`}>
             <div className="draw-card-stage-main">
@@ -8353,7 +8450,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                 )}
                 {subtitle ? <p className="draw-card-subtitle">{subtitle}</p> : null}
                 {isDrawCardExperience ? (
-                  sameStyleId ? (
+                  (sameStyleId || blindBoxMode) ? (
                     <div className="draw-card-style-picker-actions">
                       {renderDrawCardPrimaryNav()}
                       {renderDrawCardUtilityBar()}
@@ -8362,12 +8459,14 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                 ) : null}
               </div>
 
-              {isDrawCardExperience && sameStyleId ? (
-                lockedSameStyle
-                  ? <p className="draw-card-same-style-name">风格：{lockedSameStyle.name || lockedSameStyle.title}</p>
-                  : !isLoadingStylePicker
-                    ? <p className="error-note draw-card-inline-error">该风格不存在或已停用，请重新选择风格。</p>
-                    : null
+              {isDrawCardExperience && (sameStyleId || blindBoxMode) ? (
+                blindBoxMode
+                  ? <p className="draw-card-same-style-name">风格：盲盒</p>
+                  : lockedSameStyle
+                    ? <p className="draw-card-same-style-name">风格：{lockedSameStyle.name || lockedSameStyle.title}</p>
+                    : !isLoadingStylePicker
+                      ? <p className="error-note draw-card-inline-error">该风格不存在或已停用，请重新选择风格。</p>
+                      : null
               ) : null}
               <section className={`draw-card-upload-panel ${referenceFile ? "has-image" : ""}`}>
                 <label className="draw-card-upload" htmlFor={`${experienceType}-input`}>
@@ -8391,9 +8490,27 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                   />
                 </label>
 
+                {blindBoxMode ? (
+                  <input
+                    aria-label="风格偏好"
+                    className="draw-card-blind-box-input"
+                    disabled={isSubmitting}
+                    maxLength={60}
+                    onChange={(event) => setBlindBoxPreference(event.target.value)}
+                    placeholder="填写风格偏好如“萌”、“幽默”等。（可留空）"
+                    type="text"
+                    value={blindBoxPreference}
+                  />
+                ) : null}
+
                 <div className={`draw-card-actions${isDrawCardExperience ? " draw-card-home-actions" : ""}`}>
                   {isDrawCardExperience ? (
-                    sameStyleId ? (
+                    blindBoxMode ? (
+                      <button className="draw-card-primary" disabled={!referenceFile || isSubmitting} onClick={() => startDrawCard({ blindBox: true, blindBoxPreference })} type="button">
+                        {isSubmitting ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
+                        <span>{isSubmitting ? "生成中" : "开始生成"}</span>
+                      </button>
+                    ) : sameStyleId ? (
                       <button className="draw-card-primary" disabled={!canStartSameStyleDraw} onClick={() => startDrawCard({ selectedStyleIds })} type="button">
                         {isSubmitting ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
                         <span>{isSubmitting ? "生成中" : "开始生成"}</span>
@@ -8434,7 +8551,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         </section>
       )}
 
-      {phase === "style-picker" && experienceType === "draw-card" && !recentTasks && !standaloneClip ? (
+      {phase === "style-picker" && experienceType === "draw-card" && !tasksViewActive && !standaloneClip ? (
         <section className="draw-card-stage">
           <div className="draw-card-style-picker-page">
             <div className="draw-card-style-picker-head">
@@ -8464,6 +8581,14 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                 ))}
               </div>
               <div className="draw-card-publication-grid">
+                {publishedTag === "推荐" && !sameStyleId ? (
+                  <button className="draw-card-publication-card draw-card-blind-box-card" disabled={isSubmitting} onClick={openBlindBoxStyle} type="button">
+                    <div className="draw-card-publication-effect draw-card-blind-box-effect">
+                      <span aria-hidden="true">?</span>
+                    </div>
+                    <strong>盲盒</strong>
+                  </button>
+                ) : null}
                 {publicStyleItems.map((item) => (
                   <button className="draw-card-publication-card" key={item.publicationId} onClick={() => { setSameStyleNotice(""); setActivePublishedStyle(item); }} type="button">
                     <div className="draw-card-publication-effect">
@@ -8497,7 +8622,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         </section>
       ) : null}
 
-      {phase === "results" && !isDrawCardExperience && !recentTasks && !standaloneClip && (
+      {phase === "results" && !isDrawCardExperience && !tasksViewActive && !standaloneClip && (
         <section className="draw-card-stage draw-card-stage-results">
           <div className="draw-card-results-head">
             <div>
@@ -8578,7 +8703,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         </section>
       )}
 
-      {phase === "error" && !recentTasks && !standaloneClip && (
+      {phase === "error" && !tasksViewActive && !standaloneClip && (
         <section className="draw-card-stage draw-card-stage-error">
           <div className="draw-card-error-panel">
             <p className="draw-card-kicker">Unavailable</p>
@@ -13293,7 +13418,7 @@ function ApiProviderAdminPage() {
             </label>
             <label className="field-label">
               识图模型
-              <input onChange={(event) => setForm((current) => ({ ...current, visionModel: event.target.value }))} placeholder="gpt-5.4-mini" type="text" value={form.visionModel} />
+              <input onChange={(event) => setForm((current) => ({ ...current, visionModel: event.target.value }))} placeholder="gpt-5.6-luna" type="text" value={form.visionModel} />
             </label>
             <label className="toggle-field api-provider-form-span">
               <input checked={form.enabled} onChange={(event) => setForm((current) => ({ ...current, enabled: event.target.checked }))} type="checkbox" />
