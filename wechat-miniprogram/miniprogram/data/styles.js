@@ -24,7 +24,7 @@ const styles = [
     "drawCardEnabled": true,
     "drawCardWeight": 100,
     "image": "/images-small/style_1796695118801.jpg",
-    "prompt": "参考图1234的插画风格，街头速写疯狂淡水彩风，把图5的人物(如果有具体的动作可以加上描述)转为插画版，人物为主背景简单辅助，尤其参考原插画中疯狂抽象随意感的表达方式",
+    "prompt": "参考图1234的插画风格，街头速写疯狂淡水彩风，把图5的人物或者动物转为插画版，人物为主背景简单辅助，尤其参考原插画中疯狂抽象随意感的表达方式",
     "useStyleImageAsReference": true
   },
   {
