@@ -1,5 +1,26 @@
 [
   {
+    "id": "style_1796708596866",
+    "title": "荒诞可爱比例",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796708596866/cover.webp",
+    "imageUpdatedAt": "2026-12-08T05:43:16.866Z",
+    "personImage": "",
+    "personImageUpdatedAt": null,
+    "personThumbnailImage": "",
+    "petImage": "",
+    "petImageUpdatedAt": null,
+    "petThumbnailImage": "",
+    "prompt": "提取参考图主题角色，提取标志性发型、代表色与核心身份符号，重构为新稚拙主义 × UPA Cartoon Modern × 自由彩墨线描 × 当代剪纸拼贴插画。\r\n采用荒诞而可爱的非标准比例，夸张的大头、微型几何躯干、极细线性四肢，选择角色最具辨识度的特征进行夸张放大。五官简化为点、线与小型几何符号，神态呆萌、古怪而富有个性。\r\n采用松散灵动的手绘细线、开放式轮廓、局部粗墨与轻微线色错位。头发、服饰和配饰概括为不规则几何色块，融合彩色剪纸、不透明水粉与局部透明水彩晕染。\r\n配色完全根据角色设计，采用选择性填色，大面积保留底色，局部高纯度跳色，形成轻盈而活泼的色彩节奏。\r\n纯净浅色背景，大面积留白，少量角色专属趣味符号与随意点线装饰。呈现天真稚拙、荒诞幽默、自由灵动的当代艺术绘本质感。",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
     "id": "style_1796695118801",
     "title": "街头疯狂速写",
     "tags": [

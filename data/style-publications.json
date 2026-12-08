@@ -3338,5 +3338,27 @@
     "sortOrders": {
       "推荐": 35
     }
+  },
+  {
+    "publicationId": "ff24ebf3b86cf9daab0b25c376e2fdb4",
+    "jobId": "078e2122-11f2-429c-bc2c-cd6b1cc0ee12",
+    "styleId": "style_1796695118801",
+    "styleName": "街头疯狂速写",
+    "prompt": "参考图1234的插画风格，街头速写疯狂淡水彩风，把图5的人物(如果有具体的动作可以加上描述)转为插画版，人物为主背景简单辅助，尤其参考原插画中疯狂抽象随意感的表达方式",
+    "tags": [
+      "推荐"
+    ],
+    "effectImageUrl": "/style-publications/ff24ebf3b86cf9daab0b25c376e2fdb4/effect.webp",
+    "effectGridImageUrl": "/style-publications/ff24ebf3b86cf9daab0b25c376e2fdb4/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/ff24ebf3b86cf9daab0b25c376e2fdb4/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/078e2122-11f2-429c-bc2c-cd6b1cc0ee12.png",
+    "sourceReferenceImageUrl": "/job-references/078e2122-11f2-429c-bc2c-cd6b1cc0ee12/5-1796695749426.jpg",
+    "createdAt": "2026-12-08T04:50:53.719Z",
+    "updatedAt": "2026-12-08T04:50:53.719Z",
+    "sortOrders": {
+      "推荐": 36
+    }
   }
 ]
