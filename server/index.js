@@ -18706,7 +18706,7 @@ async function createImageGeneration(prompt, outputFormat, provider, body, signa
   const payload = {
     model: provider.model,
     prompt,
-    size: normalizeSize(body.size),
+    size: normalizeImageSizeForProvider(provider, body.size),
     quality: normalizeOption(body.quality, ["low", "medium", "high", "auto"], "medium"),
     n: 1,
     output_format: outputFormat,
@@ -18734,7 +18734,7 @@ async function createImageEdit(files, prompt, outputFormat, provider, body, sign
   const formData = new FormData();
   formData.append("model", provider.model);
   formData.append("prompt", prompt);
-  formData.append("size", normalizeSize(body.size));
+  formData.append("size", normalizeImageSizeForProvider(provider, body.size));
   formData.append("quality", normalizeOption(body.quality, ["low", "medium", "high", "auto"], "medium"));
   formData.append("n", "1");
   formData.append("output_format", outputFormat);
@@ -19054,6 +19054,24 @@ function normalizeSize(value) {
   const size = String(value || "auto").trim();
   if (size === "auto") return "auto";
   return /^\d{2,5}x\d{2,5}$/.test(size) ? size : "auto";
+}
+
+// 部分供应商（如快跑 gpt-image-2.6-flare）要求图片宽高必须是 16 的倍数，
+// 这里对这类供应商把 1365x1024 之类的尺寸对齐到最近的 16 倍数，避免请求被 400 拒绝。
+const IMAGE_PROVIDER_SIZE_ALIGNMENT = {
+  kuaipao: 16,
+  kuaipao2: 16
+};
+
+function normalizeImageSizeForProvider(provider, value) {
+  const size = normalizeSize(value);
+  if (size === "auto") return size;
+  const providerId = String(provider?.id || "").trim().toLowerCase();
+  const alignment = IMAGE_PROVIDER_SIZE_ALIGNMENT[providerId] || 0;
+  if (!alignment) return size;
+  const [width, height] = size.split("x").map((item) => Number(item));
+  const align = (num) => Math.max(alignment, Math.round(num / alignment) * alignment);
+  return `${align(width)}x${align(height)}`;
 }
 
 function normalizeOption(value, allowed, fallback) {

@@ -1,5 +1,25 @@
 [
   {
+    "id": "style_1796684787473",
+    "title": "独立小志插画",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796684787473/cover.webp",
+    "imageUpdatedAt": "2026-12-07T23:06:27.473Z",
+    "personImage": "",
+    "personImageUpdatedAt": null,
+    "personThumbnailImage": "",
+    "petImage": "",
+    "petImageUpdatedAt": null,
+    "petThumbnailImage": "",
+    "prompt": "同一取景整幅铺满，转成 Indie Cartoon × Neo‑naive Pop 独立漫画小志插画。背景信息砍到只剩三处必要结构，其余全部退成干净的大纯色色面：\r\n① 从原照提一档主色，平涂铺满四条边——从上边一直到底边、左右到边，没有砖缝线、没有纸纹、没有渐变、没有噪点；\r\n② 人物脚下留一块深一档的斜向色块当作\"站在哪儿\"的锚点，边界干净利落，不画逐级踏面与颗粒；\r\n③ 原环境里最认得出的那道结构只留一小段就断掉——扶手、墙沿、栏、台阶线皆可，不贯穿全幅；另可在人物肩后留两三行极短的墙缝暗示，点一下\"这是那面墙\"就停，往下不再延续。\r\n \r\n被删掉的位置由相邻色面直接接住。纯色背景不等于单色空底：主色、脚下深色、结构线色、衣服色、头发色至少分出四到五档明度差，色面把整个画面撑住；不许留白、不许露纸底、不许只剩一片孤立颜色、不许让主体孤零零浮着、不许背景消散、不许上下那条硬接跟着虚掉。\r\n \r\n【趣味人物 · 反差全落在人身上】\r\n人数一个不添不减，位置、朝向、视线、动作、服装与随身物件一律不变，不转身、不重新摆姿势、不改身份。头放大到比真人沉三分之一，圆脸；五官只留最低限度的简化符号——两道半睡的横向细长眼（眼白多、黑瞳小、上眼皮压着）、鼻缩成一小点、嘴抿成一道短横、两团低饱和圆腮红。表情一本正经、毫无笑意，冷幽默全靠这股绷着的劲儿，不瞪眼、不龇牙、不吐舌，不滑向甜美 Q 版或恐怖畸形。\r\n \r\n脖子以下反倒拉成长直筒或梯形，下摆几乎垂到下半区底边：身体越简，发型、领口、盘扣或纽扣、衣褶、鞋的厚边、手里那件东西的外廓越要留住，所有信息挤在上端，下面交给一大片安静的色。手指简化成几根圆钝小棍，仍做着原照里的那个动作。\r\n \r\n【情绪贴纸 · 依人物与环境当场设计，不套通用符号】\r\n先在心里把这张照片读两遍：\r\n读人——她/他在做什么、神态是困是绷是松、手里与身上有什么（手机、耳机线、杯、包、壳上那点颜色）；\r\n读环境——这是什么地方、往哪走、有没有别人、墙是什么颜色、光线偏冷还是偏闷。\r\n \r\n然后从这两组线索里各抽几处，生成 6–8 个极简小图形，每一个都能指回照片里真实存在的某一处；照片里没有对应的，就不画通用闪电、汗滴、星星、爱心。主情绪锚点只设一个，其余作回声与环境的注脚。\r\n \r\n贴纸全部是细黑手绘线稿，个别填一丁点酸黄、番茄红或米白；每个带一圈极细白边与极轻偏移，像随手贴上去，不做投影、不做 3D、不做立体高光。大小不一、略微歪斜、疏密不均、朝向跟着动作走，错落在头两侧、肩外、手的旁边、随身线的末端、脚下色块边缘；不排对称、不连成一串、不铺满。绝不压住脸、发型、手里物件、服装关键特征或两级文字，不形成第二视觉中心，也不是原场景里真实存在的物件。\r\n \r\n【文字 · 依人物与环境当场生成，全英文，两级】\r\n先取「人物状态 × 环境气质」的交集，再落笔：主标题 1–3 词，最好是一个能同时说中人和地方的双关或状态词，语气干、带一点冷幽默，不喊口号、不励志、不鸡汤；副行 ≤6 词，全大写、字距拉到快散开，用 / 轻隔两个名词短语，作一句图录式客观陈述——写环境、写处境、写这一刻，不虚构地点、日期、时间与奖项。不套上一张用过的句，不写招牌字，不加第三处文字，不加中文、日文、韩文、拼音与乱码，拼写逐字准确、清晰可读。\r\n \r\n字体骨架：字是给这张画现制的一套字母，不是随手签一笔，也不是贴条飘带喊一嗓子。直边、圆钝角、笔画差不多粗，可每个字宽窄故意不一样，像拿尺子比着又没比齐的活字；基线一上一下跳着走，个别字母歪三四度、沉半格，字距忽紧忽松，整行读得清却绝不排成一条死线。细黑线沿字的外缘勾一圈，勾到一半断一口、漏一点底白；字里填酸黄或米白，底下再错开半线垫一层主色的深一档，是套版没对准透出来的，不是投影。主标题搁在主色留出来的空处，不居中、不压脸、不碰头发，让最末一个字母被那道断掉的结构线切掉小半截；副行贴在结构线断口或侧缘色面里，颜色退到米白，低到要找才看见，却仍读得清。\r\n \r\n【质感与节奏】\r\n线是针管笔似的细黑线，走两步抖一下、停一下、断一小截，有的边干脆不封口，偶尔挨着补一道短重复线；不用粗重马克笔外框、不修光滑矢量曲线、更不拿密排线糊体积。纯色平涂，块与块直接碰上，允许轻微越界、漏一点底白、套色没对准，恰恰是那个味。不用柔和渐变、写实高光、细腻阴影塑形或 3D 质感；手要拙但画面得清楚，不模糊、不降分辨率、不压一层厚污渍。活气落在贴纸与线的节奏上，不靠往里塞原照没有的物件。\r\n \r\n【成图回检】\r\n仍是同一个人、同一个取景，纯色面撑满四边没有消散；每一个小贴纸都能指回照片里某一处；两级英文由人物与环境当场长出、拼写准确。\r\n \r\n【负面禁止】\r\n上半区出现文字图形或印刷墨、把照片重绘成插画或替换背景内容、上下取景与姿态不一致、下半留白或露纸底、下半压成一整片单色空底、背景消散让主体浮着、纯色区混入砖缝网格与噪点、贴纸套通用闪电汗滴星星模板、贴纸与照片细节无关或堆成第二视觉中心、贴纸压脸压手压文字、甜美 Q 版与恐怖畸形、统一瞪眼龇牙吐舌、粗重马克笔外框与光滑矢量曲线、密排线、渐变与塑料高光、写实光影与材质、3D 立体、复杂透视、模糊低分辨率与厚污渍、口号鸡汤文案、虚构地点日期、非英文字符与中英混排、乱码伪文字、署名 ID、Logo、水印、角标、边框与装饰性分隔线、文字进上半区或散落多处。",
+    "useStyleImageAsReference": false
+  },
+  {
     "id": "style_1796428046663",
     "title": "GTA6",
     "tags": [
@@ -10,11 +30,11 @@
     "drawCardWeight": 100,
     "image": "/style-previews/style_1796428046663/cover.webp",
     "imageUpdatedAt": "2026-12-04T23:47:26.663Z",
-    "personImage": "",
-    "personImageUpdatedAt": null,
+    "personImage": "/style-previews/style_1796428046663/cover.webp",
+    "personImageUpdatedAt": "2026-12-04T23:47:26.663Z",
     "personThumbnailImage": "",
-    "petImage": "",
-    "petImageUpdatedAt": null,
+    "petImage": "/style-previews/style_1796428046663/cover.webp",
+    "petImageUpdatedAt": "2026-12-04T23:47:26.663Z",
     "petThumbnailImage": "",
     "prompt": "把上传的照片重绘成 GTA VI 官方主封面风格的硬朗高反差矢量赛璐璐拼贴海报。全图纯锐利阶梯平涂矢量插画，不要照片感、喷枪柔焦、发灰和油光皮肤。\r\n\t\r\n照片是唯一内容来源。主角五官、神态、手势、穿搭和物件照原图还原，锁住原生眼型、眼线、鼻梁、脸型和小痣，画得酷感帅气一眼认出本人，不放大眼睛、不削下巴改网红脸；衣物头饰保留原底色与细密花纹。周边分格全取自原图真实物件、招牌与陈设，绝不编造直升机、跑车、枪械、棕榈海滩或高楼。\r\n\t\r\n深茄紫黑粗外框与微倾分格线紧贴四边、不留黑楔，切出顶 2 格、底 3 格共 5 个特写格。顶格特写上半环境，宽招牌或文字牌那格给足宽幅不挤字；底格切分左下、中下、右下三格，一格一物零重复，不融成整图。\r\n\t\r\n主角大比例半身居中压满中区、位于前景层：头顶压过顶格边线，肩臂腰侧跨压底格边线，分格线隐入身后不描白边。彻底清空身后墙面、货架、路人和桌面，中区只留纯净矢量黄昏天空和极简暮紫剪影，无残留台面或悬浮小格。\r\n\t\r\n全图用深紫黑矢量线（面部克制）和硬切平涂塑形：皮肤清透暖橘桃、无油光；肩臂发饰和道具打暖金橙硬边逆光，暗部切沉厚暮紫与深紫黑硬影；玻璃金属灯光用锐利纯白亮黄几何高光点睛。天空用硬边矢量云块画暗梅紫→玫瑰粉→落日金橙三段渐变，不用正红火烧云；周边分格穿插暮蓝灰、青蓝和暮紫撞色。清晰大招牌和品牌字逐字照抄，瓶罐远景极小字省成无字色块，零乱码。",
     "useStyleImageAsReference": false
@@ -3456,7 +3476,7 @@
     "petImage": "",
     "petImageUpdatedAt": null,
     "petThumbnailImage": "",
-    "prompt": "Use the uploaded pet photo as reference.\nPreserve the pet's exact fur pattern, colors, markings, face shape, ears and tail.\nTransform the pet into a charming anthropomorphic character.\nStanding upright like a human.\nRandomly generate profession, outfit and personality.\nThe character should look cute, elegant and memorable.\nSTYLE:\nstorybook illustration,\nstylized character design,\nflat illustration,\nsimple shapes,\nclean line art,\nminimal shading,\nminimal rendering,\ngraphic illustration,\nchildren's book artwork,\nvintage poster illustration,\n2D illustration,\nvector-like artwork,\nplayful and charming,\nfocus on character silhouette,\nlimited color palette,\nDESIGN:\nfull body portrait,\ncentered composition,\nsimple decorative card frame,\nminimal background,\nplain background,\ncharacter-focused layout,\nfashion illustration feeling,\ncollectible character card,\nNO realistic fur,\nNO cinematic lighting,\nNO fantasy visual effects,\nNO complex background,\nNO 3D rendering,\nNO photorealism,\nNO game concept art,\nNO hyper detail,\nNO magical particles,\nNO dramatic atmosphere",
+    "prompt": "Use the uploaded pet photo as reference.\nPreserve the pet's exact fur pattern, colors, markings, face shape, ears and tail.\nTransform the pet into a charming anthropomorphic character.\nStanding upright like a human.\nRandomly generate profession, outfit and personality.\nThe character should look cute, elegant and memorable.\nSTYLE:\nstorybook illustration,\nstylized character design,\nflat illustration,\nsimple shapes,\nclean line art,\nminimal shading,\nminimal rendering,\ngraphic illustration,\nchildren's book artwork,\nvintage poster illustration,\n2D illustration,\nvector-like artwork,\nplayful and charming,\nfocus on character silhouette,\nlimited color palette,\nDESIGN:\nfull body portrait,\ncentered composition,\nsimple decorative card frame,\nminimal background,\nplain background,\ncharacter-focused layout,\nfashion illustration feeling,\ncollectible character card,\n底部一行英文职业名称小字，\nNO realistic fur,\nNO cinematic lighting,\nNO fantasy visual effects,\nNO complex background,\nNO 3D rendering,\nNO photorealism,\nNO game concept art,\nNO hyper detail,\nNO magical particles,\nNO dramatic atmosphere",
     "useStyleImageAsReference": false
   },
   {
