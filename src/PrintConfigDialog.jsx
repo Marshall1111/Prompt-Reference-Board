@@ -69,6 +69,10 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
   const [preview, setPreview] = useState(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState("");
+  const [presets, setPresets] = useState([]);
+  const [presetId, setPresetId] = useState("");
+  const [presetName, setPresetName] = useState("");
+  const [presetBusy, setPresetBusy] = useState(false);
 
   useEffect(() => {
     let disposed = false;
@@ -92,6 +96,21 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
       disposed = true;
     };
   }, [device.deviceId]);
+
+  useEffect(() => {
+    let disposed = false;
+    (async () => {
+      try {
+        const payload = await readJson(await fetch("/api/admin/print-presets"));
+        if (!disposed) setPresets(Array.isArray(payload.presets) ? payload.presets : []);
+      } catch {
+        // 预设加载失败不影响当前设备参数的编辑与保存。
+      }
+    })();
+    return () => {
+      disposed = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!form) return undefined;
@@ -128,23 +147,101 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
     setForm((current) => ({ ...current, ...CANON_COLOR_PRESET }));
   }
 
+  function buildConfig() {
+    if (!form) return null;
+    const profile = {};
+    for (const field of PROFILE_FIELDS) profile[field.key] = form[field.key];
+    const color = {};
+    for (const field of COLOR_FIELDS) color[field.key] = form[field.key];
+    const config = {
+      profile,
+      color,
+      guide: {
+        enabled: Boolean(form.guide_enabled),
+        color: form.guide_color,
+        width_px: form.guide_width_px
+      },
+      media: form.media
+    };
+    for (const field of CALIBRATION_FIELDS) config[field.key] = form[field.key];
+    return config;
+  }
+
+  function selectPreset(id) {
+    setPresetId(id);
+    const preset = presets.find((item) => item.id === id);
+    if (preset) setPresetName(preset.name);
+  }
+
+  function loadPreset() {
+    const preset = presets.find((item) => item.id === presetId);
+    if (!preset) return;
+    setForm(toForm(preset.config));
+    setError("");
+    setNotice(`已载入预设「${preset.name}」，确认参数后点“保存并下发”应用到当前设备。`);
+  }
+
+  async function savePreset(overwrite) {
+    const name = presetName.trim();
+    if (!name) {
+      setError("请填写预设名称。");
+      return;
+    }
+    const config = buildConfig();
+    if (!config) return;
+    setPresetBusy(true);
+    setError("");
+    setNotice("");
+    const isOverwrite = Boolean(overwrite && presetId);
+    try {
+      const target = isOverwrite
+        ? `/api/admin/print-presets/${encodeURIComponent(presetId)}`
+        : "/api/admin/print-presets";
+      const payload = await readJson(await fetch(target, {
+        method: isOverwrite ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, config })
+      }));
+      const preset = payload.preset;
+      setPresets((current) => [preset, ...current.filter((item) => item.id !== preset.id)]);
+      setPresetId(preset.id);
+      setPresetName(preset.name);
+      setNotice(`已${isOverwrite ? "覆盖" : "保存"}预设「${preset.name}」。`);
+    } catch (nextError) {
+      setError(nextError.message || "保存打印预设失败。");
+    } finally {
+      setPresetBusy(false);
+    }
+  }
+
+  async function deletePreset() {
+    const preset = presets.find((item) => item.id === presetId);
+    if (!preset) return;
+    if (!window.confirm(`删除预设「${preset.name}」？不会影响设备当前配置。`)) return;
+    setPresetBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await readJson(await fetch(`/api/admin/print-presets/${encodeURIComponent(preset.id)}`, { method: "DELETE" }));
+      setPresets((current) => current.filter((item) => item.id !== preset.id));
+      setPresetId("");
+      setPresetName("");
+      setNotice("打印预设已删除。");
+    } catch (nextError) {
+      setError(nextError.message || "删除打印预设失败。");
+    } finally {
+      setPresetBusy(false);
+    }
+  }
+
   async function submit() {
     if (!form) return;
+    const config = buildConfig();
+    if (!config) return;
     setSaving(true);
     setError("");
     setNotice("");
     try {
-      const profile = {};
-      for (const field of PROFILE_FIELDS) profile[field.key] = form[field.key];
-      const color = {};
-      for (const field of COLOR_FIELDS) color[field.key] = form[field.key];
-      const guide = {
-        enabled: Boolean(form.guide_enabled),
-        color: form.guide_color,
-        width_px: form.guide_width_px
-      };
-      const config = { profile, color, guide, media: form.media };
-      for (const field of CALIBRATION_FIELDS) config[field.key] = form[field.key];
       const payload = await readJson(await fetch(`/api/admin/print-devices/${encodeURIComponent(device.deviceId)}/print-config`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -187,6 +284,24 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
       {form ? <>
         <p className="storage-note">当前版本 rev {meta.rev} · {applied ? "设备已生效" : "等待设备应用"}{meta.appliedRev ? `（设备已应用 rev ${meta.appliedRev}）` : ""}</p>
         <p className="storage-note">当前排版：{layoutModeText}。服务端整页会把排版、调色、裁切辅助线、校准补偿和锐化一次完成，盒子只负责下载整页并提交打印机。</p>
+        <p className="storage-note">打印预设只保存打印参数，不包含设备 IP、CUPS 队列和 token；载入后仍需点“保存并下发”才会应用到当前设备。</p>
+        <div className="print-preset-bar">
+          <label className="field-label">打印预设
+            <select className="field-inline-input" onChange={(event) => selectPreset(event.target.value)} value={presetId}>
+              <option value="">选择预设…</option>
+              {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+            </select>
+          </label>
+          <button className="secondary-button" disabled={!presetId} onClick={loadPreset} type="button">载入</button>
+          <button className="secondary-button" disabled={!presetId || presetBusy} onClick={() => savePreset(true)} type="button">覆盖</button>
+          <button className="secondary-button" disabled={!presetId || presetBusy} onClick={deletePreset} type="button">删除</button>
+        </div>
+        <div className="print-preset-bar">
+          <label className="field-label">预设名称
+            <input className="field-inline-input" maxLength={40} onChange={(event) => setPresetName(event.target.value)} placeholder="例如 CP1500-6寸-国产相纸" value={presetName} />
+          </label>
+          <button className="secondary-button" disabled={!presetName.trim() || presetBusy} onClick={() => savePreset(false)} type="button">另存为预设</button>
+        </div>
         <div className="print-config-grid">
           {PROFILE_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
             <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />

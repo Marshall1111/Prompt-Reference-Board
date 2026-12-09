@@ -6366,6 +6366,68 @@ app.put("/api/admin/print-devices/:deviceId/print-config", requireAdmin, (req, r
   }
 });
 
+app.get("/api/admin/print-presets", requireAdmin, (req, res, next) => {
+  try {
+    res.json({ presets: printStore.listPrintPresets() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/print-presets", requireAdmin, (req, res, next) => {
+  try {
+    const name = String(req.body?.name || "").trim();
+    if (!name) throw createHttpError(400, "请填写预设名称。");
+    if (name.length > 40) throw createHttpError(400, "预设名称最长 40 个字符。");
+    if (printStore.listPrintPresets().some((preset) => preset.name.toLowerCase() === name.toLowerCase())) {
+      throw createHttpError(409, "预设名称已存在。");
+    }
+    let config;
+    try {
+      config = normalizePrintConfig(req.body?.config ?? req.body);
+    } catch (error) {
+      throw createHttpError(400, error?.message || "打印参数不合法。");
+    }
+    const preset = printStore.createPrintPreset(name, config);
+    res.status(201).json({ preset });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put("/api/admin/print-presets/:presetId", requireAdmin, (req, res, next) => {
+  try {
+    const preset = printStore.readPrintPreset(req.params.presetId);
+    if (!preset) throw createHttpError(404, "打印预设不存在。");
+    const name = req.body?.name === undefined ? preset.name : String(req.body.name || "").trim();
+    if (!name) throw createHttpError(400, "请填写预设名称。");
+    if (name.length > 40) throw createHttpError(400, "预设名称最长 40 个字符。");
+    if (printStore.listPrintPresets().some((item) => item.id !== preset.id && item.name.toLowerCase() === name.toLowerCase())) {
+      throw createHttpError(409, "预设名称已存在。");
+    }
+    let config;
+    if (req.body?.config !== undefined) {
+      try {
+        config = normalizePrintConfig(req.body.config);
+      } catch (error) {
+        throw createHttpError(400, error?.message || "打印参数不合法。");
+      }
+    }
+    res.json({ preset: printStore.updatePrintPreset(preset.id, { name, config }) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.delete("/api/admin/print-presets/:presetId", requireAdmin, (req, res, next) => {
+  try {
+    if (!printStore.deletePrintPreset(req.params.presetId)) throw createHttpError(404, "打印预设不存在。");
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/admin/print-devices/:deviceId/print-preview", requireAdmin, async (req, res, next) => {
   try {
     const device = printStore.readPrintDevice(req.params.deviceId);

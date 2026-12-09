@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -87,6 +87,17 @@ function mapJobRow(row) {
   };
 }
 
+function mapPresetRow(row) {
+  if (!row) return null;
+  return {
+    id: String(row.preset_id || ""),
+    name: String(row.name || ""),
+    config: safeJsonParse(row.config, {}),
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null
+  };
+}
+
 export function createPrintStore({ dbPath }) {
   const db = new DatabaseSync(path.resolve(dbPath));
   db.exec(`
@@ -137,6 +148,16 @@ export function createPrintStore({ dbPath }) {
       note TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS print_presets (
+      preset_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      config TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_print_presets_name ON print_presets(name);
   `);
 
   // 兼容旧库：后台需要随时查看明文令牌，缺列时补上（老设备该列为空）。
@@ -303,6 +324,40 @@ export function createPrintStore({ dbPath }) {
 
   function deletePrintDevice(deviceId) {
     const result = db.prepare("DELETE FROM print_devices WHERE device_id = ?").run(String(deviceId || ""));
+    return Number(result.changes || 0) > 0;
+  }
+
+  function listPrintPresets() {
+    return db.prepare("SELECT * FROM print_presets ORDER BY updated_at DESC, name COLLATE NOCASE").all().map(mapPresetRow);
+  }
+
+  function readPrintPreset(presetId) {
+    return mapPresetRow(db.prepare("SELECT * FROM print_presets WHERE preset_id = ?").get(String(presetId || "")));
+  }
+
+  function createPrintPreset(name, config) {
+    const id = randomUUID();
+    const now = nowIso();
+    db.prepare("INSERT INTO print_presets (preset_id, name, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+      .run(id, String(name || ""), JSON.stringify(config || {}), now, now);
+    return readPrintPreset(id);
+  }
+
+  function updatePrintPreset(presetId, { name, config } = {}) {
+    const current = readPrintPreset(presetId);
+    if (!current) return null;
+    db.prepare("UPDATE print_presets SET name = ?, config = ?, updated_at = ? WHERE preset_id = ?")
+      .run(
+        name === undefined ? current.name : String(name || ""),
+        JSON.stringify(config === undefined ? current.config : config),
+        nowIso(),
+        String(presetId)
+      );
+    return readPrintPreset(presetId);
+  }
+
+  function deletePrintPreset(presetId) {
+    const result = db.prepare("DELETE FROM print_presets WHERE preset_id = ?").run(String(presetId || ""));
     return Number(result.changes || 0) > 0;
   }
 
@@ -711,6 +766,11 @@ export function createPrintStore({ dbPath }) {
     updatePrintDevice,
     updatePrintConfig,
     deletePrintDevice,
+    listPrintPresets,
+    readPrintPreset,
+    createPrintPreset,
+    updatePrintPreset,
+    deletePrintPreset,
     touchPrintDevice,
     createAgentRelease,
     readAgentRelease,
