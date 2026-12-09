@@ -1,5 +1,24 @@
+// 打印调色默认值：贴近佳能官方软件的输出（更浓的黑场、更高的对比与饱和度）。
+// 调色在服务端下发图片前完成，改参数无需升级盒子。
+export const DEFAULT_PRINT_COLOR = {
+  brightness: 0.96,
+  contrast: 1.12,
+  saturation: 1.25,
+  // 盒子自身已有一次 UnsharpMask 锐化，这里默认 0 避免叠加过锐；需要时再调高。
+  sharpen: 0
+};
+
+// 裁切辅助线默认值：浅灰细线，沿照片四边延伸到纸边，方便对位裁切。
+export const DEFAULT_PRINT_GUIDE = {
+  enabled: true,
+  color: "#BEBEBE",
+  width_px: 2
+};
+
 // 打印参数只包含版面/校准字段；printer_ip、server_url、device_token 等设备本地配置不参与下发。
 export const DEFAULT_PRINT_CONFIG = {
+  color: { ...DEFAULT_PRINT_COLOR },
+  guide: { ...DEFAULT_PRINT_GUIDE },
   profile: {
     sheet_width_mm: 105.67,
     sheet_height_mm: 158.5,
@@ -30,6 +49,39 @@ const PROFILE_FIELDS = {
   print_y0_mm: { label: "可打印区上边界", min: 0, max: 1000 },
   print_y1_mm: { label: "可打印区下边界", min: 0, max: 1000 }
 };
+
+const COLOR_FIELDS = {
+  brightness: { label: "亮度", min: 0.5, max: 1.5 },
+  contrast: { label: "对比度", min: 0.5, max: 2 },
+  saturation: { label: "饱和度", min: 0, max: 2 },
+  sharpen: { label: "额外锐化", min: 0, max: 3 }
+};
+
+export function normalizePrintColor(raw) {
+  const input = raw && typeof raw === "object" ? raw : {};
+  const color = {};
+  for (const [key, rule] of Object.entries(COLOR_FIELDS)) {
+    color[key] = toNumber(input[key] ?? DEFAULT_PRINT_COLOR[key], rule);
+  }
+  return color;
+}
+
+export function normalizePrintGuide(raw) {
+  const input = raw && typeof raw === "object" ? raw : {};
+  const color = String(input.color ?? DEFAULT_PRINT_GUIDE.color).trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(color)) {
+    throw new Error("辅助线颜色需要填写 #RRGGBB。");
+  }
+  return {
+    enabled: input.enabled === undefined ? DEFAULT_PRINT_GUIDE.enabled : Boolean(input.enabled),
+    color,
+    width_px: Math.round(toNumber(input.width_px ?? DEFAULT_PRINT_GUIDE.width_px, {
+      label: "辅助线宽度",
+      min: 1,
+      max: 10
+    }))
+  };
+}
 
 function toNumber(value, { label, min, max }) {
   const number = Number(value);
@@ -66,6 +118,8 @@ export function normalizePrintConfig(raw) {
 
   return {
     profile,
+    color: normalizePrintColor(raw.color),
+    guide: normalizePrintGuide(raw.guide),
     scale_x: toNumber(raw.scale_x ?? DEFAULT_PRINT_CONFIG.scale_x, { label: "横向缩放", min: 0.5, max: 2 }),
     scale_y: toNumber(raw.scale_y ?? DEFAULT_PRINT_CONFIG.scale_y, { label: "纵向缩放", min: 0.5, max: 2 }),
     offset_x_mm: toNumber(raw.offset_x_mm ?? DEFAULT_PRINT_CONFIG.offset_x_mm, { label: "横向偏移", min: -50, max: 50 }),

@@ -78,6 +78,28 @@ test("300DPI sheet prints edge extensions beneath opaque and transparent photos"
   assert.equal((await sharp(rotated).metadata()).width, 1181);
 });
 
+test("custom sheet honours guide colour, width and disabled switch", async (t) => {
+  const root = await fixture(t);
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const red = path.join(root, "red.png");
+  await sharp({ create: { width: 100, height: 100, channels: 3, background: "#ff0000" } }).png().toFile(red);
+  const layout = { items: [image("red", 30, 40, 40, 40)] };
+  const assets = new Map([["red", { width: 100, height: 100, filePath: red }]]);
+  const readPixel = async (buffer, x, y) => {
+    const { data, info } = await sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const offset = (mmToPixels(y) * info.width + mmToPixels(x)) * 3;
+    return [...data.subarray(offset, offset + 3)];
+  };
+  const custom = await renderCustomSheet(layout, assets, undefined, { enabled: true, color: "#112233", width_px: 4 });
+  const [redValue, greenValue, blueValue] = await readPixel(custom, 80, 20);
+  assert.ok(
+    Math.abs(redValue - 17) <= 3 && Math.abs(greenValue - 34) <= 3 && Math.abs(blueValue - 51) <= 3,
+    `custom guide colour: ${[redValue, greenValue, blueValue]}`
+  );
+  const disabled = await renderCustomSheet(layout, assets, undefined, { enabled: false, color: "#112233", width_px: 4 });
+  assert.deepEqual(await readPixel(disabled, 80, 20), [255, 255, 255]);
+});
+
 test("old agents cannot claim custom sheets; progress and stale recovery avoid automatic repeats", async (t) => {
   const root = await fixture(t), dbPath = path.join(root, "jobs.sqlite");
   const store = createPrintStore({ dbPath }); t.after(() => store.close());

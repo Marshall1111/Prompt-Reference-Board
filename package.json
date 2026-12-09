@@ -10,6 +10,7 @@
     "build": "vite build",
     "start": "node server/index.js",
     "test:custom-print": "node --test tests/custom-print.test.mjs",
+    "test:print-sheet": "node --test tests/print-2up-layout.test.mjs",
     "test:custom-print:browser": "node tests/custom-print-browser.mjs",
     "test:custom-print:server": "node tests/custom-print-server.mjs",
     "backfill:thumbnails": "node tools/backfill-image-thumbnails.mjs",

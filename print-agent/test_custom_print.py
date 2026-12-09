@@ -38,6 +38,15 @@ class CustomPrintTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 print_agent.build_custom_sheet(source, PROFILE)
 
+    def test_guide_settings_default_and_override(self):
+        self.assertEqual(print_agent.guide({}), {"enabled": True, "color": (190, 190, 190), "width_px": 2})
+        self.assertEqual(
+            print_agent.guide({"guide": {"enabled": False, "color": "#112233", "width_px": 4}}),
+            {"enabled": False, "color": (17, 34, 51), "width_px": 4}
+        )
+        self.assertEqual(print_agent.guide({"guide": {"color": "bad"}})["color"], (190, 190, 190))
+        self.assertEqual(print_agent.guide({"guide": {"width_px": 0}})["width_px"], 1)
+
     def test_capability_requires_physical_profile_and_unscaled_postcard(self):
         cfg = {"lp_options": ["-o", "PageSize=Postcard", "-o", "print-scaling=none"]}
         self.assertIn(agent.CUSTOM_LAYOUT_MODE, agent.supported_layout_modes(cfg))
@@ -99,6 +108,25 @@ class CustomPrintTests(unittest.TestCase):
             self.assertTrue(agent.maybe_recover_queue(cfg, "stopped"))
             self.assertFalse(agent.maybe_recover_queue(cfg, "stopped"))
         self.assertEqual(calls[0], ["cupsenable", "cp1500"])
+
+    def test_server_sheet_pages_submit_directly_without_local_layout(self):
+        job = {"jobId": 9, "layoutMode": "2up", "sheetMode": agent.SERVER_SHEET_MODE, "attempt": 1}
+        pages = [Path("page-1.jpg"), Path("page-2.jpg")]
+        with patch.object(agent, "compose_layout") as compose, patch.object(agent, "submit_to_cups", return_value="queue-1") as submit, patch.object(agent, "wait_cups_job"):
+            count = agent.print_server_sheet_job({}, job, pages)
+        self.assertEqual(count, 2)
+        self.assertEqual([call.args[1] for call in submit.call_args_list], pages)
+        compose.assert_not_called()
+
+    def test_server_sheet_custom_prints_remaining_copies_with_progress(self):
+        job = {"jobId": 10, "layoutMode": agent.CUSTOM_LAYOUT_MODE, "sheetMode": agent.SERVER_SHEET_MODE,
+               "copies": 3, "completedCopies": 1, "attempt": 2}
+        with patch.object(agent, "compose_layout") as compose, patch.object(agent, "request") as request, patch.object(agent, "submit_to_cups", return_value="queue-1") as submit, patch.object(agent, "wait_cups_job"):
+            count = agent.print_server_sheet_job({}, job, [Path("page-1.jpg")])
+        self.assertEqual(count, 2)
+        self.assertEqual(submit.call_count, 2)
+        compose.assert_not_called()
+        self.assertEqual([call.args[3]["completedCopies"] for call in request.call_args_list], [1, 2, 2, 3])
 
 
 if __name__ == "__main__":

@@ -6582,6 +6582,31 @@ h2 {
   width: 100%;
 }
 
+.print-preview-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+
+.print-preview-item {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+
+.print-preview-item span {
+  color: #6b6b73;
+  font-size: 13px;
+}
+
+.print-preview-item img {
+  width: 100%;
+  border: 1px solid #d8d8dc;
+  border-radius: 10px;
+}
+
 .device-token-value {
   display: block;
   padding: 8px 10px;

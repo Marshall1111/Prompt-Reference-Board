@@ -20,6 +20,20 @@ const CALIBRATION_FIELDS = [
   { key: "print_seconds_per_sheet", label: "每张出纸耗时 (秒)", step: "1" }
 ];
 
+const COLOR_FIELDS = [
+  { key: "brightness", label: "亮度", step: "0.01" },
+  { key: "contrast", label: "对比度", step: "0.01" },
+  { key: "saturation", label: "饱和度", step: "0.01" },
+  { key: "sharpen", label: "额外锐化（0 关闭）", step: "0.1" }
+];
+
+// 与服务端 DEFAULT_PRINT_COLOR 保持一致；预设值来自与佳能官方软件成品的对比。
+// 锐化默认 0：盒子本身已有一次 UnsharpMask，服务端再叠加会过锐。
+const CANON_COLOR_PRESET = { brightness: 0.96, contrast: 1.12, saturation: 1.25, sharpen: 0 };
+
+// 与服务端 DEFAULT_PRINT_GUIDE 保持一致。
+const GUIDE_DEFAULTS = { enabled: true, color: "#BEBEBE", width_px: 2 };
+
 async function readJson(response) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || `请求失败（${response.status}）`);
@@ -28,22 +42,33 @@ async function readJson(response) {
 
 function toForm(config) {
   const profile = config?.profile || {};
+  const color = config?.color || {};
   const form = {};
   for (const field of [...PROFILE_FIELDS, ...CALIBRATION_FIELDS]) {
     const source = PROFILE_FIELDS.some((item) => item.key === field.key) ? profile : config;
     form[field.key] = source?.[field.key] ?? "";
   }
+  for (const field of COLOR_FIELDS) {
+    form[field.key] = color[field.key] ?? CANON_COLOR_PRESET[field.key];
+  }
+  const guide = config?.guide || {};
+  form.guide_enabled = guide.enabled !== false;
+  form.guide_color = guide.color || GUIDE_DEFAULTS.color;
+  form.guide_width_px = guide.width_px ?? GUIDE_DEFAULTS.width_px;
   form.media = config?.media || "";
   return form;
 }
 
 export default function PrintConfigDialog({ device, onClose, onSaved }) {
   const [form, setForm] = useState(null);
-  const [meta, setMeta] = useState({ rev: 0, appliedRev: 0 });
+  const [meta, setMeta] = useState({ rev: 0, appliedRev: 0, serverSheetEnabled: false });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState("");
 
   useEffect(() => {
     let disposed = false;
@@ -52,7 +77,11 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
         const payload = await readJson(await fetch(`/api/admin/print-devices/${encodeURIComponent(device.deviceId)}/print-config`));
         if (disposed) return;
         setForm(toForm(payload.config));
-        setMeta({ rev: Number(payload.rev || 0), appliedRev: Number(payload.appliedRev || 0) });
+        setMeta({
+          rev: Number(payload.rev || 0),
+          appliedRev: Number(payload.appliedRev || 0),
+          serverSheetEnabled: Boolean(payload.serverSheetEnabled)
+        });
       } catch (nextError) {
         if (!disposed) setError(nextError.message || "读取打印参数失败。");
       } finally {
@@ -64,8 +93,39 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
     };
   }, [device.deviceId]);
 
+  useEffect(() => {
+    if (!form) return undefined;
+    let disposed = false;
+    const timer = setTimeout(async () => {
+      setPreviewing(true);
+      setPreviewError("");
+      try {
+        const color = {};
+        for (const field of COLOR_FIELDS) color[field.key] = form[field.key];
+        const payload = await readJson(await fetch(`/api/admin/print-devices/${encodeURIComponent(device.deviceId)}/print-preview`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ color })
+        }));
+        if (!disposed) setPreview(payload);
+      } catch (nextError) {
+        if (!disposed) setPreviewError(nextError.message || "预览生成失败。");
+      } finally {
+        if (!disposed) setPreviewing(false);
+      }
+    }, 400);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [device.deviceId, form]);
+
   function updateField(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function applyCanonPreset() {
+    setForm((current) => ({ ...current, ...CANON_COLOR_PRESET }));
   }
 
   async function submit() {
@@ -76,15 +136,22 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
     try {
       const profile = {};
       for (const field of PROFILE_FIELDS) profile[field.key] = form[field.key];
-      const config = { profile, media: form.media };
+      const color = {};
+      for (const field of COLOR_FIELDS) color[field.key] = form[field.key];
+      const guide = {
+        enabled: Boolean(form.guide_enabled),
+        color: form.guide_color,
+        width_px: form.guide_width_px
+      };
+      const config = { profile, color, guide, media: form.media };
       for (const field of CALIBRATION_FIELDS) config[field.key] = form[field.key];
       const payload = await readJson(await fetch(`/api/admin/print-devices/${encodeURIComponent(device.deviceId)}/print-config`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ config })
       }));
-      setMeta({ rev: Number(payload.rev || 0), appliedRev: Number(payload.appliedRev || 0) });
-      setNotice("已保存，设备将在下一次心跳（约 8 秒）内应用，无需重启。");
+      setMeta((current) => ({ ...current, rev: Number(payload.rev || 0), appliedRev: Number(payload.appliedRev || 0) }));
+      setNotice("已保存。色彩参数下一张打印即生效；版面校准会随下一次心跳（约 8 秒）应用到设备。");
       onSaved?.();
     } catch (nextError) {
       setError(nextError.message || "保存打印参数失败。");
@@ -94,6 +161,13 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
   }
 
   const applied = meta.rev > 0 && meta.appliedRev >= meta.rev;
+  const supportedModes = Array.isArray(device.supportedLayoutModes) ? device.supportedLayoutModes : [];
+  const serverSheetReady = supportedModes.includes("server-sheet-v1");
+  const layoutModeText = meta.serverSheetEnabled && serverSheetReady
+    ? "服务端整页（已启用）"
+    : serverSheetReady
+      ? "服务端整页（设备已支持，服务端开关未启用）"
+      : "盒子本地排版（升级 Agent 后可切换服务端整页）";
 
   return <div className="referral-withdrawal-backdrop" role="presentation" onClick={onClose}>
     <div className="referral-withdrawal-modal store-profile-modal print-config-modal" onClick={(event) => event.stopPropagation()}>
@@ -101,7 +175,7 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
         <div>
           <p className="eyebrow">Print config</p>
           <h3>打印参数 · {device.label || device.deviceId}</h3>
-          <p className="storage-note">只下发版面与校准字段，不会修改打印机的 IP 和地址。保存后设备在下一次心跳应用，下一次打印即生效。</p>
+          <p className="storage-note">色彩参数在服务端处理，保存后下一张打印直接生效；版面与校准参数会随设备心跳下发，不修改打印机的 IP 和地址。</p>
         </div>
         <button className="secondary-button" onClick={onClose} type="button">关闭</button>
       </div>
@@ -112,6 +186,7 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
 
       {form ? <>
         <p className="storage-note">当前版本 rev {meta.rev} · {applied ? "设备已生效" : "等待设备应用"}{meta.appliedRev ? `（设备已应用 rev ${meta.appliedRev}）` : ""}</p>
+        <p className="storage-note">当前排版：{layoutModeText}。服务端整页会把排版、调色、裁切辅助线、校准补偿和锐化一次完成，盒子只负责下载整页并提交打印机。</p>
         <div className="print-config-grid">
           {PROFILE_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
             <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
@@ -125,6 +200,36 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
             <input className="field-inline-input" onChange={(event) => updateField("media", event.target.value)} value={form.media} />
           </label>
         </div>
+        <p className="storage-note">裁切辅助线会同时用于 2up 自动排版和自定义版面：沿照片四边延伸到纸边的细线，方便对位裁切。</p>
+        <div className="print-config-grid">
+          <label className="field-label">裁切辅助线
+            <input checked={Boolean(form.guide_enabled)} onChange={(event) => updateField("guide_enabled", event.target.checked)} type="checkbox" />
+          </label>
+          <label className="field-label">辅助线颜色
+            <input className="field-inline-input" disabled={!form.guide_enabled} onChange={(event) => updateField("guide_color", event.target.value)} type="color" value={form.guide_color} />
+          </label>
+          <label className="field-label">辅助线宽度 (px)
+            <input className="field-inline-input" disabled={!form.guide_enabled} max="10" min="1" onChange={(event) => updateField("guide_width_px", event.target.value)} step="1" type="number" value={form.guide_width_px} />
+          </label>
+        </div>
+        <p className="storage-note">色彩与额外锐化在服务端下发图片前完成，保存后下一张打印即生效，无需升级设备；盒子自身的锐化仍保留，额外锐化建议从 0.3～0.6 试起。</p>
+        <div className="print-config-grid">
+          {COLOR_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
+            <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
+          </label>)}
+          <button className="secondary-button" onClick={applyCanonPreset} type="button">套用佳能风格预设</button>
+        </div>
+        <div className="print-preview-panel">
+          <div className="print-preview-item">
+            <span>原图</span>
+            {preview ? <img alt="原图预览" src={preview.original} /> : <p className="storage-note">{previewing ? "正在生成预览…" : "暂无预览"}</p>}
+          </div>
+          <div className="print-preview-item">
+            <span>按当前参数</span>
+            {preview ? <img alt="调色预览" src={preview.processed} /> : <p className="storage-note">{previewing ? "正在生成预览…" : "暂无预览"}</p>}
+          </div>
+        </div>
+        {previewError ? <p className="error-note">{previewError}</p> : null}
         <div className="merchant-modal-actions">
           <button className="maintenance-button" disabled={saving} onClick={submit} type="button">{saving ? "保存中" : "保存并下发"}</button>
         </div>

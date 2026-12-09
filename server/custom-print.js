@@ -2,28 +2,39 @@ import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
-import { PAPER, CUSTOM_LAYOUT_MODE, GUIDE_COLOR, GUIDE_WIDTH_MM, corners, edgeGuides, mmToPixels, validateLayout } from "../shared/custom-print-geometry.js";
+import { PAPER, CUSTOM_LAYOUT_MODE, GUIDE_COLOR, corners, edgeGuides, mmToPixels, validateLayout } from "../shared/custom-print-geometry.js";
+import { DEFAULT_PRINT_CONFIG } from "./print-config.js";
+import { applyPrintColor } from "./print-color.js";
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const resourceId = (id) => typeof id === "string" && /^[0-9a-f-]{36}$/.test(id);
 
-export async function renderCustomSheet(layout, assets) {
+export async function renderCustomSheet(layout, assets, color, guide = DEFAULT_PRINT_CONFIG.guide) {
+  // 只对照片本身调色，白底和裁切辅助线保持中性，避免整页被压灰。
   const pictures = await Promise.all(layout.items.map(async (item) => {
     const asset = assets.get(item.assetId);
     const left = Math.max(0, Math.min(asset.width - 1, Math.round(item.crop.x * asset.width)));
     const top = Math.max(0, Math.min(asset.height - 1, Math.round(item.crop.y * asset.height)));
     const width = Math.max(1, Math.min(asset.width - left, Math.round(item.crop.width * asset.width)));
     const height = Math.max(1, Math.min(asset.height - top, Math.round(item.crop.height * asset.height)));
-    const buffer = await sharp(asset.filePath).extract({ left, top, width, height })
-      .resize(Math.max(1, mmToPixels(item.widthMm)), Math.max(1, mmToPixels(item.heightMm)), { fit: "fill" }).png().toBuffer();
+    const pipeline = sharp(asset.filePath).extract({ left, top, width, height })
+      .resize(Math.max(1, mmToPixels(item.widthMm)), Math.max(1, mmToPixels(item.heightMm)), { fit: "fill" })
+      .flatten({ background: "#ffffff" })
+      .toColourspace("srgb");
+    const buffer = await (color ? applyPrintColor(pipeline, color) : pipeline).png().toBuffer();
     return `<image x="${item.centerXmm - item.widthMm / 2}" y="${item.centerYmm - item.heightMm / 2}" width="${item.widthMm}" height="${item.heightMm}" preserveAspectRatio="none" transform="rotate(${item.rotationDeg} ${item.centerXmm} ${item.centerYmm})" href="data:image/png;base64,${buffer.toString("base64")}"/>`;
   }));
   const holes = layout.items.map((item) => `<polygon points="${corners(item).map((p) => `${p.x},${p.y}`).join(" ")}" fill="black"/>`).join("");
   const lines = layout.items.flatMap(edgeGuides).map((line) => `<line x1="${line.x1}" y1="${line.y1}" x2="${line.x2}" y2="${line.y2}"/>`).join("");
+  const guideColor = String(guide?.color || GUIDE_COLOR);
+  const guideWidthMm = Math.max(1, Number(guide?.width_px) || 2) * 25.4 / PAPER.dpi;
+  const guideLayer = guide?.enabled === false
+    ? ""
+    : `<g stroke="${guideColor}" stroke-width="${guideWidthMm}" mask="url(#guides)">${lines}</g>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${mmToPixels(100)}" height="${mmToPixels(148)}" viewBox="0 0 100 148">
     <defs><mask id="guides" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="148"><rect width="100" height="148" fill="white"/>${holes}</mask></defs>
     <rect width="100" height="148" fill="white"/>
-    <g stroke="${GUIDE_COLOR}" stroke-width="${GUIDE_WIDTH_MM}" mask="url(#guides)">${lines}</g>${pictures.join("")}</svg>`;
+    ${guideLayer}${pictures.join("")}</svg>`;
   return sharp(Buffer.from(svg)).png().withMetadata({ density: PAPER.dpi }).toBuffer();
 }
 
@@ -86,7 +97,10 @@ export function createCustomPrintService({ root, printStore, resolveMerchantAcce
       if (ids.length > 10) throw fail(400, "每页最多10张源图");
       const assets = new Map(await Promise.all(ids.map(async (id) => [id, { ...await readRecord("asset", id, ownerId), filePath: path.join(assetDir(id), "source.png") }])));
       let layout; try { layout = validateLayout(req.body, assets); } catch (error) { throw fail(400, error.message); }
-      const image = await renderCustomSheet(layout, assets);
+      const device = printStore.findPrintDeviceByStoreOwner(ownerId);
+      const color = device?.printConfig?.color || DEFAULT_PRINT_CONFIG.color;
+      const guide = device?.printConfig?.guide || DEFAULT_PRINT_CONFIG.guide;
+      const image = await renderCustomSheet(layout, assets, color, guide);
       const id = randomUUID(), directory = previewDir(id);
       await mkdir(directory, { recursive: true });
       await writeFile(path.join(directory, "sheet.png"), image);

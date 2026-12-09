@@ -15044,6 +15044,12 @@ function PrintDeviceAdminPage() {
     || String(owner.id);
   const statusLabel = (device) => (device.healthy ? "在线" : device.lastSeenAt ? "离线" : "未激活");
   const sourceLabel = (device) => (device.provisionSource === "web" ? "网页配置" : device.provisionSource === "usb" ? "U 盘制盘" : device.provisionSource === "manual" ? "手工配置" : "旧设备");
+  const layoutModeLabel = (device) => {
+    const modes = Array.isArray(device.supportedLayoutModes) ? device.supportedLayoutModes : [];
+    const parts = [modes.includes("server-sheet-v1") ? "服务端整页" : "盒子排版"];
+    if (modes.includes("custom-sheet-v1")) parts.push("自定义版面");
+    return parts.join(" · ");
+  };
   const updateLabel = (device) => ({ pending: "待更新", applied: "待确认", succeeded: "已更新", failed: "更新失败" })[device.agentUpdateState] || "";
   const updateBadgeClass = (state) => (state === "failed" ? "is-offline" : state === "succeeded" ? "is-online" : state === "applied" ? "is-processing" : "is-pending");
 
@@ -15314,7 +15320,7 @@ function PrintDeviceAdminPage() {
         <tbody>
           {devices.map((device) => <tr key={device.deviceId}>
             <td><div className="user-admin-identity">{editingDeviceId === device.deviceId ? <input autoFocus className="field-inline-input" maxLength={40} onBlur={() => { void saveLabel(device); }} onChange={(event) => setLabelDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } else if (event.key === "Escape") { event.preventDefault(); labelEditRef.current.cancel = true; cancelEditLabel(); } }} value={labelDraft} /> : <div className="device-label-name"><strong>{device.label || device.deviceId}</strong><button aria-label="修改设备名称" className="icon-button device-label-edit" disabled={savingLabel} onClick={() => startEditLabel(device)} title="修改设备名称" type="button"><Pencil size={14} /></button></div>}<span>{device.deviceId}</span></div></td>
-            <td><div className="user-admin-identity"><strong>{device.hardwareModel || "未上报"}</strong><span>{sourceLabel(device)} · 固件 {device.firmwareVersion || "未上报"} · Agent {device.agentVersion || "未上报"}</span></div></td>
+            <td><div className="user-admin-identity"><strong>{device.hardwareModel || "未上报"}</strong><span>{sourceLabel(device)} · {layoutModeLabel(device)} · 固件 {device.firmwareVersion || "未上报"} · Agent {device.agentVersion || "未上报"}</span></div></td>
             <td>{device.storeOwnerAccountId != null ? <div className="user-admin-identity"><strong>{device.storeOwnerName || "已绑定"}</strong><span>{device.storeOwnerWechatId || device.storeOwnerUsername || `#${String(device.storeOwnerAccountId).slice(-8)}`}</span></div> : <div className="store-owner-wechat-value"><select className="field-inline-input" onChange={(event) => setBindSelection((current) => ({ ...current, [device.deviceId]: event.target.value }))} value={bindSelection[device.deviceId] || ""}><option value="">选择商户</option>{storeOwners.map((owner) => <option key={owner.id} value={owner.id}>{ownerLabel(owner)}</option>)}</select><button className="secondary-button" disabled={busy || !bindSelection[device.deviceId]} onClick={() => bindDevice(device)} type="button">绑定</button></div>}</td>
             <td><div className="device-status-badges"><span className={`merchant-badge ${device.healthy ? "is-online" : "is-offline"}`}>{statusLabel(device)}</span>{device.agentUpdateState ? <span className={`merchant-badge ${updateBadgeClass(device.agentUpdateState)}`} title={device.agentUpdateError || ""}>{updateLabel(device)}</span> : null}</div></td>
             <td>{device.lastSeenAt ? formatDateTime(device.lastSeenAt) : "从未上报"}</td>

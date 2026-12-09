@@ -26,6 +26,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 DPI = 300
 GUIDE_COLOR = (190, 190, 190)   # 裁切辅助线的浅灰色
 GUIDE_WIDTH_PX = 2
+DEFAULT_GUIDE = {"enabled": True, "color": "#BEBEBE", "width_px": GUIDE_WIDTH_PX}
 # 输出锐化：缩放和直发打印都会让画面发软，佳能自带软件默认做了类似的清晰度增强
 SHARPEN_RADIUS = 0.8
 SHARPEN_PERCENT = 70
@@ -52,6 +53,7 @@ DEFAULT_CONFIG = {
     "printer_uri_path": "/ipp/print",
     "media": "na_index-4x6_4x6in",
     "profile": dict(DEFAULT_PROFILE),
+    "guide": dict(DEFAULT_GUIDE),
     # 打印机把整页缩到可打印区，实测：实际 = offset + scale × 设计
     "scale_x": 1.0,
     "scale_y": 1.0,
@@ -85,6 +87,31 @@ def load_config() -> dict:
 
 def profile(cfg: dict) -> dict:
     return cfg.get("profile") or DEFAULT_PROFILE
+
+
+def parse_guide_color(value) -> tuple[int, int, int]:
+    text = str(value or "").strip().lstrip("#")
+    if len(text) == 6:
+        try:
+            return tuple(int(text[index:index + 2], 16) for index in (0, 2, 4))
+        except ValueError:
+            pass
+    return GUIDE_COLOR
+
+
+def guide(cfg: dict) -> dict:
+    raw = cfg.get("guide")
+    merged = {**DEFAULT_GUIDE, **raw} if isinstance(raw, dict) else dict(DEFAULT_GUIDE)
+    raw_width = merged.get("width_px")
+    if raw_width is None or raw_width == "":
+        raw_width = GUIDE_WIDTH_PX
+    try:
+        merged["width_px"] = max(1, int(round(float(raw_width))))
+    except (TypeError, ValueError):
+        merged["width_px"] = GUIDE_WIDTH_PX
+    merged["enabled"] = bool(merged.get("enabled", True))
+    merged["color"] = parse_guide_color(merged.get("color"))
+    return merged
 
 
 def font(size: int) -> ImageFont.ImageFont:
@@ -195,6 +222,7 @@ def fit_piece(src: Path, cell_w_mm: float, cell_h_mm: float, p: dict) -> Image.I
 def build_layout(images: list[Path], cfg: dict) -> Image.Image:
     """一页最多 4 张：1 张居中，2 张上下，3-4 张 2x2，每张按原比例缩放。"""
     p = profile(cfg)
+    g = guide(cfg)
     img = new_canvas(cfg)
     pages = images[:4]
     if not pages:
@@ -232,27 +260,29 @@ def build_layout(images: list[Path], cfg: dict) -> Image.Image:
 
     # 裁切辅助线：沿每张图片的四边画浅灰延长线，一直延伸到相纸边缘；
     # 线条落在照片上的部分会被遮掉，避免在成品画面上留下灰线。
-    guide_mask = Image.new("L", img.size, 0)
-    guide_draw = ImageDraw.Draw(guide_mask)
-    for x in sorted(guide_xs):
-        if 0 <= x < img.width:
-            guide_draw.line([(x, 0), (x, img.height - 1)], fill=255, width=GUIDE_WIDTH_PX)
-    for y in sorted(guide_ys):
-        if 0 <= y < img.height:
-            guide_draw.line([(0, y), (img.width - 1, y)], fill=255, width=GUIDE_WIDTH_PX)
-    for left, top, right, bottom in placed_rects:
-        guide_draw.rectangle([left, top, right + GUIDE_WIDTH_PX, bottom + GUIDE_WIDTH_PX], fill=0)
-    img.paste(GUIDE_COLOR, (0, 0), guide_mask)
+    if g["enabled"]:
+        width = g["width_px"]
+        guide_mask = Image.new("L", img.size, 0)
+        guide_draw = ImageDraw.Draw(guide_mask)
+        for x in sorted(guide_xs):
+            if 0 <= x < img.width:
+                guide_draw.line([(x, 0), (x, img.height - 1)], fill=255, width=width)
+        for y in sorted(guide_ys):
+            if 0 <= y < img.height:
+                guide_draw.line([(0, y), (img.width - 1, y)], fill=255, width=width)
+        for left, top, right, bottom in placed_rects:
+            guide_draw.rectangle([left, top, right + width, bottom + width], fill=0)
+        img.paste(g["color"], (0, 0), guide_mask)
 
-    # 图片自身边缘再压一圈浅灰细线：白底照片贴着纸边打印时，
-    # 只有外侧延长线看不清边界，沿图片边缘画线才方便对位裁切。
-    edge_draw = ImageDraw.Draw(img)
-    for left, top, right, bottom in placed_rects:
-        edge_draw.rectangle(
-            [left, top, right - 1, bottom - 1],
-            outline=GUIDE_COLOR,
-            width=GUIDE_WIDTH_PX,
-        )
+        # 图片自身边缘再压一圈细线：白底照片贴着纸边打印时，
+        # 只有外侧延长线看不清边界，沿图片边缘画线才方便对位裁切。
+        edge_draw = ImageDraw.Draw(img)
+        for left, top, right, bottom in placed_rects:
+            edge_draw.rectangle(
+                [left, top, right - 1, bottom - 1],
+                outline=g["color"],
+                width=width,
+            )
 
     return img
 

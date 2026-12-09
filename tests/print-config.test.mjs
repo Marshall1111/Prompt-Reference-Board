@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createPrintStore } from "../server/print-store.js";
-import { DEFAULT_PRINT_CONFIG, normalizePrintConfig } from "../server/print-config.js";
+import { DEFAULT_PRINT_CONFIG, DEFAULT_PRINT_COLOR, DEFAULT_PRINT_GUIDE, normalizePrintConfig } from "../server/print-config.js";
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), "print-config-test-"));
@@ -25,6 +25,23 @@ test("normalizePrintConfig fills defaults and keeps calibration values", () => {
   assert.equal(config.scale_x, 1.02);
   assert.equal(config.print_seconds_per_sheet, 48);
   assert.equal(config.media, DEFAULT_PRINT_CONFIG.media);
+  assert.deepEqual(config.color, DEFAULT_PRINT_COLOR);
+  assert.deepEqual(config.guide, DEFAULT_PRINT_GUIDE);
+});
+
+test("normalizePrintConfig keeps custom guide settings and rejects invalid values", () => {
+  const config = normalizePrintConfig({ guide: { enabled: false, color: "#abcdef", width_px: 4.4 } });
+  assert.deepEqual(config.guide, { enabled: false, color: "#ABCDEF", width_px: 4 });
+  assert.throws(() => normalizePrintConfig({ guide: { color: "gray" } }), /辅助线颜色/);
+  assert.throws(() => normalizePrintConfig({ guide: { width_px: 20 } }), /辅助线宽度/);
+});
+
+test("normalizePrintConfig keeps custom color values and rejects out-of-range values", () => {
+  const config = normalizePrintConfig({ color: { brightness: 1.05, contrast: 0.9, saturation: 1.4, sharpen: 0.4 } });
+  assert.deepEqual(config.color, { brightness: 1.05, contrast: 0.9, saturation: 1.4, sharpen: 0.4 });
+  assert.throws(() => normalizePrintConfig({ color: { saturation: 3 } }), /饱和度/);
+  assert.throws(() => normalizePrintConfig({ color: { brightness: "abc" } }), /亮度/);
+  assert.throws(() => normalizePrintConfig({ color: { sharpen: 5 } }), /额外锐化/);
 });
 
 test("normalizePrintConfig rejects invalid geometry", () => {

@@ -328,7 +328,7 @@ export function createPrintStore({ dbPath }) {
       "provisioned_at = COALESCE(provisioned_at, ?)",
       "supported_layout_modes = ?"
     ];
-    const modes = Array.isArray(supportedLayoutModes) ? supportedLayoutModes.filter((mode) => mode === "2up" || mode === "custom-sheet-v1") : [];
+    const modes = Array.isArray(supportedLayoutModes) ? supportedLayoutModes.filter((mode) => mode === "2up" || mode === "custom-sheet-v1" || mode === "server-sheet-v1") : [];
     const values = [String(printerState || "unknown"), JSON.stringify(safeReasons), now, now, JSON.stringify(modes)];
     const normalizedModel = String(hardwareModel || "").trim().slice(0, 40);
     const normalizedFirmware = String(firmwareVersion || "").trim().slice(0, 40);

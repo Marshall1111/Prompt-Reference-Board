@@ -1,0 +1,206 @@
+import path from "node:path";
+import { mkdir, rm, stat } from "node:fs/promises";
+import sharp from "sharp";
+import { applyPrintColor } from "./print-color.js";
+import {
+  PRINT_DPI,
+  SERVER_SHEET_MODE,
+  customPaperOrigin,
+  guidePositions,
+  mmToPixels,
+  planLayoutPage
+} from "../shared/print-2up-layout.js";
+
+export { SERVER_SHEET_MODE };
+
+const SHARP_OPTIONS = { limitInputPixels: 40_000_000, animated: false };
+// 与盒子 UnsharpMask(radius=0.8, percent=70, threshold=3) 对齐的轻量输出锐化。
+const SHARPEN_SIGMA = 0.8;
+
+async function describeSource(filePath) {
+  const meta = await sharp(filePath, SHARP_OPTIONS).metadata();
+  if (!meta?.width || !meta?.height) throw new Error("无法读取图片尺寸");
+  // EXIF 方向 5~8 表示宽高互换，ImageOps.exif_transpose 后尺寸也会互换。
+  const swap = [5, 6, 7, 8].includes(Number(meta.orientation || 1));
+  const width = swap ? meta.height : meta.width;
+  const height = swap ? meta.width : meta.height;
+  return { filePath, width, height, landscape: width > height };
+}
+
+async function renderPiece(source, color, width, height) {
+  let pipeline;
+  if (source.landscape) {
+    // 横图先顺时针旋转 90° 变成竖图；先自动纠正 EXIF，再叠加旋转，避免两次 rotate 相互覆盖。
+    const oriented = await sharp(source.filePath, SHARP_OPTIONS).rotate().png().toBuffer();
+    pipeline = sharp(oriented).rotate(90);
+  } else {
+    pipeline = sharp(source.filePath, SHARP_OPTIONS).rotate();
+  }
+  pipeline = pipeline.flatten({ background: "#ffffff" }).toColourspace("srgb");
+  return applyPrintColor(pipeline, color)
+    .resize(width, height, { fit: "fill", kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+}
+
+function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
+  const width = Math.max(1, Math.round(Number(guide?.width_px) || 2));
+  const color = String(guide?.color || "#BEBEBE");
+  const { xs, ys } = guidePositions(placements, pageWidth, pageHeight);
+  const lines = [
+    ...xs.map((x) => `<line x1="${x}" y1="0" x2="${x}" y2="${pageHeight}"/>`),
+    ...ys.map((y) => `<line x1="0" y1="${y}" x2="${pageWidth}" y2="${y}"/>`)
+  ].join("");
+  // 线条落在照片上的部分遮掉，避免在成品画面上留下灰线。
+  const holes = placements
+    .map((placement) => `<rect x="${placement.x}" y="${placement.y}" width="${placement.width + width}" height="${placement.height + width}" fill="black"/>`)
+    .join("");
+  // 图片自身边缘再压一圈细线，方便贴着白底的照片对位裁切。
+  const edges = placements
+    .map((placement) => `<rect x="${placement.x}" y="${placement.y}" width="${Math.max(1, placement.width - 1)}" height="${Math.max(1, placement.height - 1)}" fill="none" stroke="${color}" stroke-width="${width}"/>`)
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${pageHeight}" viewBox="0 0 ${pageWidth} ${pageHeight}">
+    <defs><mask id="guides" maskUnits="userSpaceOnUse" x="0" y="0" width="${pageWidth}" height="${pageHeight}"><rect width="${pageWidth}" height="${pageHeight}" fill="white"/>${holes}</mask></defs>
+    <g stroke="${color}" stroke-width="${width}" mask="url(#guides)">${lines}</g>
+    ${edges}
+  </svg>`;
+}
+
+async function composeLayoutPage(files, profile, color, guide) {
+  const sources = await Promise.all(files.map(describeSource));
+  const plan = planLayoutPage(sources.map((source) => ({ width: source.width, height: source.height })), profile);
+  if (!plan.placements.length) throw new Error("打印任务没有可排版的图片");
+  const pieces = await Promise.all(
+    plan.placements.map((placement, index) => renderPiece(sources[index], color, placement.width, placement.height))
+  );
+  const base = await sharp({
+    create: { width: plan.pageWidth, height: plan.pageHeight, channels: 3, background: "#ffffff" }
+  })
+    .composite(plan.placements.map((placement, index) => ({
+      input: pieces[index],
+      left: Math.max(0, placement.x),
+      top: Math.max(0, placement.y)
+    })))
+    .png()
+    .toBuffer();
+  if (guide?.enabled === false) return base;
+  const overlay = await sharp(Buffer.from(buildGuideSvg(plan.pageWidth, plan.pageHeight, plan.placements, guide)))
+    .png()
+    .toBuffer();
+  return sharp(base).composite([{ input: overlay, left: 0, top: 0 }]).png().toBuffer();
+}
+
+async function composeCustomPage(sheetPath, profile) {
+  const pageWidth = mmToPixels(profile.sheet_width_mm);
+  const pageHeight = mmToPixels(profile.sheet_height_mm);
+  const { x, y } = customPaperOrigin(profile);
+  const sheet = await sharp(sheetPath, SHARP_OPTIONS).toColourspace("srgb").png().toBuffer();
+  const meta = await sharp(sheet).metadata();
+  if (meta.width !== mmToPixels(100) || meta.height !== mmToPixels(148)) {
+    throw new Error("自定义版面必须为300DPI的100×148毫米整页图片");
+  }
+  return sharp({
+    create: { width: pageWidth, height: pageHeight, channels: 3, background: "#ffffff" }
+  })
+    .composite([{ input: sheet, left: mmToPixels(x), top: mmToPixels(y) }])
+    .png()
+    .toBuffer();
+}
+
+// 复刻 print_agent.apply_compensation：实际 = offset + scale × 设计。
+async function applyCompensation(pageBuffer, config) {
+  const scaleX = Number(config?.scale_x ?? 1);
+  const scaleY = Number(config?.scale_y ?? 1);
+  const offsetX = Number(config?.offset_x_mm ?? 0);
+  const offsetY = Number(config?.offset_y_mm ?? 0);
+  if (scaleX === 1 && scaleY === 1 && offsetX === 0 && offsetY === 0) return pageBuffer;
+  if (!(scaleX > 0) || !(scaleY > 0)) throw new Error("打印校准缩放必须大于0");
+
+  const meta = await sharp(pageBuffer).metadata();
+  const pageWidth = meta.width;
+  const pageHeight = meta.height;
+  const scaledWidth = Math.max(1, Math.round(pageWidth / scaleX));
+  const scaledHeight = Math.max(1, Math.round(pageHeight / scaleY));
+  const { data, info } = await sharp(pageBuffer)
+    .resize(scaledWidth, scaledHeight, { kernel: "lanczos3" })
+    .toBuffer({ resolveWithObject: true });
+
+  const left = Math.round(-mmToPixels(offsetX) / scaleX);
+  const top = Math.round(-mmToPixels(offsetY) / scaleY);
+  const sourceLeft = Math.max(0, -left);
+  const sourceTop = Math.max(0, -top);
+  const destLeft = Math.max(0, left);
+  const destTop = Math.max(0, top);
+  const cropWidth = Math.min(info.width - sourceLeft, pageWidth - destLeft);
+  const cropHeight = Math.min(info.height - sourceTop, pageHeight - destTop);
+
+  if (cropWidth <= 0 || cropHeight <= 0) {
+    return sharp({
+      create: { width: pageWidth, height: pageHeight, channels: 3, background: "#ffffff" }
+    }).png().toBuffer();
+  }
+  const cropped = await sharp(data)
+    .extract({ left: sourceLeft, top: sourceTop, width: cropWidth, height: cropHeight })
+    .toBuffer();
+  return sharp({
+    create: { width: pageWidth, height: pageHeight, channels: 3, background: "#ffffff" }
+  })
+    .composite([{ input: cropped, left: destLeft, top: destTop }])
+    .png()
+    .toBuffer();
+}
+
+async function finalizePage(pageBuffer, config, filePath) {
+  const compensated = await applyCompensation(pageBuffer, config);
+  await sharp(compensated)
+    .sharpen({ sigma: SHARPEN_SIGMA })
+    .withMetadata({ density: PRINT_DPI })
+    .jpeg({ quality: 96, chromaSubsampling: "4:4:4" })
+    .toFile(filePath);
+  return filePath;
+}
+
+export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
+  async function jobDirectory(jobId) {
+    const directory = path.join(cacheRoot, String(jobId));
+    await mkdir(directory, { recursive: true });
+    return directory;
+  }
+
+  async function cached(filePath) {
+    try {
+      const info = await stat(filePath);
+      return info.isFile() && info.size > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async function renderTwoUp({ job, pageIndex, config, color, configRev }) {
+    const directory = await jobDirectory(job.id);
+    const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}.jpg`);
+    if (await cached(filePath)) return filePath;
+    const start = pageIndex * 4;
+    const files = (job.imageUrls || [])
+      .slice(start, start + 4)
+      .map((url) => resolveAssetFilePath(url))
+      .filter(Boolean);
+    if (!files.length) throw new Error("打印任务没有可用的图片");
+    const page = await composeLayoutPage(files, config.profile, color, config.guide);
+    return finalizePage(page, config, filePath);
+  }
+
+  async function renderCustom({ job, config, color, configRev, sheetPath }) {
+    const directory = await jobDirectory(job.id);
+    const filePath = path.join(directory, `custom-rev-${configRev}.jpg`);
+    if (await cached(filePath)) return filePath;
+    const page = await composeCustomPage(sheetPath, config.profile);
+    return finalizePage(page, config, filePath);
+  }
+
+  async function removeJob(jobId) {
+    await rm(path.join(cacheRoot, String(jobId)), { recursive: true, force: true });
+  }
+
+  return { renderTwoUp, renderCustom, removeJob };
+}

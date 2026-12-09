@@ -44,6 +44,8 @@ UPDATE_DIR = BASE_DIR / "updates"
 BACKUP_DIR = BASE_DIR / "backup"
 AGENT_FILES = ("agent.py", "print_agent.py", "VERSION")
 CUSTOM_LAYOUT_MODE = "custom-sheet-v1"
+# 服务端整页模式：服务端已完成排版、调色、辅助线、校准补偿和锐化，盒子只下载整页并提交打印机。
+SERVER_SHEET_MODE = "server-sheet-v1"
 DEFAULT_CONFIG = {
     "server_url": "http://192.168.31.148:3000",
     "device_id": "dev_replace_me",
@@ -183,6 +185,23 @@ def apply_print_config(payload: dict) -> None:
             current["print_seconds_per_sheet"] = int(round(float(seconds)))
         except (TypeError, ValueError):
             pass
+    incoming_guide = config.get("guide")
+    if isinstance(incoming_guide, dict):
+        current_guide = current.get("guide")
+        if not isinstance(current_guide, dict):
+            current_guide = {}
+        if "enabled" in incoming_guide:
+            current_guide["enabled"] = bool(incoming_guide["enabled"])
+        color = incoming_guide.get("color")
+        if isinstance(color, str) and color.strip():
+            current_guide["color"] = color.strip()
+        width = incoming_guide.get("width_px")
+        if width is not None:
+            try:
+                current_guide["width_px"] = max(1, int(round(float(width))))
+            except (TypeError, ValueError):
+                pass
+        current["guide"] = current_guide
 
     temporary = PRINT_CONFIG_PATH.with_name("config.json.new")
     temporary.write_text(json.dumps(current, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -569,7 +588,7 @@ def compose_layout(cfg: dict, files: list[Path], out: Path, mode: str = "layout"
 
 
 def supported_layout_modes(cfg: dict) -> list[str]:
-    modes = ["2up"]
+    modes = ["2up", SERVER_SHEET_MODE]
     try:
         layout_cfg = json.loads((BASE_DIR / "config.json").read_text(encoding="utf-8"))
         custom_paper_origin(layout_cfg)
@@ -599,6 +618,29 @@ def print_custom_job(cfg: dict, job: dict, files: list[Path], workdir: Path) -> 
     return copies - completed
 
 
+def print_server_sheet_job(cfg: dict, job: dict, pages: list[Path]) -> int:
+    """服务端整页：逐页下载后直接提交 CUPS，不再排版、调色、补偿或锐化。"""
+    if not pages:
+        raise RuntimeError("任务没有可打印的整页")
+    if job.get("layoutMode") == CUSTOM_LAYOUT_MODE:
+        # 自定义版面只有一页，按份数逐张打印，并沿用出纸确认进度。
+        copies = job.get("copies", 1)
+        completed = job.get("completedCopies", 0)
+        if not isinstance(copies, int) or not isinstance(completed, int) or not 0 <= completed <= copies <= 20:
+            raise RuntimeError("自定义打印任务参数无效")
+        for index in range(completed, copies):
+            # Acknowledge the lease before putting another physical sheet through.
+            request(cfg, "POST", f"/api/print-agent/jobs/{job['jobId']}/progress", {"completedCopies": index, "attempt": job["attempt"]})
+            cups_job = submit_to_cups(cfg, pages[0])
+            wait_cups_job(cfg, cups_job)
+            request(cfg, "POST", f"/api/print-agent/jobs/{job['jobId']}/progress", {"completedCopies": index + 1, "attempt": job["attempt"]})
+        return copies - completed
+    for page in pages:
+        cups_job = submit_to_cups(cfg, page)
+        wait_cups_job(cfg, cups_job)
+    return len(pages)
+
+
 def handle_job(cfg: dict, job: dict) -> None:
     job_id = job.get("jobId")
     files = job.get("files") or []
@@ -616,7 +658,9 @@ def handle_job(cfg: dict, job: dict) -> None:
             local_files.append(target)
 
         composed_count = 0
-        if job.get("layoutMode") == CUSTOM_LAYOUT_MODE:
+        if job.get("sheetMode") == SERVER_SHEET_MODE:
+            composed_count = print_server_sheet_job(cfg, job, local_files)
+        elif job.get("layoutMode") == CUSTOM_LAYOUT_MODE:
             composed_count = print_custom_job(cfg, job, local_files, workdir)
         elif job.get("layoutMode", "2up") == "2up":
             for page_start in range(0, len(local_files), 4):

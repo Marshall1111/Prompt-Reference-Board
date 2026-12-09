@@ -12,11 +12,14 @@ import { createOrderStore } from "./order-store.js";
 import { createMerchantStore } from "./merchant-store.js";
 import { createCommerceStore } from "./commerce-store.js";
 import { createPrintStore } from "./print-store.js";
-import { DEFAULT_PRINT_CONFIG, normalizePrintConfig } from "./print-config.js";
+import { DEFAULT_PRINT_CONFIG, normalizePrintConfig, normalizePrintColor } from "./print-config.js";
+import { applyPrintColor, isNeutralPrintColor } from "./print-color.js";
 import { createAgentUpdateService } from "./agent-update.js";
 import { createVideoWorkshop } from "./video-workshop.js";
 import { createCustomPrintService } from "./custom-print.js";
+import { createPrintSheetService } from "./print-sheet.js";
 import { CUSTOM_LAYOUT_MODE } from "../shared/custom-print-geometry.js";
+import { SERVER_SHEET_MODE } from "../shared/print-2up-layout.js";
 import { PUBLIC_PREVIEW_WATERMARK_LABEL } from "./watermark-label.js";
 import { buildPublicPreviewQrUrl, renderPublicPreviewQr } from "./watermark-qr.js";
 
@@ -2222,6 +2225,16 @@ app.get("/api/merchant/jobs/:jobId/original", async (req, res, next) => {
 
 const customPrintService = createCustomPrintService({ root: customPrintRoot, printStore, resolveMerchantAccess, resolveDeviceHealth });
 customPrintService.register(app, upload);
+
+// 服务端整页排版：开关默认 legacy，保持旧链路；设为 server 且盒子支持 server-sheet-v1 时启用。
+const printSheetRoot = path.join(rootDir, "data", "print-sheets");
+const printSheetService = createPrintSheetService({
+  cacheRoot: printSheetRoot,
+  resolveAssetFilePath: (assetUrl) => resolvePublicAssetFilePath(assetUrl)
+});
+function isServerSheetEnabled() {
+  return String(process.env.PRINT_SHEET_MODE || "legacy").trim().toLowerCase() === "server";
+}
 
 app.get("/api/merchant/settings", async (req, res, next) => {
   try {
@@ -6322,7 +6335,8 @@ app.get("/api/admin/print-devices/:deviceId/print-config", requireAdmin, (req, r
       config: device.printConfig || DEFAULT_PRINT_CONFIG,
       rev: device.printConfigRev,
       appliedRev: device.printConfigAppliedRev,
-      updatedAt: device.printConfigUpdatedAt
+      updatedAt: device.printConfigUpdatedAt,
+      serverSheetEnabled: isServerSheetEnabled()
     });
   } catch (error) {
     next(error);
@@ -6346,6 +6360,38 @@ app.put("/api/admin/print-devices/:deviceId/print-config", requireAdmin, (req, r
       rev: updated.printConfigRev,
       appliedRev: updated.printConfigAppliedRev,
       updatedAt: updated.printConfigUpdatedAt
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/print-devices/:deviceId/print-preview", requireAdmin, async (req, res, next) => {
+  try {
+    const device = printStore.readPrintDevice(req.params.deviceId);
+    if (!device) throw createHttpError(404, "打印设备不存在。");
+    let color;
+    try {
+      color = normalizePrintColor(req.body?.color);
+    } catch (error) {
+      throw createHttpError(400, error?.message || "色彩参数不合法。");
+    }
+    const sharp = await loadSharpModule();
+    if (!sharp) throw createHttpError(500, "服务器未安装图像处理组件。");
+    const samplePath = path.join(rootDir, "public", "product", "acrylic-magnet", "magnet-in-hand.png");
+    const base = sharp(samplePath, { limitInputPixels: 40_000_000, animated: false })
+      .rotate()
+      .flatten({ background: "#ffffff" })
+      .toColourspace("srgb")
+      .resize({ width: 720, withoutEnlargement: true });
+    const encode = (pipeline) => pipeline.jpeg({ quality: 88 }).toBuffer();
+    const [original, processed] = await Promise.all([
+      encode(base.clone()),
+      encode(applyPrintColor(base.clone(), color))
+    ]);
+    res.json({
+      original: `data:image/jpeg;base64,${original.toString("base64")}`,
+      processed: `data:image/jpeg;base64,${processed.toString("base64")}`
     });
   } catch (error) {
     next(error);
@@ -6503,25 +6549,93 @@ app.post("/api/admin/agent-updates/rollback", requireAdmin, (req, res, next) => 
   }
 });
 
-app.get("/api/print-agent/jobs/next", requirePrintDevice, (req, res) => {
-  const requestedModes = String(req.query?.layoutModes || "2up").split(",");
-  const modes = requestedModes.filter((mode) => mode === "2up" || req.printDevice.supportedLayoutModes.includes(mode));
-  const job = printStore.claimNextJob(req.printDevice.deviceId, modes);
-  if (!job) return res.json({ job: null });
-  res.json({
-    job: {
-      jobId: job.id,
-      orderNo: job.orderId,
-      layoutMode: job.layoutMode,
-      copies: job.copies,
-      completedCopies: job.completedCopies,
-      attempt: job.attempt,
-      files: job.imageUrls.map((url, index) => ({
-        name: `${job.id}-${index}`,
-        downloadUrl: `/api/print-agent/jobs/${job.id}/files/${index}`
-      }))
+app.get("/api/print-agent/jobs/next", requirePrintDevice, async (req, res, next) => {
+  try {
+    const requestedModes = String(req.query?.layoutModes || "2up")
+      .split(",")
+      .map((mode) => mode.trim())
+      .filter(Boolean);
+    const deviceModes = req.printDevice.supportedLayoutModes || [];
+    // 服务端整页只在开关打开、盒子明确支持时启用；否则回落到盒子的旧排版链路。
+    const serverSheet = isServerSheetEnabled()
+      && requestedModes.includes(SERVER_SHEET_MODE)
+      && deviceModes.includes(SERVER_SHEET_MODE);
+    const modes = requestedModes.filter((mode) => mode === "2up" || deviceModes.includes(mode));
+    if (serverSheet && !modes.includes("2up")) modes.push("2up");
+    const job = printStore.claimNextJob(req.printDevice.deviceId, modes);
+    if (!job) return res.json({ job: null });
+
+    if (serverSheet && (job.layoutMode === "2up" || job.layoutMode === CUSTOM_LAYOUT_MODE)) {
+      const pageCount = job.layoutMode === CUSTOM_LAYOUT_MODE ? 1 : Math.ceil(job.imageUrls.length / 4);
+      return res.json({
+        job: {
+          jobId: job.id,
+          orderNo: job.orderId,
+          layoutMode: job.layoutMode,
+          sheetMode: SERVER_SHEET_MODE,
+          copies: job.copies,
+          completedCopies: job.completedCopies,
+          attempt: job.attempt,
+          files: Array.from({ length: pageCount }, (_, index) => ({
+            name: `${job.id}-page-${index + 1}`,
+            downloadUrl: `/api/print-agent/jobs/${job.id}/sheets/${index}`
+          }))
+        }
+      });
     }
-  });
+
+    res.json({
+      job: {
+        jobId: job.id,
+        orderNo: job.orderId,
+        layoutMode: job.layoutMode,
+        copies: job.copies,
+        completedCopies: job.completedCopies,
+        attempt: job.attempt,
+        files: job.imageUrls.map((url, index) => ({
+          name: `${job.id}-${index}`,
+          downloadUrl: `/api/print-agent/jobs/${job.id}/files/${index}`
+        }))
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 服务端整页：按页输出已排版、调色、辅助线、校准补偿和锐化后的可打印 JPEG。
+app.get("/api/print-agent/jobs/:jobId/sheets/:pageIndex", requirePrintDevice, async (req, res, next) => {
+  try {
+    const job = printStore.readPrintJob(req.params.jobId);
+    if (!job || job.deviceId !== req.printDevice.deviceId) throw createHttpError(404, "打印任务不存在。");
+    const pageIndex = Number(req.params.pageIndex);
+    if (!Number.isInteger(pageIndex) || pageIndex < 0) throw createHttpError(400, "页码不合法。");
+    const storedConfig = req.printDevice.printConfig;
+    const config = storedConfig
+      ? {
+        ...DEFAULT_PRINT_CONFIG,
+        ...storedConfig,
+        profile: { ...DEFAULT_PRINT_CONFIG.profile, ...(storedConfig.profile || {}) }
+      }
+      : DEFAULT_PRINT_CONFIG;
+    const color = config.color || DEFAULT_PRINT_CONFIG.color;
+    const configRev = Number(req.printDevice.printConfigRev || 0);
+    let filePath;
+    if (job.layoutMode === CUSTOM_LAYOUT_MODE) {
+      if (pageIndex !== 0) throw createHttpError(404, "页码不存在。");
+      const sheetPath = await customPrintService.sheetPath(job);
+      filePath = await printSheetService.renderCustom({ job, config, color, configRev, sheetPath });
+    } else if (job.layoutMode === "2up") {
+      if (pageIndex * 4 >= job.imageUrls.length) throw createHttpError(404, "页码不存在。");
+      filePath = await printSheetService.renderTwoUp({ job, pageIndex, config, color, configRev });
+    } else {
+      throw createHttpError(400, "不支持的打印版面模式。");
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.sendFile(filePath);
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get("/api/print-agent/jobs/:jobId/files/:index", requirePrintDevice, async (req, res, next) => {
@@ -6530,11 +6644,31 @@ app.get("/api/print-agent/jobs/:jobId/files/:index", requirePrintDevice, async (
     if (!job || job.deviceId !== req.printDevice.deviceId) throw createHttpError(404, "打印任务不存在。");
     const assetUrl = job.imageUrls[Number(req.params.index)];
     if (!assetUrl) throw createHttpError(404, "文件不存在。");
-    const filePath = job.layoutMode === CUSTOM_LAYOUT_MODE
-      ? await customPrintService.sheetPath(job)
-      : resolvePublicAssetFilePath(assetUrl);
+    if (job.layoutMode === CUSTOM_LAYOUT_MODE) {
+      // 自定义版面在生成预览时已按设备色彩参数处理好，整页直接下发，避免把白底和裁切线也调色。
+      const sheetPath = await customPrintService.sheetPath(job);
+      if (!sheetPath) throw createHttpError(404, "文件不存在。");
+      res.sendFile(sheetPath);
+      return;
+    }
+    const filePath = resolvePublicAssetFilePath(assetUrl);
     if (!filePath) throw createHttpError(404, "文件不存在。");
-    res.sendFile(filePath);
+    const color = req.printDevice?.printConfig?.color || DEFAULT_PRINT_CONFIG.color;
+    if (isNeutralPrintColor(color)) {
+      res.sendFile(filePath);
+      return;
+    }
+    const sharp = await loadSharpModule();
+    if (!sharp) throw createHttpError(500, "服务器未安装图像处理组件。");
+    const buffer = await applyPrintColor(
+      sharp(filePath, { limitInputPixels: 40_000_000, animated: false })
+        .rotate()
+        .flatten({ background: "#ffffff" })
+        .toColourspace("srgb"),
+      color
+    ).jpeg({ quality: 96, chromaSubsampling: "4:4:4" }).toBuffer();
+    res.setHeader("Cache-Control", "no-store");
+    res.type("image/jpeg").send(buffer);
   } catch (error) {
     next(error);
   }
@@ -6561,6 +6695,8 @@ app.post("/api/print-agent/jobs/:jobId/result", requirePrintDevice, (req, res, n
     }
     const finishedJob = printStore.finishPrintJob(job.id, status, String(req.body?.error || ""));
     if (finishedJob?.status === "failed") notifyPrintJobFailed(finishedJob);
+    // 任务结束后清掉整页缓存，避免 data/print-sheets 长期占用空间。
+    void printSheetService.removeJob(job.id).catch(() => {});
     res.json({ job: finishedJob });
   } catch (error) {
     next(error);
