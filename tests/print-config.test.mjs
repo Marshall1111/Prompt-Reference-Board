@@ -4,7 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createPrintStore } from "../server/print-store.js";
-import { DEFAULT_PRINT_CONFIG, DEFAULT_PRINT_COLOR, DEFAULT_PRINT_GUIDE, normalizePrintConfig } from "../server/print-config.js";
+import { DEFAULT_PRINT_CONFIG, DEFAULT_PRINT_COLOR, DEFAULT_PRINT_GUIDE, applyMerchantPrintSize, normalizeMerchantPrintSize, normalizePrintConfig, validateMerchantPrintSize } from "../server/print-config.js";
+import { derivePieceSizeForTarget } from "../shared/print-2up-layout.js";
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), "print-config-test-"));
@@ -90,4 +91,45 @@ test("updatePrintConfig bumps revision and heartbeat can report applied revision
     printConfigAppliedRev: 2
   });
   assert.equal(touched.printConfigAppliedRev, 2);
+});
+
+test("derivePieceSizeForTarget covers the cut box without stretching", () => {
+  assert.deepEqual(derivePieceSizeForTarget(50, 60, 2 / 3), { width: 50, height: 75 });
+  assert.deepEqual(derivePieceSizeForTarget(50, 75, 2 / 3), { width: 50, height: 75 });
+  // 目标比图片更瘦长时，改为放大高度，宽度随之变宽，裁切掉左右两侧。
+  assert.deepEqual(derivePieceSizeForTarget(50, 80, 2 / 3), { width: 53.4, height: 80 });
+  // 横图按竖图比例处理，结果始终是竖版成品。
+  assert.deepEqual(derivePieceSizeForTarget(50, 60, 3 / 2), { width: 50, height: 75 });
+  assert.equal(derivePieceSizeForTarget(0, 60, 2 / 3), null);
+});
+
+test("applyMerchantPrintSize overrides piece size and enables inset guides", () => {
+  const config = applyMerchantPrintSize(DEFAULT_PRINT_CONFIG, { widthMm: 50, heightMm: 60 }, 2 / 3);
+  assert.equal(config.profile.piece_width_mm, 50);
+  assert.equal(config.profile.piece_height_mm, 75);
+  assert.equal(config.guide.enabled, true);
+  assert.equal(config.guide.inset_enabled, true);
+  assert.equal(config.guide.inset_width_mm, 50);
+  assert.equal(config.guide.inset_height_mm, 60);
+  // 未设置或无效时保持设备参数不变。
+  assert.equal(applyMerchantPrintSize(DEFAULT_PRINT_CONFIG, null, 2 / 3), DEFAULT_PRINT_CONFIG);
+  assert.equal(normalizeMerchantPrintSize({ widthMm: 0, heightMm: 60 }), null);
+  assert.equal(normalizeMerchantPrintSize({ widthMm: "50", heightMm: "60" }).widthMm, 50);
+});
+
+test("validateMerchantPrintSize rejects targets that cannot fit the print area", () => {
+  const profile = DEFAULT_PRINT_CONFIG.profile;
+  assert.equal(validateMerchantPrintSize({ widthMm: 50, heightMm: 60 }, profile), "");
+  // 100×150 是 2:3 图片在不缩放时可覆盖的最大裁切框。
+  assert.equal(validateMerchantPrintSize({ widthMm: 100, heightMm: 150 }, profile), "");
+  // 目标本身超过可打印区。
+  assert.match(validateMerchantPrintSize({ widthMm: 200, heightMm: 200 }, profile), /超出打印机可打印区/);
+  // 目标放得下，但按 2:3 放大后的成品超出可打印区。
+  assert.match(validateMerchantPrintSize({ widthMm: 101, heightMm: 100 }, profile), /实际成品/);
+  // 传入真实图片比例时按实际比例精确校验：9:16 图片放不下，2:3 图片可以。
+  assert.match(validateMerchantPrintSize({ widthMm: 90, heightMm: 140 }, profile, 9 / 16), /实际成品 90×160/);
+  assert.equal(validateMerchantPrintSize({ widthMm: 90, heightMm: 140 }, profile, 2 / 3), "");
+  // 没有绑定设备时只校验数值范围。
+  assert.equal(validateMerchantPrintSize({ widthMm: 101, heightMm: 100 }, null), "");
+  assert.match(validateMerchantPrintSize({ widthMm: 5, heightMm: 60 }, null), /10 到 200/);
 });

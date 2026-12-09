@@ -1,5 +1,7 @@
 // 打印调色默认值：贴近佳能官方软件的输出（更浓的黑场、更高的对比与饱和度）。
 // 调色在服务端下发图片前完成，改参数无需升级盒子。
+import { derivePieceSizeForTarget } from "../shared/print-2up-layout.js";
+
 export const DEFAULT_PRINT_COLOR = {
   brightness: 0.96,
   contrast: 1.12,
@@ -43,6 +45,67 @@ export const DEFAULT_PRINT_CONFIG = {
   media: "na_index-4x6_4x6in",
   print_seconds_per_sheet: 50
 };
+
+const MERCHANT_PRINT_SIZE_MIN_MM = 10;
+const MERCHANT_PRINT_SIZE_MAX_MM = 200;
+
+// 商户打印尺寸：只保存最终裁切尺寸；无效或未设置时返回 null，继续使用设备参数。
+export function normalizeMerchantPrintSize(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const widthMm = Number(raw.widthMm);
+  const heightMm = Number(raw.heightMm);
+  if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm)) return null;
+  if (widthMm < MERCHANT_PRINT_SIZE_MIN_MM || widthMm > MERCHANT_PRINT_SIZE_MAX_MM) return null;
+  if (heightMm < MERCHANT_PRINT_SIZE_MIN_MM || heightMm > MERCHANT_PRINT_SIZE_MAX_MM) return null;
+  return {
+    widthMm: Math.round(widthMm * 10) / 10,
+    heightMm: Math.round(heightMm * 10) / 10
+  };
+}
+
+// 校验商户目标尺寸能否在该设备的可打印区内完成；合法时返回空字符串。
+// aspectRatio 传入任务真实图片比例时做精确校验，保存设置时用 2:3 预估。
+export function validateMerchantPrintSize(printSize, profile, aspectRatio = 2 / 3) {
+  const size = normalizeMerchantPrintSize(printSize);
+  if (!size) return "目标尺寸需在 10 到 200 毫米之间。";
+  const areaWidth = Number(profile?.print_x1_mm) - Number(profile?.print_x0_mm);
+  const areaHeight = Number(profile?.print_y1_mm) - Number(profile?.print_y0_mm);
+  if (!(areaWidth > 0) || !(areaHeight > 0)) return "";
+  const format = (value) => String(Math.round(value * 10) / 10);
+  if (size.widthMm > areaWidth + 1e-6 || size.heightMm > areaHeight + 1e-6) {
+    return `目标尺寸超出打印机可打印区（${format(areaWidth)}×${format(areaHeight)}mm）。`;
+  }
+  // 设备参数里的成品尺寸会由服务端按图片比例重算，放大后的成品也必须放得下。
+  const piece = derivePieceSizeForTarget(size.widthMm, size.heightMm, aspectRatio);
+  if (piece && (piece.width > areaWidth + 1e-6 || piece.height > areaHeight + 1e-6)) {
+    return `按图片比例计算，实际成品 ${piece.width}×${piece.height}mm 超出可打印区（${format(areaWidth)}×${format(areaHeight)}mm），请调小目标尺寸。`;
+  }
+  return "";
+}
+
+// 把商户的目标裁切尺寸换算成实际打印参数：成品按图片比例覆盖裁切框，并启用内缩裁切线。
+export function applyMerchantPrintSize(config, printSize, sourceAspectRatio) {
+  const size = normalizeMerchantPrintSize(printSize);
+  if (!size) return config;
+  const piece = derivePieceSizeForTarget(size.widthMm, size.heightMm, sourceAspectRatio);
+  if (!piece) return config;
+  return {
+    ...config,
+    profile: {
+      ...config.profile,
+      piece_width_mm: piece.width,
+      piece_height_mm: piece.height
+    },
+    guide: {
+      ...(config.guide || DEFAULT_PRINT_GUIDE),
+      // 商户目标尺寸依赖这圈内缩裁切线，所以即使设备关了辅助线也要打开。
+      enabled: true,
+      inset_enabled: true,
+      inset_width_mm: size.widthMm,
+      inset_height_mm: size.heightMm
+    }
+  };
+}
 
 const PROFILE_FIELDS = {
   sheet_width_mm: { label: "纸张宽度", min: 10, max: 1000 },

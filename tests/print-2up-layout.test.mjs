@@ -159,6 +159,25 @@ test("custom paper is centered without resizing and rejects areas that are too s
   assert.throws(() => customPaperOrigin({ ...profile, print_x1_mm: 90 }), /100×148/);
 });
 
+test("source ratio is measured from the real image dimensions", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "print-ratio-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const portraitPath = path.join(root, "portrait.png");
+  const squarePath = path.join(root, "square.png");
+  await sharp({ create: { width: 1000, height: 1500, channels: 3, background: "#ffffff" } }).png().toFile(portraitPath);
+  await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#ffffff" } }).png().toFile(squarePath);
+  const files = new Map([["/portrait.png", portraitPath], ["/square.png", squarePath]]);
+  const service = createPrintSheetService({
+    cacheRoot: path.join(root, "cache"),
+    resolveAssetFilePath: (url) => files.get(url) || ""
+  });
+  assert.equal(await service.sourceRatioForUrls(["/portrait.png"]), 2 / 3);
+  assert.equal(await service.sourceRatioForUrls(["/square.png"]), 1);
+  // 图片缺失或没有图片时回退到 2:3，渲染阶段再报具体错误。
+  assert.equal(await service.sourceRatioForUrls(["/missing.png"]), 2 / 3);
+  assert.equal(await service.sourceRatioForUrls([]), 2 / 3);
+});
+
 test("server sheet renders a full-page JPEG with compensation and cache", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "print-sheet-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));

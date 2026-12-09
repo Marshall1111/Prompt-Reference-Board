@@ -12,7 +12,14 @@ import { createOrderStore } from "./order-store.js";
 import { createMerchantStore } from "./merchant-store.js";
 import { createCommerceStore } from "./commerce-store.js";
 import { createPrintStore } from "./print-store.js";
-import { DEFAULT_PRINT_CONFIG, normalizePrintConfig, normalizePrintColor } from "./print-config.js";
+import {
+  DEFAULT_PRINT_CONFIG,
+  applyMerchantPrintSize,
+  normalizeMerchantPrintSize,
+  normalizePrintConfig,
+  normalizePrintColor,
+  validateMerchantPrintSize
+} from "./print-config.js";
 import { applyPrintColor, isNeutralPrintColor } from "./print-color.js";
 import { createAgentUpdateService } from "./agent-update.js";
 import { createVideoWorkshop } from "./video-workshop.js";
@@ -40,6 +47,35 @@ function resolveDevicePrintConfig(device) {
     ...stored,
     profile: { ...DEFAULT_PRINT_CONFIG.profile, ...(stored.profile || {}) }
   };
+}
+
+// 商户默认打印尺寸只描述最终裁切框，实际成品按任务图片比例覆盖该框，并自动加内缩裁切线。
+async function readMerchantPrintSize(device) {
+  const ownerId = String(device?.storeOwnerAccountId || "");
+  if (!ownerId) return null;
+  const settingsMap = await readMerchantSettingsMap();
+  return normalizeMerchantPrintSize(settingsMap[ownerId]?.printSize);
+}
+
+// printSizeProblem 非空表示按图片真实比例也放不下，不能用来排版。
+async function resolveJobPrintConfig(device, job) {
+  const config = resolveDevicePrintConfig(device);
+  if (!job || job.layoutMode !== "2up") return { config, printSizeProblem: "" };
+  const printSize = await readMerchantPrintSize(device);
+  if (!printSize) return { config, printSizeProblem: "" };
+  const ratio = await printSheetService.jobSourceRatio(job);
+  const printSizeProblem = validateMerchantPrintSize(printSize, config.profile, ratio);
+  if (printSizeProblem) return { config, printSizeProblem };
+  return { config: applyMerchantPrintSize(config, printSize, ratio), printSizeProblem: "" };
+}
+
+// 创建任务前按真实图片比例校验，避免把放不下的任务排进队列后才发现。
+async function merchantPrintSizeProblem(device, imageUrls) {
+  const printSize = await readMerchantPrintSize(device);
+  if (!printSize) return "";
+  const config = resolveDevicePrintConfig(device);
+  const ratio = await printSheetService.sourceRatioForUrls(imageUrls);
+  return validateMerchantPrintSize(printSize, config.profile, ratio);
 }
 
 // 微信支付回调的 success_time 形如 2026-11-12T18:47:30+08:00，统一转成 UTC ISO，
@@ -1694,7 +1730,8 @@ app.get("/api/merchant/me", async (req, res, next) => {
             phone: String(settingsMap[merchantAccount.id]?.phone || ""),
             unitPriceCents: resolveMerchantUnitPriceCents(settingsMap[merchantAccount.id]),
             coinPurchaseUnitPriceCents: merchantCoinPurchaseUnitPriceCents,
-            wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false
+            wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false,
+            printSize: normalizeMerchantPrintSize(settingsMap[merchantAccount.id]?.printSize)
           }
         : null
     });
@@ -2072,6 +2109,8 @@ app.post("/api/merchant/tasks/:taskNo/reprint", async (req, res, next) => {
       for (let copy = 0; copy < copies; copy += 1) imageUrls.push(assetUrl);
     }
     if (!imageUrls.length) throw createHttpError(400, "选中的图片没有可打印的原图。");
+    const printSizeProblem = await merchantPrintSizeProblem(device, imageUrls);
+    if (printSizeProblem) throw createHttpError(400, printSizeProblem, printSizeProblem);
     // print_jobs.order_id 有唯一索引，补打任务用独立单号，避免与原任务冲突。
     const job = printStore.createPrintJob({
       orderId: `reprint-${order.orderNo || order.id}-${Date.now()}`,
@@ -2107,6 +2146,9 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
     const originals = collectOrderOriginalImages(order);
     const imageUrls = originals.length ? originals : collectOrderGeneratedImages(order);
     if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
+
+    const printSizeProblem = await merchantPrintSizeProblem(device, imageUrls);
+    if (printSizeProblem) throw createHttpError(400, printSizeProblem, printSizeProblem);
 
     // 确认线下收款时按「图片张数 × 每张扣币数」从商户账户扣币。
     let chargedAmount = 0;
@@ -2253,7 +2295,8 @@ app.get("/api/merchant/settings", async (req, res, next) => {
     const settingsMap = await readMerchantSettingsMap();
     res.json({
       phone: String(settingsMap[account.id]?.phone || ""),
-      wechatAlertEnabled: settingsMap[account.id]?.wechatAlertEnabled !== false
+      wechatAlertEnabled: settingsMap[account.id]?.wechatAlertEnabled !== false,
+      printSize: normalizeMerchantPrintSize(settingsMap[account.id]?.printSize)
     });
   } catch (error) {
     next(error);
@@ -2276,12 +2319,26 @@ app.post("/api/merchant/settings", async (req, res, next) => {
     if (typeof req.body?.wechatAlertEnabled === "boolean") {
       nextSettings.wechatAlertEnabled = req.body.wechatAlertEnabled;
     }
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, "printSize")) {
+      if (req.body.printSize === null) {
+        delete nextSettings.printSize;
+      } else {
+        const device = printStore.findPrintDeviceByStoreOwner(account.id);
+        const profile = device ? resolveDevicePrintConfig(device).profile : null;
+        const problem = validateMerchantPrintSize(req.body.printSize, profile);
+        if (problem) {
+          throw createHttpError(400, problem, problem);
+        }
+        nextSettings.printSize = normalizeMerchantPrintSize(req.body.printSize);
+      }
+    }
     nextSettings.updatedAt = new Date().toISOString();
     settingsMap[account.id] = nextSettings;
     await writeMerchantSettingsMap(settingsMap);
     res.json({
       phone: String(nextSettings.phone || ""),
-      wechatAlertEnabled: nextSettings.wechatAlertEnabled !== false
+      wechatAlertEnabled: nextSettings.wechatAlertEnabled !== false,
+      printSize: normalizeMerchantPrintSize(nextSettings.printSize)
     });
   } catch (error) {
     next(error);
@@ -6639,7 +6696,12 @@ app.get("/api/print-agent/jobs/next", requirePrintDevice, async (req, res, next)
     if (!job) return res.json({ job: null });
 
     if (serverSheet && (job.layoutMode === "2up" || job.layoutMode === CUSTOM_LAYOUT_MODE)) {
-      const config = resolveDevicePrintConfig(req.printDevice);
+      const { config, printSizeProblem } = await resolveJobPrintConfig(req.printDevice, job);
+      if (printSizeProblem) {
+        // 商户改了目标尺寸或设备可打印区后，已排队的任务可能放不下，直接标记失败让店家处理。
+        printStore.finishPrintJob(job.id, "failed", printSizeProblem);
+        return res.json({ job: null });
+      }
       const pageCount = job.layoutMode === CUSTOM_LAYOUT_MODE
         ? 1
         : Math.ceil(job.imageUrls.length / layoutCapacity(config.profile).capacity);
@@ -6686,7 +6748,8 @@ app.get("/api/print-agent/jobs/:jobId/sheets/:pageIndex", requirePrintDevice, as
     if (!job || job.deviceId !== req.printDevice.deviceId) throw createHttpError(404, "打印任务不存在。");
     const pageIndex = Number(req.params.pageIndex);
     if (!Number.isInteger(pageIndex) || pageIndex < 0) throw createHttpError(400, "页码不合法。");
-    const config = resolveDevicePrintConfig(req.printDevice);
+    const { config, printSizeProblem } = await resolveJobPrintConfig(req.printDevice, job);
+    if (printSizeProblem) throw createHttpError(409, printSizeProblem, printSizeProblem);
     const color = config.color || DEFAULT_PRINT_CONFIG.color;
     const configRev = Number(req.printDevice.printConfigRev || 0);
     let filePath;

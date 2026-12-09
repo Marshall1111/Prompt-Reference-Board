@@ -35,6 +35,24 @@ export function layoutCapacity(profile) {
   return candidates.reduce((best, candidate) => (candidate.capacity > best.capacity ? candidate : best), candidates[0]);
 }
 
+// 商户只决定最终裁切尺寸：实际打印成品要按图片比例放大到刚好覆盖目标区域，
+// 这样成品既不会拉伸，也不会在裁切框里留下白边。
+export function derivePieceSizeForTarget(targetWidthMm, targetHeightMm, aspectRatio) {
+  const width = Number(targetWidthMm);
+  const height = Number(targetHeightMm);
+  const ratio = Number(aspectRatio);
+  if (!(width > 0) || !(height > 0) || !(ratio > 0)) return null;
+  // 横图在排版前会先转成竖图，这里统一按短边/长边计算竖版比例。
+  const portraitRatio = Math.min(ratio, 1 / ratio);
+  const pieceHeight = Math.max(height, width / portraitRatio);
+  const pieceWidth = portraitRatio * pieceHeight;
+  // 向上取到 0.1mm，避免四舍五入后成品比裁切框小一丝。
+  return {
+    width: Math.ceil(pieceWidth * 10 - 1e-6) / 10,
+    height: Math.ceil(pieceHeight * 10 - 1e-6) / 10
+  };
+}
+
 // 按原图比例缩放：长边不超过成品高、短边不超过成品宽，且不超出单元格。
 // rotate 为 true 时成品横放，宽高互换，实际渲染后再旋转 90°。
 export function fitPieceSize(width, height, cellWidthMm, cellHeightMm, profile, rotate = false) {

@@ -13743,6 +13743,21 @@ textarea {
   justify-items: start;
 }
 
+/* 商户工作台：默认打印尺寸 */
+.merchant-print-size-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.merchant-print-size-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 /* 商户工作台：任务补打（再次打印） */
 .merchant-task-actions {
   display: flex;

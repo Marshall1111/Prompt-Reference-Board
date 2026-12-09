@@ -168,6 +168,33 @@ async function finalizePage(pageBuffer, config, filePath) {
 }
 
 export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
+  // 商户按“最终裁切尺寸”打印时，需要知道任务图片的真实比例；同一任务图片比例一致，缓存即可。
+  const jobRatioCache = new Map();
+
+  async function sourceRatioForUrls(urls) {
+    let ratio = 2 / 3;
+    const firstUrl = (urls || []).find(Boolean);
+    const filePath = firstUrl ? resolveAssetFilePath(firstUrl) : "";
+    if (filePath) {
+      try {
+        const source = await describeSource(filePath);
+        ratio = Math.min(source.width, source.height) / Math.max(source.width, source.height);
+      } catch {
+        // 图片缺失时仍返回默认比例，具体报错留给真正的渲染步骤。
+      }
+    }
+    return ratio;
+  }
+
+  async function jobSourceRatio(job) {
+    const key = String(job?.id || "");
+    if (jobRatioCache.has(key)) return jobRatioCache.get(key);
+    const ratio = await sourceRatioForUrls(job?.imageUrls);
+    if (jobRatioCache.size >= 200) jobRatioCache.clear();
+    jobRatioCache.set(key, ratio);
+    return ratio;
+  }
+
   async function jobDirectory(jobId) {
     const directory = path.join(cacheRoot, String(jobId));
     await mkdir(directory, { recursive: true });
@@ -185,7 +212,10 @@ export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
 
   async function renderTwoUp({ job, pageIndex, config, color, configRev }) {
     const directory = await jobDirectory(job.id);
-    const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}.jpg`);
+    // 商户打印尺寸会覆盖成品与内缩裁切线，必须进入缓存名，否则改设置后会命中旧版面。
+    const layoutKey = `${config.profile.piece_width_mm}x${config.profile.piece_height_mm}`
+      + `-${config.guide?.inset_enabled ? `${config.guide.inset_width_mm}x${config.guide.inset_height_mm}` : "noinset"}`;
+    const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}-${layoutKey}.jpg`);
     if (await cached(filePath)) return filePath;
     const capacity = layoutCapacity(config.profile).capacity;
     const start = pageIndex * capacity;
@@ -207,8 +237,9 @@ export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
   }
 
   async function removeJob(jobId) {
+    jobRatioCache.delete(String(jobId));
     await rm(path.join(cacheRoot, String(jobId)), { recursive: true, force: true });
   }
 
-  return { renderTwoUp, renderCustom, removeJob };
+  return { renderTwoUp, renderCustom, removeJob, jobSourceRatio, sourceRatioForUrls };
 }
