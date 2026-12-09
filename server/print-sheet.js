@@ -7,6 +7,8 @@ import {
   SERVER_SHEET_MODE,
   customPaperOrigin,
   guidePositions,
+  insetGuideRects,
+  layoutCapacity,
   mmToPixels,
   planLayoutPage
 } from "../shared/print-2up-layout.js";
@@ -27,7 +29,7 @@ async function describeSource(filePath) {
   return { filePath, width, height, landscape: width > height };
 }
 
-async function renderPiece(source, color, width, height) {
+async function renderPiece(source, color, width, height, rotate = false) {
   let pipeline;
   if (source.landscape) {
     // 横图先顺时针旋转 90° 变成竖图；先自动纠正 EXIF，再叠加旋转，避免两次 rotate 相互覆盖。
@@ -37,21 +39,26 @@ async function renderPiece(source, color, width, height) {
     pipeline = sharp(source.filePath, SHARP_OPTIONS).rotate();
   }
   pipeline = pipeline.flatten({ background: "#ffffff" }).toColourspace("srgb");
-  return applyPrintColor(pipeline, color)
-    .resize(width, height, { fit: "fill", kernel: "lanczos3" })
+  // 横放时先按竖版尺寸渲染，再整张顺时针旋转 90°；裁切后把卡片转回来就是竖版。
+  const buffer = await applyPrintColor(pipeline, color)
+    .resize(rotate ? height : width, rotate ? width : height, { fit: "fill", kernel: "lanczos3" })
     .png()
     .toBuffer();
+  if (!rotate) return buffer;
+  return sharp(buffer).rotate(90).png().toBuffer();
 }
 
 function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
   const width = Math.max(1, Math.round(Number(guide?.width_px) || 2));
   const color = String(guide?.color || "#BEBEBE");
-  const { xs, ys } = guidePositions(placements, pageWidth, pageHeight);
+  const rects = insetGuideRects(placements, guide);
+  const { xs, ys } = guidePositions(rects, pageWidth, pageHeight);
   const lines = [
     ...xs.map((x) => `<line x1="${x}" y1="0" x2="${x}" y2="${pageHeight}"/>`),
     ...ys.map((y) => `<line x1="0" y1="${y}" x2="${pageWidth}" y2="${y}"/>`)
   ].join("");
-  // 线条落在照片上的部分遮掉，避免在成品画面上留下灰线。
+  // 内缩裁切线只用来定位：线条位置按成品尺寸算，但整张照片都遮掉，
+  // 只在照片外的留白区留下延长线，确保成品画面上不会印上灰线。
   const holes = placements
     .map((placement) => `<rect x="${placement.x}" y="${placement.y}" width="${placement.width + width}" height="${placement.height + width}" fill="black"/>`)
     .join("");
@@ -71,7 +78,7 @@ async function composeLayoutPage(files, profile, color, guide) {
   const plan = planLayoutPage(sources.map((source) => ({ width: source.width, height: source.height })), profile);
   if (!plan.placements.length) throw new Error("打印任务没有可排版的图片");
   const pieces = await Promise.all(
-    plan.placements.map((placement, index) => renderPiece(sources[index], color, placement.width, placement.height))
+    plan.placements.map((placement, index) => renderPiece(sources[index], color, placement.width, placement.height, placement.rotate))
   );
   const base = await sharp({
     create: { width: plan.pageWidth, height: plan.pageHeight, channels: 3, background: "#ffffff" }
@@ -180,9 +187,10 @@ export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
     const directory = await jobDirectory(job.id);
     const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}.jpg`);
     if (await cached(filePath)) return filePath;
-    const start = pageIndex * 4;
+    const capacity = layoutCapacity(config.profile).capacity;
+    const start = pageIndex * capacity;
     const files = (job.imageUrls || [])
-      .slice(start, start + 4)
+      .slice(start, start + capacity)
       .map((url) => resolveAssetFilePath(url))
       .filter(Boolean);
     if (!files.length) throw new Error("打印任务没有可用的图片");

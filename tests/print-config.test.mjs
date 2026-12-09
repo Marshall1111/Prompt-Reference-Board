@@ -31,9 +31,26 @@ test("normalizePrintConfig fills defaults and keeps calibration values", () => {
 
 test("normalizePrintConfig keeps custom guide settings and rejects invalid values", () => {
   const config = normalizePrintConfig({ guide: { enabled: false, color: "#abcdef", width_px: 4.4 } });
-  assert.deepEqual(config.guide, { enabled: false, color: "#ABCDEF", width_px: 4 });
+  assert.deepEqual(config.guide, {
+    enabled: false,
+    color: "#ABCDEF",
+    width_px: 4,
+    inset_enabled: false,
+    inset_width_mm: 0,
+    inset_height_mm: 0
+  });
+  const inset = normalizePrintConfig({ guide: { inset_enabled: true, inset_width_mm: 54, inset_height_mm: 86.04 } });
+  assert.deepEqual(inset.guide, {
+    enabled: true,
+    color: "#BEBEBE",
+    width_px: 2,
+    inset_enabled: true,
+    inset_width_mm: 54,
+    inset_height_mm: 86
+  });
   assert.throws(() => normalizePrintConfig({ guide: { color: "gray" } }), /辅助线颜色/);
   assert.throws(() => normalizePrintConfig({ guide: { width_px: 20 } }), /辅助线宽度/);
+  assert.throws(() => normalizePrintConfig({ guide: { inset_width_mm: 5000 } }), /成品裁切宽度/);
 });
 
 test("normalizePrintConfig keeps custom color values and rejects out-of-range values", () => {

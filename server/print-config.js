@@ -12,7 +12,11 @@ export const DEFAULT_PRINT_COLOR = {
 export const DEFAULT_PRINT_GUIDE = {
   enabled: true,
   color: "#BEBEBE",
-  width_px: 2
+  width_px: 2,
+  // 成品内缩裁切线：打印尺寸略大于成品时，按最终成品尺寸再画一圈裁切线。
+  inset_enabled: false,
+  inset_width_mm: 0,
+  inset_height_mm: 0
 };
 
 // 打印参数只包含版面/校准字段；printer_ip、server_url、device_token 等设备本地配置不参与下发。
@@ -28,7 +32,9 @@ export const DEFAULT_PRINT_CONFIG = {
     print_x0_mm: 1.835,
     print_x1_mm: 103.835,
     print_y0_mm: 4.25,
-    print_y1_mm: 154.25
+    print_y1_mm: 154.25,
+    // auto：竖放放不下更多张时自动旋转 90° 横放，裁切后把卡片转回竖版。
+    piece_orientation: "auto"
   },
   scale_x: 1,
   scale_y: 1,
@@ -79,7 +85,18 @@ export function normalizePrintGuide(raw) {
       label: "辅助线宽度",
       min: 1,
       max: 10
-    }))
+    })),
+    inset_enabled: input.inset_enabled === undefined ? DEFAULT_PRINT_GUIDE.inset_enabled : Boolean(input.inset_enabled),
+    inset_width_mm: Math.round(toNumber(input.inset_width_mm ?? DEFAULT_PRINT_GUIDE.inset_width_mm, {
+      label: "成品裁切宽度",
+      min: 0,
+      max: 1000
+    }) * 10) / 10,
+    inset_height_mm: Math.round(toNumber(input.inset_height_mm ?? DEFAULT_PRINT_GUIDE.inset_height_mm, {
+      label: "成品裁切高度",
+      min: 0,
+      max: 1000
+    }) * 10) / 10
   };
 }
 
@@ -101,6 +118,11 @@ export function normalizePrintConfig(raw) {
   for (const [key, rule] of Object.entries(PROFILE_FIELDS)) {
     profile[key] = toNumber(profileInput[key] ?? DEFAULT_PRINT_CONFIG.profile[key], rule);
   }
+  const pieceOrientation = String(profileInput.piece_orientation ?? DEFAULT_PRINT_CONFIG.profile.piece_orientation).trim();
+  if (!["auto", "portrait", "landscape"].includes(pieceOrientation)) {
+    throw new Error("成品方向需要是 auto、portrait 或 landscape。");
+  }
+  profile.piece_orientation = pieceOrientation;
   if (profile.print_x0_mm >= profile.print_x1_mm) {
     throw new Error("可打印区左边界需小于右边界。");
   }

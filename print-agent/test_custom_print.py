@@ -39,13 +39,26 @@ class CustomPrintTests(unittest.TestCase):
                 print_agent.build_custom_sheet(source, PROFILE)
 
     def test_guide_settings_default_and_override(self):
-        self.assertEqual(print_agent.guide({}), {"enabled": True, "color": (190, 190, 190), "width_px": 2})
+        self.assertEqual(print_agent.guide({}), {
+            "enabled": True, "color": (190, 190, 190), "width_px": 2,
+            "inset_enabled": False, "inset_width_mm": 0.0, "inset_height_mm": 0.0
+        })
         self.assertEqual(
             print_agent.guide({"guide": {"enabled": False, "color": "#112233", "width_px": 4}}),
-            {"enabled": False, "color": (17, 34, 51), "width_px": 4}
+            {
+                "enabled": False, "color": (17, 34, 51), "width_px": 4,
+                "inset_enabled": False, "inset_width_mm": 0.0, "inset_height_mm": 0.0
+            }
         )
         self.assertEqual(print_agent.guide({"guide": {"color": "bad"}})["color"], (190, 190, 190))
         self.assertEqual(print_agent.guide({"guide": {"width_px": 0}})["width_px"], 1)
+
+    def test_inset_cut_rect_uses_final_product_size(self):
+        settings = print_agent.guide({"guide": {"inset_enabled": True, "inset_width_mm": 54, "inset_height_mm": 86}})
+        # 横放：纸面照片约 86×57.3，成品 54×86 需交换宽高，纵向内缩到 54mm。
+        self.assertEqual(print_agent.guide_rect((100, 200, 1115, 877), True, settings), (100, 220, 1115, 858))
+        # 竖放：宽度内缩到 54mm，高度保持整张。
+        self.assertEqual(print_agent.guide_rect((100, 200, 777, 1216), False, settings), (120, 200, 758, 1216))
 
     def test_capability_requires_physical_profile_and_unscaled_postcard(self):
         cfg = {"lp_options": ["-o", "PageSize=Postcard", "-o", "print-scaling=none"]}
@@ -108,6 +121,73 @@ class CustomPrintTests(unittest.TestCase):
             self.assertTrue(agent.maybe_recover_queue(cfg, "stopped"))
             self.assertFalse(agent.maybe_recover_queue(cfg, "stopped"))
         self.assertEqual(calls[0], ["cupsenable", "cp1500"])
+
+    def test_54x86_cards_auto_rotate_to_two_landscape_pieces(self):
+        p = dict(print_agent.DEFAULT_PROFILE)
+        p.update({
+            "sheet_width_mm": 105.67,
+            "sheet_height_mm": 158.5,
+            "piece_width_mm": 54.0,
+            "piece_height_mm": 86.0,
+            "gap_mm": 0.0,
+            "print_x0_mm": 1.835,
+            "print_x1_mm": 103.835,
+            "print_y0_mm": 4.25,
+            "print_y1_mm": 154.25,
+            "piece_orientation": "auto",
+        })
+        layout = print_agent.layout_capacity(p)
+        self.assertEqual(layout["orientation"], "landscape")
+        self.assertTrue(layout["rotate"])
+        self.assertEqual(layout["capacity"], 2)
+        self.assertEqual(print_agent.layout_capacity({**p, "piece_orientation": "portrait"})["capacity"], 1)
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "card.png"
+            Image.new("RGB", (1000, 1593), "white").save(source)
+            piece = print_agent.fit_piece(source, 86.0, 54.0, p, rotate=True)
+            self.assertEqual(piece.size, (1016, 638))
+
+    def test_portrait_grid_keeps_51x100_cards_side_by_side(self):
+        p = dict(print_agent.DEFAULT_PROFILE)
+        p.update({
+            "sheet_width_mm": 105.67,
+            "sheet_height_mm": 158.5,
+            "piece_width_mm": 51.0,
+            "piece_height_mm": 100.0,
+            "gap_mm": 0.0,
+            "print_x0_mm": 1.835,
+            "print_x1_mm": 103.835,
+            "print_y0_mm": 4.25,
+            "print_y1_mm": 154.25,
+            "piece_orientation": "auto",
+        })
+        layout = print_agent.layout_capacity(p)
+        self.assertEqual(layout["orientation"], "portrait")
+        self.assertEqual(layout["capacity"], 2)
+
+        grid = print_agent.portrait_grid(2, layout, 102.0, 150.0, 0.0)
+        self.assertEqual((grid["cols"], grid["rows"]), (2, 1))
+        self.assertEqual(round(grid["cell_w"], 1), 51.0)
+        self.assertEqual(round(grid["cell_h"], 1), 150.0)
+
+    def test_portrait_grid_keeps_51x75_cards_stacked(self):
+        p = dict(print_agent.DEFAULT_PROFILE)
+        p.update({
+            "sheet_width_mm": 105.67,
+            "sheet_height_mm": 158.5,
+            "piece_width_mm": 51.0,
+            "piece_height_mm": 75.0,
+            "gap_mm": 0.0,
+            "print_x0_mm": 1.835,
+            "print_x1_mm": 103.835,
+            "print_y0_mm": 4.25,
+            "print_y1_mm": 154.25,
+            "piece_orientation": "auto",
+        })
+        layout = print_agent.layout_capacity(p)
+        grid = print_agent.portrait_grid(2, layout, 102.0, 150.0, 0.0)
+        self.assertEqual((grid["cols"], grid["rows"]), (1, 2))
 
     def test_server_sheet_pages_submit_directly_without_local_layout(self):
         job = {"jobId": 9, "layoutMode": "2up", "sheetMode": agent.SERVER_SHEET_MODE, "attempt": 1}

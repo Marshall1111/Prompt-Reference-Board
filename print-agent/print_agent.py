@@ -26,7 +26,15 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 DPI = 300
 GUIDE_COLOR = (190, 190, 190)   # 裁切辅助线的浅灰色
 GUIDE_WIDTH_PX = 2
-DEFAULT_GUIDE = {"enabled": True, "color": "#BEBEBE", "width_px": GUIDE_WIDTH_PX}
+DEFAULT_GUIDE = {
+    "enabled": True,
+    "color": "#BEBEBE",
+    "width_px": GUIDE_WIDTH_PX,
+    # 成品内缩裁切线：打印尺寸略大于成品时，按最终成品尺寸再画一圈裁切线。
+    "inset_enabled": False,
+    "inset_width_mm": 0.0,
+    "inset_height_mm": 0.0,
+}
 # 输出锐化：缩放和直发打印都会让画面发软，佳能自带软件默认做了类似的清晰度增强
 SHARPEN_RADIUS = 0.8
 SHARPEN_PERCENT = 70
@@ -44,6 +52,8 @@ DEFAULT_PROFILE = {
     "print_x1_mm": 95.81,
     "print_y0_mm": 1.85,
     "print_y1_mm": 146.75,
+    # auto：竖放放不下更多张时自动旋转 90° 横放，裁切后把卡片转回竖版。
+    "piece_orientation": "auto",
 }
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -110,6 +120,13 @@ def guide(cfg: dict) -> dict:
     except (TypeError, ValueError):
         merged["width_px"] = GUIDE_WIDTH_PX
     merged["enabled"] = bool(merged.get("enabled", True))
+    merged["inset_enabled"] = bool(merged.get("inset_enabled", False))
+    for key in ("inset_width_mm", "inset_height_mm"):
+        value = merged.get(key, 0)
+        try:
+            merged[key] = min(1000.0, max(0.0, float(value)))
+        except (TypeError, ValueError):
+            merged[key] = 0.0
     merged["color"] = parse_guide_color(merged.get("color"))
     return merged
 
@@ -200,12 +217,65 @@ def build_calibration(cfg: dict) -> Image.Image:
 
 
 # ---------- 正式排版 ----------
-def fit_piece(src: Path, cell_w_mm: float, cell_h_mm: float, p: dict) -> Image.Image:
+PIECE_ORIENTATIONS = ("auto", "portrait", "landscape")
+
+
+def orientation_box(p: dict, orientation: str) -> dict:
+    w = float(p["piece_width_mm"])
+    h = float(p["piece_height_mm"])
+    if orientation == "landscape":
+        return {"orientation": "landscape", "width": h, "height": w, "rotate": True}
+    return {"orientation": "portrait", "width": w, "height": h, "rotate": False}
+
+
+def layout_capacity(p: dict) -> dict:
+    """统计当前纸张与成品尺寸在每个方向下最多能放几张（上限 4 张）。
+
+    auto 会选容量更大的方向；容量相同时保留竖放，保证原有布局不变。
+    """
+    gap = max(0.0, float(p.get("gap_mm") or 0))
+    area_w = float(p["print_x1_mm"]) - float(p["print_x0_mm"])
+    area_h = float(p["print_y1_mm"]) - float(p["print_y0_mm"])
+    requested = p.get("piece_orientation")
+    if requested not in ("portrait", "landscape"):
+        requested = "auto"
+    orientations = ("portrait", "landscape") if requested == "auto" else (requested,)
+    candidates = []
+    for orientation in orientations:
+        box = orientation_box(p, orientation)
+        cols = max(0, int((area_w + gap) // (box["width"] + gap)))
+        rows = max(0, int((area_h + gap) // (box["height"] + gap)))
+        candidates.append({
+            **box,
+            "cols": cols,
+            "rows": rows,
+            "capacity": max(1, min(4, cols * rows)),
+        })
+    best = candidates[0]
+    for candidate in candidates[1:]:
+        if candidate["capacity"] > best["capacity"]:
+            best = candidate
+    return best
+
+
+def fit_piece(src: Path, cell_w_mm: float, cell_h_mm: float, p: dict, rotate: bool = False) -> Image.Image:
     """按原图比例缩放：长边不超过成品高、短边不超过成品宽，不裁剪不变形。
-    横图先顺时针旋转 90° 变成竖图再排版。"""
+    横图先顺时针旋转 90° 变成竖图再排版；rotate 为 true 时成品横放，渲染后整张顺时针旋转 90°。"""
     img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     if img.width > img.height:
         img = img.rotate(-90, expand=True)
+    if rotate:
+        scale = min(
+            p["piece_width_mm"] / img.width,
+            p["piece_height_mm"] / img.height,
+            cell_h_mm / img.width,
+            cell_w_mm / img.height,
+        )
+        size = (
+            max(1, round(img.width * scale * DPI / 25.4)),
+            max(1, round(img.height * scale * DPI / 25.4)),
+        )
+        return img.resize(size, Image.LANCZOS).rotate(-90, expand=True)
     scale = min(
         p["piece_width_mm"] / img.width,
         p["piece_height_mm"] / img.height,
@@ -219,44 +289,105 @@ def fit_piece(src: Path, cell_w_mm: float, cell_h_mm: float, p: dict) -> Image.I
     return img.resize(size, Image.LANCZOS)
 
 
+def guide_rect(rect: tuple[int, int, int, int], rotate: bool, g: dict) -> tuple[int, int, int, int]:
+    """按最终成品尺寸计算居中的内缩裁切矩形；未启用时保持照片外框。"""
+    left, top, right, bottom = rect
+    width, height = right - left, bottom - top
+    if not g["inset_enabled"] or g["inset_width_mm"] <= 0 or g["inset_height_mm"] <= 0:
+        return rect
+    # 横放的照片在纸面上旋转了 90°，成品的宽高要互换后再内缩。
+    cut_w = g["inset_height_mm"] if rotate else g["inset_width_mm"]
+    cut_h = g["inset_width_mm"] if rotate else g["inset_height_mm"]
+    inner_w = min(width, max(1, mm2px(cut_w)))
+    inner_h = min(height, max(1, mm2px(cut_h)))
+    x = left + round((width - inner_w) / 2)
+    y = top + round((height - inner_h) / 2)
+    return (x, y, x + inner_w, y + inner_h)
+
+
+def portrait_grid(count: int, layout: dict, area_w: float, area_h: float, gap: float) -> dict:
+    """竖放时在容量允许的列数里，选择让成品最接近原尺寸的排法。
+
+    例如 51×100 在 102×150 上应排成 1 行 2 列；旧的 2 张固定上下排会把成品缩小到 38×75。
+    评分相同时保留更少列，保证原有布局不变。
+    """
+    max_cols = max(1, min(count, layout["cols"]))
+    best = None
+    for cols in range(1, max_cols + 1):
+        rows = (count + cols - 1) // cols
+        cell_w = (area_w - gap * (cols - 1)) / cols
+        cell_h = (area_h - gap * (rows - 1)) / rows
+        if cell_w <= 0 or cell_h <= 0:
+            continue
+        scale = min(cell_w / layout["width"], cell_h / layout["height"])
+        if best is None or scale > best["scale"] + 1e-9:
+            best = {"cols": cols, "rows": rows, "cell_w": cell_w, "cell_h": cell_h, "scale": scale}
+    return best
+
+
 def build_layout(images: list[Path], cfg: dict) -> Image.Image:
-    """一页最多 4 张：1 张居中，2 张上下，3-4 张 2x2，每张按原比例缩放。"""
+    """按方向与容量排版：竖放 1 张居中、2 张上下、3-4 张 2x2；
+    横放时按成品实际宽高紧凑排列，整张旋转 90°，裁切后把卡片转回竖版。"""
     p = profile(cfg)
     g = guide(cfg)
     img = new_canvas(cfg)
-    pages = images[:4]
+    layout = layout_capacity(p)
+    pages = images[:layout["capacity"]]
     if not pages:
         return img
 
-    cols = 1 if len(pages) <= 2 else 2
-    rows = (len(pages) + cols - 1) // cols
     gap = p["gap_mm"]
     area_w = p["print_x1_mm"] - p["print_x0_mm"]
     area_h = p["print_y1_mm"] - p["print_y0_mm"]
-    cell_w = (area_w - gap * (cols - 1)) / cols
-    cell_h = (area_h - gap * (rows - 1)) / rows
-    grid_w = cell_w * cols + gap * (cols - 1)
-    grid_h = cell_h * rows + gap * (rows - 1)
-    start_x = p["print_x0_mm"] + (area_w - grid_w) / 2
-    start_y = p["print_y0_mm"] + (area_h - grid_h) / 2
+
+    if layout["orientation"] == "landscape":
+        cols = max(1, layout["cols"])
+        rows = (len(pages) + cols - 1) // cols
+        cell_w = layout["width"]
+        cell_h = layout["height"]
+        grid_w = cell_w * cols + gap * (cols - 1)
+        grid_h = cell_h * rows + gap * (rows - 1)
+        start_x = p["print_x0_mm"] + (area_w - grid_w) / 2
+        start_y = p["print_y0_mm"] + (area_h - grid_h) / 2
+        cells = [
+            (start_x + (idx % cols) * (cell_w + gap), start_y + (idx // cols) * (cell_h + gap))
+            for idx in range(len(pages))
+        ]
+        rotate = True
+    else:
+        grid = portrait_grid(len(pages), layout, area_w, area_h, gap) or {
+            "cols": 1, "rows": len(pages), "cell_w": area_w, "cell_h": area_h / len(pages)
+        }
+        cols = grid["cols"]
+        cell_w = grid["cell_w"]
+        cell_h = grid["cell_h"]
+        grid_w = cell_w * cols + gap * (cols - 1)
+        grid_h = cell_h * grid["rows"] + gap * (grid["rows"] - 1)
+        start_x = p["print_x0_mm"] + (area_w - grid_w) / 2
+        start_y = p["print_y0_mm"] + (area_h - grid_h) / 2
+        cells = [
+            (start_x + (idx % cols) * (cell_w + gap), start_y + (idx // cols) * (cell_h + gap))
+            for idx in range(len(pages))
+        ]
+        rotate = False
 
     placed_rects = []
-    guide_xs: set[int] = set()
-    guide_ys: set[int] = set()
 
-    for idx, path in enumerate(pages):
-        col, row = idx % cols, idx // cols
-        cell_x = start_x + col * (cell_w + gap)
-        cell_y = start_y + row * (cell_h + gap)
-        piece = fit_piece(path, cell_w, cell_h, p)
+    for path, (cell_x, cell_y) in zip(pages, cells):
+        piece = fit_piece(path, cell_w, cell_h, p, rotate)
         piece_w_mm = piece.width * 25.4 / DPI
         piece_h_mm = piece.height * 25.4 / DPI
         px = mm2px(cell_x + (cell_w - piece_w_mm) / 2)
         py = mm2px(cell_y + (cell_h - piece_h_mm) / 2)
         img.paste(piece, (px, py))
         placed_rects.append((px, py, px + piece.width, py + piece.height))
-        guide_xs.update((px, px + piece.width))
-        guide_ys.update((py, py + piece.height))
+
+    guide_rects = [guide_rect(rect, rotate, g) for rect in placed_rects]
+    guide_xs = set()
+    guide_ys = set()
+    for left, top, right, bottom in guide_rects:
+        guide_xs.update((left, right))
+        guide_ys.update((top, bottom))
 
     # 裁切辅助线：沿每张图片的四边画浅灰延长线，一直延伸到相纸边缘；
     # 线条落在照片上的部分会被遮掉，避免在成品画面上留下灰线。

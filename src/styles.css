@@ -6600,6 +6600,154 @@ h2 {
   width: 100%;
 }
 
+.print-config-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 22px;
+  align-items: start;
+}
+
+.print-config-fields {
+  min-width: 0;
+}
+
+.print-config-section {
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid #e7e7ee;
+}
+
+.print-config-section:first-child {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: 0;
+}
+
+.print-config-section h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.print-config-section .storage-note {
+  margin: 4px 0 0;
+}
+
+.print-layout-preview {
+  position: sticky;
+  top: 4px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid #e3e3ea;
+  border-radius: 14px;
+  background: #fbfbfd;
+}
+
+.print-layout-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.print-layout-preview-head span {
+  color: #6b6b73;
+  font-size: 12px;
+}
+
+.print-layout-summary {
+  margin: 0;
+  font-size: 13px;
+}
+
+.print-layout-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #ececf2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.print-layout-paper {
+  fill: #fff;
+  stroke: #c9ced8;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-layout-area {
+  fill: none;
+  stroke: #93b4f5;
+  stroke-width: 1.5;
+  stroke-dasharray: 7 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-layout-area-label {
+  fill: #6b8fd8;
+  font-size: 34px;
+}
+
+.print-layout-guide {
+  stroke: #b9bec8;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-layout-cut-guide {
+  stroke: #e4a11b;
+  stroke-width: 1.5;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-layout-piece {
+  fill: #e8eefc;
+  stroke: #3b6fd8;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-layout-piece-label {
+  fill: #1f3f7a;
+  font-size: 46px;
+  font-weight: 600;
+}
+
+.print-layout-piece-sub {
+  fill: #5b6b85;
+  font-size: 36px;
+}
+
+.print-layout-dimension line {
+  stroke: #9aa0ab;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-layout-dimension text {
+  fill: #6b6b73;
+  font-size: 36px;
+}
+
+.print-layout-legend {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 880px) {
+  .print-config-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .print-layout-preview {
+    position: static;
+    order: -1;
+  }
+}
+
 .print-preview-panel {
   display: flex;
   flex-wrap: wrap;

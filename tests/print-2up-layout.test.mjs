@@ -6,7 +6,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { DEFAULT_PRINT_CONFIG } from "../server/print-config.js";
 import { createPrintSheetService } from "../server/print-sheet.js";
-import { customPaperOrigin, guidePositions, mmToPixels, planLayoutPage } from "../shared/print-2up-layout.js";
+import { customPaperOrigin, guidePositions, insetGuideRects, layoutCapacity, mmToPixels, planLayoutPage } from "../shared/print-2up-layout.js";
 
 const profile = DEFAULT_PRINT_CONFIG.profile;
 
@@ -34,6 +34,122 @@ test("2up geometry rotates landscape dimensions and limits guides to the page", 
     xs: [323, 925],
     ys: [192, 794, 1078, 1680]
   });
+});
+
+test("51x100 cards fill two columns instead of being shrunk into one column", () => {
+  const tallProfile = { ...profile, piece_width_mm: 51, piece_height_mm: 100, gap_mm: 0 };
+  const capacity = layoutCapacity(tallProfile);
+  assert.equal(capacity.orientation, "portrait");
+  assert.equal(capacity.cols, 2);
+  assert.equal(capacity.rows, 1);
+  assert.equal(capacity.capacity, 2);
+
+  const sources = Array.from({ length: 2 }, () => ({ width: 1000, height: 1961 }));
+  const plan = planLayoutPage(sources, tallProfile);
+  assert.deepEqual(plan.placements.map((piece) => [piece.width, piece.height]), [
+    [602, 1181],
+    [602, 1181]
+  ]);
+  // 左右并排，同一行。
+  assert.deepEqual(plan.placements.map((piece) => piece.y), [346, 346]);
+  assert.ok(plan.placements[1].x > plan.placements[0].x);
+});
+
+test("54x86 cards auto-rotate to two landscape pieces on a 100x148 sheet", () => {
+  const cardProfile = { ...profile, piece_width_mm: 54, piece_height_mm: 86, gap_mm: 0 };
+  const capacity = layoutCapacity(cardProfile);
+  assert.equal(capacity.orientation, "landscape");
+  assert.equal(capacity.rotate, true);
+  assert.equal(capacity.capacity, 2);
+
+  const sources = Array.from({ length: 2 }, () => ({ width: 1000, height: 1593 }));
+  const plan = planLayoutPage(sources, cardProfile);
+  assert.equal(plan.placements.length, 2);
+  assert.deepEqual(plan.placements.map((piece) => [piece.width, piece.height, piece.rotate]), [
+    [1016, 638, true],
+    [1016, 638, true]
+  ]);
+  assert.deepEqual(plan.placements.map((piece) => [piece.x, piece.y]), [
+    [mmToPixels(9.835), mmToPixels(25.25)],
+    [mmToPixels(9.835), mmToPixels(79.25)]
+  ]);
+
+  // 强制竖版时一页只能放 1 张，避免程序擅自旋转。
+  const portraitOnly = { ...cardProfile, piece_orientation: "portrait" };
+  assert.equal(layoutCapacity(portraitOnly).capacity, 1);
+  assert.equal(layoutCapacity(portraitOnly).rotate, false);
+});
+
+test("inset cut lines follow the final product size inside a larger print", () => {
+  // 打印 57.4×86，最终裁成 54×86；2:3 图片会自动横放并一页排 2 张。
+  const bleedProfile = { ...profile, piece_width_mm: 57.4, piece_height_mm: 86, gap_mm: 0 };
+  const sources = Array.from({ length: 2 }, () => ({ width: 1000, height: 1500 }));
+  const plan = planLayoutPage(sources, bleedProfile);
+  const guide = { enabled: true, inset_enabled: true, inset_width_mm: 54, inset_height_mm: 86 };
+  const rects = insetGuideRects(plan.placements, guide);
+
+  // 横放时成品宽高互换：横向保留整张 86mm，纵向内缩到 54mm。
+  assert.equal(rects[0].width, plan.placements[0].width);
+  assert.equal(rects[0].height, mmToPixels(54));
+  assert.equal(rects[0].x, plan.placements[0].x);
+  assert.equal(rects[0].y, Math.round(plan.placements[0].y + (plan.placements[0].height - mmToPixels(54)) / 2));
+
+  // 竖放时直接按成品 54×86 内缩。
+  const portraitPlan = planLayoutPage(sources.slice(0, 1), { ...bleedProfile, piece_orientation: "portrait" });
+  const portraitRect = insetGuideRects(portraitPlan.placements, guide)[0];
+  assert.equal(portraitRect.width, mmToPixels(54));
+  assert.equal(portraitRect.height, portraitPlan.placements[0].height);
+
+  // 未启用时保持原外框。
+  assert.deepEqual(insetGuideRects(plan.placements, { ...guide, inset_enabled: false }), plan.placements);
+});
+
+test("inset cut lines stay outside the photo and only mark the paper margin", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "print-inset-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const cardPath = path.join(root, "card.png");
+  await sharp({ create: { width: 1000, height: 1500, channels: 3, background: "#ff0000" } }).png().toFile(cardPath);
+  const service = createPrintSheetService({
+    cacheRoot: path.join(root, "cache"),
+    resolveAssetFilePath: () => cardPath
+  });
+  const insetGuide = {
+    ...DEFAULT_PRINT_CONFIG.guide,
+    width_px: 2,
+    inset_enabled: true,
+    inset_width_mm: 54,
+    inset_height_mm: 86
+  };
+  const config = {
+    ...DEFAULT_PRINT_CONFIG,
+    profile: { ...DEFAULT_PRINT_CONFIG.profile, piece_width_mm: 57.4, piece_height_mm: 86, gap_mm: 0 },
+    guide: insetGuide,
+    color: { brightness: 1, contrast: 1, saturation: 1, sharpen: 0 },
+    scale_x: 1,
+    scale_y: 1,
+    offset_x_mm: 0,
+    offset_y_mm: 0
+  };
+  const job = { id: 43, imageUrls: ["/card.png"], layoutMode: "2up" };
+  const filePath = await service.renderTwoUp({ job, pageIndex: 0, config, color: config.color, configRev: 1 });
+  const plan = planLayoutPage([{ width: 1000, height: 1500 }], config.profile);
+  const placement = plan.placements[0];
+  const rect = insetGuideRects(plan.placements, insetGuide)[0];
+  const { data, info } = await sharp(filePath).raw().toBuffer({ resolveWithObject: true });
+  const pixel = (x, y) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
+
+  // 照片内部（内缩裁切位置）必须保持画面本身，不能出现灰线。
+  const [insideRed, insideGreen, insideBlue] = pixel(rect.x + 300, rect.y);
+  assert.ok(insideRed > 240 && insideGreen < 15 && insideBlue < 15, `photo should stay clean: ${[insideRed, insideGreen, insideBlue]}`);
+
+  // 照片上方的留白区应出现延长线，方便对齐裁切。
+  const [marginRed, marginGreen, marginBlue] = pixel(rect.x, placement.y - 5);
+  assert.ok(
+    marginRed > 120 && marginRed < 240
+      && Math.abs(marginRed - marginGreen) < 20
+      && Math.abs(marginGreen - marginBlue) < 20,
+    `margin guide should be gray: ${[marginRed, marginGreen, marginBlue]}`
+  );
 });
 
 test("custom paper is centered without resizing and rejects areas that are too small", () => {

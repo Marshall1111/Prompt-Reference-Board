@@ -19,7 +19,7 @@ import { createVideoWorkshop } from "./video-workshop.js";
 import { createCustomPrintService } from "./custom-print.js";
 import { createPrintSheetService } from "./print-sheet.js";
 import { CUSTOM_LAYOUT_MODE } from "../shared/custom-print-geometry.js";
-import { SERVER_SHEET_MODE } from "../shared/print-2up-layout.js";
+import { SERVER_SHEET_MODE, layoutCapacity } from "../shared/print-2up-layout.js";
 import { PUBLIC_PREVIEW_WATERMARK_LABEL } from "./watermark-label.js";
 import { buildPublicPreviewQrUrl, renderPublicPreviewQr } from "./watermark-qr.js";
 
@@ -30,6 +30,17 @@ const localEnvPath = path.join(rootDir, ".env");
 
 // Load .env before reading any environment-backed configuration constants below.
 loadLocalEnv();
+
+// 设备可能只保存了部分字段，读取时与默认值合并，避免排版拿到 undefined 尺寸。
+function resolveDevicePrintConfig(device) {
+  const stored = device?.printConfig;
+  if (!stored) return DEFAULT_PRINT_CONFIG;
+  return {
+    ...DEFAULT_PRINT_CONFIG,
+    ...stored,
+    profile: { ...DEFAULT_PRINT_CONFIG.profile, ...(stored.profile || {}) }
+  };
+}
 
 // 微信支付回调的 success_time 形如 2026-11-12T18:47:30+08:00，统一转成 UTC ISO，
 // 避免与其它链路写入的 Z 格式混存后按字符串比较日期出错。
@@ -6628,7 +6639,10 @@ app.get("/api/print-agent/jobs/next", requirePrintDevice, async (req, res, next)
     if (!job) return res.json({ job: null });
 
     if (serverSheet && (job.layoutMode === "2up" || job.layoutMode === CUSTOM_LAYOUT_MODE)) {
-      const pageCount = job.layoutMode === CUSTOM_LAYOUT_MODE ? 1 : Math.ceil(job.imageUrls.length / 4);
+      const config = resolveDevicePrintConfig(req.printDevice);
+      const pageCount = job.layoutMode === CUSTOM_LAYOUT_MODE
+        ? 1
+        : Math.ceil(job.imageUrls.length / layoutCapacity(config.profile).capacity);
       return res.json({
         job: {
           jobId: job.id,
@@ -6672,14 +6686,7 @@ app.get("/api/print-agent/jobs/:jobId/sheets/:pageIndex", requirePrintDevice, as
     if (!job || job.deviceId !== req.printDevice.deviceId) throw createHttpError(404, "打印任务不存在。");
     const pageIndex = Number(req.params.pageIndex);
     if (!Number.isInteger(pageIndex) || pageIndex < 0) throw createHttpError(400, "页码不合法。");
-    const storedConfig = req.printDevice.printConfig;
-    const config = storedConfig
-      ? {
-        ...DEFAULT_PRINT_CONFIG,
-        ...storedConfig,
-        profile: { ...DEFAULT_PRINT_CONFIG.profile, ...(storedConfig.profile || {}) }
-      }
-      : DEFAULT_PRINT_CONFIG;
+    const config = resolveDevicePrintConfig(req.printDevice);
     const color = config.color || DEFAULT_PRINT_CONFIG.color;
     const configRev = Number(req.printDevice.printConfigRev || 0);
     let filePath;
@@ -6688,7 +6695,7 @@ app.get("/api/print-agent/jobs/:jobId/sheets/:pageIndex", requirePrintDevice, as
       const sheetPath = await customPrintService.sheetPath(job);
       filePath = await printSheetService.renderCustom({ job, config, color, configRev, sheetPath });
     } else if (job.layoutMode === "2up") {
-      if (pageIndex * 4 >= job.imageUrls.length) throw createHttpError(404, "页码不存在。");
+      if (pageIndex * layoutCapacity(config.profile).capacity >= job.imageUrls.length) throw createHttpError(404, "页码不存在。");
       filePath = await printSheetService.renderTwoUp({ job, pageIndex, config, color, configRev });
     } else {
       throw createHttpError(400, "不支持的打印版面模式。");

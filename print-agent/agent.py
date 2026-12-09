@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from print_agent import _attr, _parse_attrs, custom_paper_origin
+from print_agent import _attr, _parse_attrs, custom_paper_origin, layout_capacity, load_config as load_print_config
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "agent.json"
@@ -168,6 +168,10 @@ def apply_print_config(payload: dict) -> None:
                     profile[key] = float(value)
                 except (TypeError, ValueError):
                     pass
+        # 成品方向是字符串，单独合并，避免被数值转换丢掉。
+        orientation = incoming_profile.get("piece_orientation")
+        if orientation in ("auto", "portrait", "landscape"):
+            profile["piece_orientation"] = orientation
     current["profile"] = profile
     for key in PRINT_CONFIG_NUMERIC_KEYS:
         value = config.get(key)
@@ -201,6 +205,16 @@ def apply_print_config(payload: dict) -> None:
                 current_guide["width_px"] = max(1, int(round(float(width))))
             except (TypeError, ValueError):
                 pass
+        # 成品内缩裁切线：开关与最终成品尺寸，供盒子本地排版使用。
+        if "inset_enabled" in incoming_guide:
+            current_guide["inset_enabled"] = bool(incoming_guide["inset_enabled"])
+        for key in ("inset_width_mm", "inset_height_mm"):
+            value = incoming_guide.get(key)
+            if value is not None:
+                try:
+                    current_guide[key] = min(1000.0, max(0.0, float(value)))
+                except (TypeError, ValueError):
+                    pass
         current["guide"] = current_guide
 
     temporary = PRINT_CONFIG_PATH.with_name("config.json.new")
@@ -663,8 +677,9 @@ def handle_job(cfg: dict, job: dict) -> None:
         elif job.get("layoutMode") == CUSTOM_LAYOUT_MODE:
             composed_count = print_custom_job(cfg, job, local_files, workdir)
         elif job.get("layoutMode", "2up") == "2up":
-            for page_start in range(0, len(local_files), 4):
-                page_files = local_files[page_start:page_start + 4]
+            page_capacity = layout_capacity(load_print_config().get("profile") or {})["capacity"]
+            for page_start in range(0, len(local_files), page_capacity):
+                page_files = local_files[page_start:page_start + page_capacity]
                 composed = workdir / f"layout-{composed_count + 1}.jpg"
                 compose_layout(cfg, page_files, composed)
                 cups_job = submit_to_cups(cfg, composed)

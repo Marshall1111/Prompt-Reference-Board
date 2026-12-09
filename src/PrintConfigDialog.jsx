@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { PRINT_DPI, insetGuideRects, layoutCapacity, mmToPixels, planLayoutPage } from "../shared/print-2up-layout.js";
 
 const PROFILE_FIELDS = [
   { key: "sheet_width_mm", label: "纸张宽度 (mm)", step: "0.01" },
@@ -11,6 +12,8 @@ const PROFILE_FIELDS = [
   { key: "print_y0_mm", label: "可打印区上边界 (mm)", step: "0.001" },
   { key: "print_y1_mm", label: "可打印区下边界 (mm)", step: "0.001" }
 ];
+const PAPER_FIELDS = PROFILE_FIELDS.slice(0, 5);
+const PRINT_AREA_FIELDS = PROFILE_FIELDS.slice(5);
 
 const CALIBRATION_FIELDS = [
   { key: "scale_x", label: "横向缩放", step: "0.001" },
@@ -19,6 +22,8 @@ const CALIBRATION_FIELDS = [
   { key: "offset_y_mm", label: "纵向偏移 (mm)", step: "0.01" },
   { key: "print_seconds_per_sheet", label: "每张出纸耗时 (秒)", step: "1" }
 ];
+// 缩放/偏移不再在界面上展示，但继续随配置保存，避免重置历史校准值。
+const DEVICE_FIELDS = CALIBRATION_FIELDS.slice(4);
 
 const COLOR_FIELDS = [
   { key: "brightness", label: "亮度", step: "0.01" },
@@ -32,12 +37,193 @@ const COLOR_FIELDS = [
 const CANON_COLOR_PRESET = { brightness: 0.96, contrast: 1.12, saturation: 1.25, sharpen: 0 };
 
 // 与服务端 DEFAULT_PRINT_GUIDE 保持一致。
-const GUIDE_DEFAULTS = { enabled: true, color: "#BEBEBE", width_px: 2 };
+const GUIDE_DEFAULTS = {
+  enabled: true,
+  color: "#BEBEBE",
+  width_px: 2,
+  inset_enabled: false,
+  inset_width_mm: 0,
+  inset_height_mm: 0
+};
 
 async function readJson(response) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || `请求失败（${response.status}）`);
   return payload;
+}
+
+const LAYOUT_PREVIEW_PAD_PX = 150;
+const LAYOUT_PREVIEW_SOURCE_WIDTH = 1000;
+const pixelsToMm = (pixels) => pixels * 25.4 / PRINT_DPI;
+const formatMm = (value) => String(Math.round(value * 10) / 10);
+
+// 纯前端排版预览：与服务端共用 planLayoutPage，参数一改立即重算。
+function LayoutPreview({ form }) {
+  const data = useMemo(() => {
+    const profile = {};
+    for (const field of PROFILE_FIELDS) profile[field.key] = Number(form[field.key]);
+    profile.piece_orientation = form.piece_orientation || "auto";
+    const areaWidth = profile.print_x1_mm - profile.print_x0_mm;
+    const areaHeight = profile.print_y1_mm - profile.print_y0_mm;
+    const valid = Number.isFinite(profile.sheet_width_mm) && profile.sheet_width_mm > 0
+      && Number.isFinite(profile.sheet_height_mm) && profile.sheet_height_mm > 0
+      && Number.isFinite(profile.piece_width_mm) && profile.piece_width_mm > 0
+      && Number.isFinite(profile.piece_height_mm) && profile.piece_height_mm > 0
+      && Number.isFinite(areaWidth) && areaWidth > 0
+      && Number.isFinite(areaHeight) && areaHeight > 0;
+    if (!valid) return { error: "请填写完整的纸张、成品和可打印区尺寸。" };
+
+    const capacity = layoutCapacity(profile);
+    const source = {
+      width: LAYOUT_PREVIEW_SOURCE_WIDTH,
+      height: Math.max(1, Math.round(LAYOUT_PREVIEW_SOURCE_WIDTH * profile.piece_height_mm / profile.piece_width_mm))
+    };
+    const plan = planLayoutPage(Array.from({ length: capacity.capacity }, () => source), profile);
+    const guide = {
+      enabled: Boolean(form.guide_enabled),
+      inset_enabled: Boolean(form.guide_enabled) && Boolean(form.guide_inset_enabled),
+      inset_width_mm: Number(form.guide_inset_width_mm) || 0,
+      inset_height_mm: Number(form.guide_inset_height_mm) || 0
+    };
+    const cutRects = insetGuideRects(plan.placements, guide);
+    const outerXs = new Set();
+    const outerYs = new Set();
+    const cutXs = new Set();
+    const cutYs = new Set();
+    if (guide.enabled) {
+      for (const rect of plan.placements) {
+        outerXs.add(rect.x);
+        outerXs.add(rect.x + rect.width);
+        outerYs.add(rect.y);
+        outerYs.add(rect.y + rect.height);
+      }
+      if (guide.inset_enabled && guide.inset_width_mm > 0 && guide.inset_height_mm > 0) {
+        for (const rect of cutRects) {
+          cutXs.add(rect.x);
+          cutXs.add(rect.x + rect.width);
+          cutYs.add(rect.y);
+          cutYs.add(rect.y + rect.height);
+        }
+      }
+    }
+    return {
+      profile,
+      capacity,
+      plan,
+      outerXs: [...outerXs],
+      outerYs: [...outerYs],
+      cutXs: [...cutXs],
+      cutYs: [...cutYs]
+    };  }, [form]);
+
+  if (data.error) {
+    return <aside className="print-layout-preview">
+      <div className="print-layout-preview-head"><strong>排版预览</strong></div>
+      <p className="storage-note">{data.error}</p>
+    </aside>;
+  }
+
+  const { profile, capacity, plan, outerXs, outerYs, cutXs, cutYs } = data;
+  const first = plan.placements[0];
+  const sheetWidth = plan.pageWidth;
+  const sheetHeight = plan.pageHeight;
+  const pad = LAYOUT_PREVIEW_PAD_PX;
+  const areaLeft = mmToPixels(profile.print_x0_mm);
+  const areaTop = mmToPixels(profile.print_y0_mm);
+  const areaRight = mmToPixels(profile.print_x1_mm);
+  const areaBottom = mmToPixels(profile.print_y1_mm);
+  const cutWidth = Number(form.guide_inset_width_mm) || 0;
+  const cutHeight = Number(form.guide_inset_height_mm) || 0;
+  const showCut = Boolean(form.guide_enabled && form.guide_inset_enabled) && cutWidth > 0 && cutHeight > 0;
+  const direction = capacity.orientation === "landscape" ? "横放" : "竖放";
+  const autoRotated = capacity.orientation === "landscape" && (form.piece_orientation || "auto") === "auto";
+
+  return <aside className="print-layout-preview">
+    <div className="print-layout-preview-head">
+      <strong>排版预览</strong>
+      <span>{autoRotated ? "自动旋转" : direction}</span>
+    </div>
+    <p className="print-layout-summary">
+      每页最多 <strong>{capacity.capacity} 张</strong>
+      {first ? ` · 单张约 ${formatMm(pixelsToMm(first.width))}×${formatMm(pixelsToMm(first.height))}mm` : ""}
+      {first?.rotate ? "（裁切后转回竖版）" : ""}
+    </p>
+    <p className="storage-note">
+      {Number(profile.gap_mm) > 0 ? `成品间距 ${formatMm(Number(profile.gap_mm))}mm · ` : ""}
+      {showCut
+        ? `成品裁切 ${formatMm(cutWidth)}×${formatMm(cutHeight)}mm`
+        : "未启用成品内缩裁切"}
+    </p>
+    <svg
+      aria-label="排版预览"
+      className="print-layout-svg"
+      role="img"
+      viewBox={`${-pad} ${-pad} ${sheetWidth + pad * 2} ${sheetHeight + pad * 2}`}
+    >
+      <rect className="print-layout-paper" height={sheetHeight} width={sheetWidth} x="0" y="0" />
+      <rect
+        className="print-layout-area"
+        height={areaBottom - areaTop}
+        width={areaRight - areaLeft}
+        x={areaLeft}
+        y={areaTop}
+      />
+      <text className="print-layout-area-label" x={areaLeft} y={Math.max(30, areaTop - 16)}>
+        可打印区 {formatMm(pixelsToMm(areaRight - areaLeft))}×{formatMm(pixelsToMm(areaBottom - areaTop))}mm
+      </text>
+      {outerXs.map((x) => <line className="print-layout-guide" key={`ox-${x}`} x1={x} x2={x} y1="0" y2={sheetHeight} />)}
+      {outerYs.map((y) => <line className="print-layout-guide" key={`oy-${y}`} x1="0" x2={sheetWidth} y1={y} y2={y} />)}
+      {cutXs.map((x) => <line className="print-layout-cut-guide" key={`cx-${x}`} x1={x} x2={x} y1="0" y2={sheetHeight} />)}
+      {cutYs.map((y) => <line className="print-layout-cut-guide" key={`cy-${y}`} x1="0" x2={sheetWidth} y1={y} y2={y} />)}
+      {plan.placements.map((placement, index) => <g key={index}>
+        <rect
+          className="print-layout-piece"
+          height={placement.height}
+          width={placement.width}
+          x={placement.x}
+          y={placement.y}
+        />
+        <text
+          className="print-layout-piece-label"
+          textAnchor="middle"
+          x={placement.x + placement.width / 2}
+          y={placement.y + placement.height / 2 - 4}
+        >
+          {formatMm(pixelsToMm(placement.width))}×{formatMm(pixelsToMm(placement.height))}
+        </text>
+        <text
+          className="print-layout-piece-sub"
+          textAnchor="middle"
+          x={placement.x + placement.width / 2}
+          y={placement.y + placement.height / 2 + 34}
+        >
+          {placement.rotate ? "横放" : "竖放"}
+        </text>
+      </g>)}
+      <g className="print-layout-dimension">
+        <line x1="0" x2={sheetWidth} y1={sheetHeight + 46} y2={sheetHeight + 46} />
+        <line x1="0" x2="0" y1={sheetHeight + 32} y2={sheetHeight + 60} />
+        <line x1={sheetWidth} x2={sheetWidth} y1={sheetHeight + 32} y2={sheetHeight + 60} />
+        <text textAnchor="middle" x={sheetWidth / 2} y={sheetHeight + 94}>
+          纸张宽度 {formatMm(pixelsToMm(sheetWidth))}mm
+        </text>
+        <line x1={-46} x2={-46} y1="0" y2={sheetHeight} />
+        <line x1={-60} x2={-32} y1="0" y2="0" />
+        <line x1={-60} x2={-32} y1={sheetHeight} y2={sheetHeight} />
+        <text
+          textAnchor="middle"
+          transform={`rotate(-90 ${-96} ${sheetHeight / 2})`}
+          x={-96}
+          y={sheetHeight / 2}
+        >
+          纸张高度 {formatMm(pixelsToMm(sheetHeight))}mm
+        </text>
+      </g>
+    </svg>
+    <p className="storage-note print-layout-legend">
+      灰线是照片边缘延长线；橙色虚线是成品裁切位置，实际只印在照片外留白区。
+    </p>
+  </aside>;
 }
 
 function toForm(config) {
@@ -55,6 +241,10 @@ function toForm(config) {
   form.guide_enabled = guide.enabled !== false;
   form.guide_color = guide.color || GUIDE_DEFAULTS.color;
   form.guide_width_px = guide.width_px ?? GUIDE_DEFAULTS.width_px;
+  form.guide_inset_enabled = Boolean(guide.inset_enabled);
+  form.guide_inset_width_mm = guide.inset_width_mm ?? GUIDE_DEFAULTS.inset_width_mm;
+  form.guide_inset_height_mm = guide.inset_height_mm ?? GUIDE_DEFAULTS.inset_height_mm;
+  form.piece_orientation = profile.piece_orientation || "auto";
   form.media = config?.media || "";
   return form;
 }
@@ -151,6 +341,7 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
     if (!form) return null;
     const profile = {};
     for (const field of PROFILE_FIELDS) profile[field.key] = form[field.key];
+    profile.piece_orientation = form.piece_orientation || "auto";
     const color = {};
     for (const field of COLOR_FIELDS) color[field.key] = form[field.key];
     const config = {
@@ -159,7 +350,10 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
       guide: {
         enabled: Boolean(form.guide_enabled),
         color: form.guide_color,
-        width_px: form.guide_width_px
+        width_px: form.guide_width_px,
+        inset_enabled: Boolean(form.guide_inset_enabled),
+        inset_width_mm: Number(form.guide_inset_width_mm) || 0,
+        inset_height_mm: Number(form.guide_inset_height_mm) || 0
       },
       media: form.media
     };
@@ -302,49 +496,102 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
           </label>
           <button className="secondary-button" disabled={!presetName.trim() || presetBusy} onClick={() => savePreset(false)} type="button">另存为预设</button>
         </div>
-        <div className="print-config-grid">
-          {PROFILE_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
-            <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
-          </label>)}
-        </div>
-        <div className="print-config-grid">
-          {CALIBRATION_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
-            <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
-          </label>)}
-          <label className="field-label">介质名称
-            <input className="field-inline-input" onChange={(event) => updateField("media", event.target.value)} value={form.media} />
-          </label>
-        </div>
-        <p className="storage-note">裁切辅助线会同时用于 2up 自动排版和自定义版面：沿照片四边延伸到纸边的细线，方便对位裁切。</p>
-        <div className="print-config-grid">
-          <label className="field-label">裁切辅助线
-            <input checked={Boolean(form.guide_enabled)} onChange={(event) => updateField("guide_enabled", event.target.checked)} type="checkbox" />
-          </label>
-          <label className="field-label">辅助线颜色
-            <input className="field-inline-input" disabled={!form.guide_enabled} onChange={(event) => updateField("guide_color", event.target.value)} type="color" value={form.guide_color} />
-          </label>
-          <label className="field-label">辅助线宽度 (px)
-            <input className="field-inline-input" disabled={!form.guide_enabled} max="10" min="1" onChange={(event) => updateField("guide_width_px", event.target.value)} step="1" type="number" value={form.guide_width_px} />
-          </label>
-        </div>
-        <p className="storage-note">色彩与额外锐化在服务端下发图片前完成，保存后下一张打印即生效，无需升级设备；盒子自身的锐化仍保留，额外锐化建议从 0.3～0.6 试起。</p>
-        <div className="print-config-grid">
-          {COLOR_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
-            <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
-          </label>)}
-          <button className="secondary-button" onClick={applyCanonPreset} type="button">套用佳能风格预设</button>
-        </div>
-        <div className="print-preview-panel">
-          <div className="print-preview-item">
-            <span>原图</span>
-            {preview ? <img alt="原图预览" src={preview.original} /> : <p className="storage-note">{previewing ? "正在生成预览…" : "暂无预览"}</p>}
+        <div className="print-config-body">
+          <div className="print-config-fields">
+            <section className="print-config-section">
+              <h4>纸张与成品</h4>
+              <p className="storage-note">纸张是打印机整页尺寸；成品是每张小卡允许的最大尺寸，图片会等比缩放，不拉伸、不裁切。</p>
+              <div className="print-config-grid">
+                {PAPER_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
+                  <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
+                </label>)}
+                <label className="field-label">成品方向
+                  <select className="field-inline-input" onChange={(event) => updateField("piece_orientation", event.target.value)} value={form.piece_orientation}>
+                    <option value="auto">自动（推荐）</option>
+                    <option value="portrait">竖版</option>
+                    <option value="landscape">横版</option>
+                  </select>
+                </label>
+              </div>
+              <p className="storage-note">“自动”会在竖放只能排 1 张时旋转 90° 横放；例如 54×86 小卡在 100×148 相纸上可一页排 2 张，裁切后把卡片转回竖版。</p>
+            </section>
+
+            <section className="print-config-section">
+              <h4>可打印区</h4>
+              <p className="storage-note">打印机在整页纸张上的实际可打印范围，用来计算排版位置，一般按校准结果填写。</p>
+              <div className="print-config-grid">
+                {PRINT_AREA_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
+                  <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
+                </label>)}
+              </div>
+            </section>
+
+            <section className="print-config-section">
+              <h4>裁切辅助线</h4>
+              <p className="storage-note">辅助线只印在照片外的留白区，照片上不会印线；成品内缩线用于打印尺寸略大于成品时定位裁切。</p>
+              <div className="print-config-grid">
+                <label className="field-label">裁切辅助线
+                  <input checked={Boolean(form.guide_enabled)} onChange={(event) => updateField("guide_enabled", event.target.checked)} type="checkbox" />
+                </label>
+                <label className="field-label">辅助线颜色
+                  <input className="field-inline-input" disabled={!form.guide_enabled} onChange={(event) => updateField("guide_color", event.target.value)} type="color" value={form.guide_color} />
+                </label>
+                <label className="field-label">辅助线宽度 (px)
+                  <input className="field-inline-input" disabled={!form.guide_enabled} max="10" min="1" onChange={(event) => updateField("guide_width_px", event.target.value)} step="1" type="number" value={form.guide_width_px} />
+                </label>
+              </div>
+              <div className="print-config-grid">
+                <label className="field-label">成品内缩裁切线
+                  <input checked={Boolean(form.guide_inset_enabled)} disabled={!form.guide_enabled} onChange={(event) => updateField("guide_inset_enabled", event.target.checked)} type="checkbox" />
+                </label>
+                <label className="field-label">成品裁切宽度 (mm)
+                  <input className="field-inline-input" disabled={!form.guide_enabled || !form.guide_inset_enabled} max="1000" min="0" onChange={(event) => updateField("guide_inset_width_mm", event.target.value)} step="0.1" type="number" value={form.guide_inset_width_mm} />
+                </label>
+                <label className="field-label">成品裁切高度 (mm)
+                  <input className="field-inline-input" disabled={!form.guide_enabled || !form.guide_inset_enabled} max="1000" min="0" onChange={(event) => updateField("guide_inset_height_mm", event.target.value)} step="0.1" type="number" value={form.guide_inset_height_mm} />
+                </label>
+              </div>
+              <p className="storage-note">例如打印 57.4×86、最终裁成 54×86：勾选内缩裁切线，成品宽度填 54、高度填 86，程序会把裁切位置延长到照片外留白区，横放打印时会自动交换宽高。</p>
+            </section>
+
+            <section className="print-config-section">
+              <h4>出纸与介质</h4>
+              <p className="storage-note">每张出纸耗时用于判断印刷完成；介质名称需要与打印机 CUPS 队列的纸张设置一致。</p>
+              <div className="print-config-grid">
+                {DEVICE_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
+                  <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
+                </label>)}
+                <label className="field-label">介质名称
+                  <input className="field-inline-input" onChange={(event) => updateField("media", event.target.value)} value={form.media} />
+                </label>
+              </div>
+            </section>
+
+            <section className="print-config-section">
+              <h4>色彩</h4>
+              <p className="storage-note">色彩与额外锐化在服务端下发图片前完成，保存后下一张打印即生效，无需升级设备；盒子自身的锐化仍保留。</p>
+              <div className="print-config-grid">
+                {COLOR_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
+                  <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
+                </label>)}
+                <button className="secondary-button" onClick={applyCanonPreset} type="button">套用佳能风格预设</button>
+              </div>
+            </section>
+
+            <div className="print-preview-panel">
+              <div className="print-preview-item">
+                <span>原图</span>
+                {preview ? <img alt="原图预览" src={preview.original} /> : <p className="storage-note">{previewing ? "正在生成预览…" : "暂无预览"}</p>}
+              </div>
+              <div className="print-preview-item">
+                <span>按当前参数</span>
+                {preview ? <img alt="调色预览" src={preview.processed} /> : <p className="storage-note">{previewing ? "正在生成预览…" : "暂无预览"}</p>}
+              </div>
+            </div>
+            {previewError ? <p className="error-note">{previewError}</p> : null}
           </div>
-          <div className="print-preview-item">
-            <span>按当前参数</span>
-            {preview ? <img alt="调色预览" src={preview.processed} /> : <p className="storage-note">{previewing ? "正在生成预览…" : "暂无预览"}</p>}
-          </div>
+          <LayoutPreview form={form} />
         </div>
-        {previewError ? <p className="error-note">{previewError}</p> : null}
         <div className="merchant-modal-actions">
           <button className="maintenance-button" disabled={saving} onClick={submit} type="button">{saving ? "保存中" : "保存并下发"}</button>
         </div>
