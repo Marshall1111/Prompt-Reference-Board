@@ -7774,23 +7774,6 @@ textarea {
   object-fit: cover;
 }
 
-.style-editor-variant-previews,
-.style-editor-variant-upload-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.style-editor-variant-preview {
-  display: grid;
-  gap: 8px;
-}
-
-.style-editor-variant-preview .image-frame {
-  max-width: none;
-  aspect-ratio: 1;
-}
-
 .style-editor-image-placeholder {
   display: grid;
   min-height: 160px;
@@ -8508,11 +8491,6 @@ textarea {
 
   .style-editor-preview .image-frame {
     max-width: 100%;
-  }
-
-  .style-editor-variant-previews,
-  .style-editor-variant-upload-actions {
-    grid-template-columns: 1fr;
   }
 
   .draw-card-shell {

@@ -5359,11 +5359,6 @@ app.get("/api/image-jobs/:jobId", requireAdmin, async (req, res) => {
 
 app.post("/api/image-jobs/:jobId/style-preview", requireAdmin, async (req, res) => {
   try {
-    const variant = String(req.body?.variant || "").trim();
-    if (!getStyleVariantImageFields(variant)) {
-      return res.status(400).json({ message: "请选择要替换的人物或宠物效果图。" });
-    }
-
     const [job, styles] = await Promise.all([readImageJob(req.params.jobId), readStyles()]);
     if (!job) return res.status(404).json({ message: "生图任务不存在。" });
     if (String(job.status || "") !== "succeeded" || !job.result?.imageUrl) {
@@ -5382,7 +5377,7 @@ app.post("/api/image-jobs/:jobId/style-preview", requireAdmin, async (req, res) 
     if (!mimeType) return res.status(400).json({ message: "任务图片格式不受支持。" });
 
     const style = matchedStyles[0];
-    await saveStyleVariantImage(style, variant, await readFile(sourceFile), mimeType);
+    await saveStyleExampleImage(style, await readFile(sourceFile), mimeType);
     await saveStyles(styles);
 
     const galleryImage = await getWebGalleryImage(style);
@@ -5391,11 +5386,8 @@ app.post("/api/image-jobs/:jobId/style-preview", requireAdmin, async (req, res) 
         id: style.id,
         title: formatStyleName(style),
         subjectType: style.subjectType,
-        galleryImage,
-        personGalleryImage: String(style.personThumbnailImage || style.personImage || galleryImage || ""),
-        petGalleryImage: String(style.petThumbnailImage || style.petImage || galleryImage || "")
-      },
-      variant
+        galleryImage
+      }
     });
   } catch (error) {
     if (error.message === "UNSUPPORTED_IMAGE_TYPE") {
@@ -8004,14 +7996,6 @@ app.put("/api/styles/:id", requireAdmin, async (req, res) => {
   if (Array.isArray(req.body.styleReferenceImages)) {
     style.styleReferenceImages = normalizeStyleReferenceImages(req.body.styleReferenceImages);
   }
-  // 开启“示例图作为参考图”时，参考图必须指向当前示例图，避免仍使用替换前的旧封面。
-  if (style.useStyleImageAsReference) {
-    const sample = resolveStyleSampleImage(style);
-    if (sample.image && sample.image !== style.image) {
-      style.image = sample.image;
-      style.imageUpdatedAt = sample.updatedAt || style.imageUpdatedAt || new Date().toISOString();
-    }
-  }
   await saveStyles(styles);
   // 级联更新发布记录的风格名，保持发布页与图库风格名一致。
   const nextStyleName = formatStyleName(style);
@@ -8046,33 +8030,15 @@ app.post("/api/styles/:id/image", requireAdmin, upload.single("image"), async (r
     if (!style) return res.status(404).json({ message: "风格不存在。" });
     if (!req.file) return res.status(400).json({ message: "请选择一张图片。" });
 
-    const variant = String(req.body?.variant || "").trim();
-    const variantField = variant ? getStyleVariantImageFields(variant) : null;
-    if (variant && !variantField) return res.status(400).json({ message: "图片主体类型无效。" });
-
-    if (variantField) {
-      await saveStyleVariantImage(style, variant, req.file.buffer, req.file.mimetype);
-    } else {
-      const ext = extensionForMime(req.file.mimetype);
-      const dir = path.join(previewRoot, style.id);
-      await mkdir(dir, { recursive: true });
-      const filename = `cover.${ext}`;
-      await writeFile(path.join(dir, filename), req.file.buffer);
-      const imageUrl = `/style-previews/${style.id}/${filename}`;
-      const updatedAt = new Date().toISOString();
-      style.image = imageUrl;
-      style.imageUpdatedAt = updatedAt;
-    }
+    const ext = extensionForMime(req.file.mimetype);
+    const dir = path.join(previewRoot, style.id);
+    await mkdir(dir, { recursive: true });
+    const filename = `cover.${ext}`;
+    await writeFile(path.join(dir, filename), req.file.buffer);
+    style.image = `/style-previews/${style.id}/${filename}`;
+    style.imageUpdatedAt = new Date().toISOString();
     await saveStyles(styles);
-    const galleryImage = await getWebGalleryImage(style);
-    res.json({
-      ...style,
-      galleryImage,
-      personGalleryImage: String(style.personThumbnailImage || style.personImage || galleryImage || style.image || ""),
-      personImageUpdatedAt: style.personImageUpdatedAt || style.imageUpdatedAt || null,
-      petGalleryImage: String(style.petThumbnailImage || style.petImage || galleryImage || style.image || ""),
-      petImageUpdatedAt: style.petImageUpdatedAt || style.imageUpdatedAt || null
-    });
+    res.json(await buildStyleResponse(style));
   } catch (error) {
     if (error.message === "UNSUPPORTED_IMAGE_TYPE") {
       return res.status(400).json({ message: "仅支持 JPG、PNG、WebP 或 SVG 图片。" });
@@ -8255,11 +8221,6 @@ async function readStyles() {
     styles.map(async (style) => {
       const image = style.image || "/style-previews/default/cover.svg";
       const subjectType = normalizeStyleSubjectType(style.subjectType, style);
-      const legacyUniversalImage = subjectType === SUBJECT_BOTH && image !== "/style-previews/default/cover.svg" ? image : "";
-      const personImage = String(style.personImage || legacyUniversalImage);
-      const petImage = String(style.petImage || legacyUniversalImage);
-      const personThumbnailImage = String(style.personThumbnailImage || "");
-      const petThumbnailImage = String(style.petThumbnailImage || "");
       const galleryImage = await getWebGalleryImage(style);
       return {
         id: style.id,
@@ -8271,14 +8232,6 @@ async function readStyles() {
         image,
         imageUpdatedAt: style.imageUpdatedAt || null,
         galleryImage,
-        personImage,
-        personImageUpdatedAt: style.personImageUpdatedAt || (personImage ? style.imageUpdatedAt || null : null),
-        personThumbnailImage,
-        personGalleryImage: String(personThumbnailImage || (personImage === image ? galleryImage : personImage) || galleryImage || image),
-        petImage,
-        petImageUpdatedAt: style.petImageUpdatedAt || (petImage ? style.imageUpdatedAt || null : null),
-        petThumbnailImage,
-        petGalleryImage: String(petThumbnailImage || (petImage === image ? galleryImage : petImage) || galleryImage || image),
         prompt: String(style.prompt || ""),
         useStyleImageAsReference: Boolean(style.useStyleImageAsReference),
         styleReferenceImages: normalizeStyleReferenceImages(style.styleReferenceImages)
@@ -14402,11 +14355,7 @@ function toPublicDrawCardStyle(style) {
     subjectType: normalizeStyleSubjectType(style?.subjectType, style),
     image: String(style?.image || ""),
     galleryImage,
-    imageUpdatedAt: style?.imageUpdatedAt || null,
-    personGalleryImage: String(style?.personGalleryImage || style?.personImage || galleryImage),
-    personImageUpdatedAt: style?.personImageUpdatedAt || style?.imageUpdatedAt || null,
-    petGalleryImage: String(style?.petGalleryImage || style?.petImage || galleryImage),
-    petImageUpdatedAt: style?.petImageUpdatedAt || style?.imageUpdatedAt || null
+    imageUpdatedAt: style?.imageUpdatedAt || null
   };
 }
 
@@ -20307,12 +20256,6 @@ async function saveStyles(styles) {
     drawCardWeight: normalizeDrawCardWeight(style?.drawCardWeight),
     image: String(style?.image || "/style-previews/default/cover.svg").trim() || "/style-previews/default/cover.svg",
     imageUpdatedAt: style?.imageUpdatedAt || null,
-    personImage: String(style?.personImage || "").trim(),
-    personImageUpdatedAt: style?.personImageUpdatedAt || null,
-    personThumbnailImage: String(style?.personThumbnailImage || "").trim(),
-    petImage: String(style?.petImage || "").trim(),
-    petImageUpdatedAt: style?.petImageUpdatedAt || null,
-    petThumbnailImage: String(style?.petThumbnailImage || "").trim(),
     prompt: String(style?.prompt || ""),
     useStyleImageAsReference: Boolean(style?.useStyleImageAsReference),
     styleReferenceImages: normalizeStyleReferenceImages(style?.styleReferenceImages)
@@ -20380,14 +20323,6 @@ async function ensureMiniImage(style, image = style.image) {
 async function getWebGalleryImage(style) {
   const safeId = String(style?.id || "").trim();
   const originalImage = getStyleGalleryImage(style);
-
-  // For universal styles with a distinct person effect image, its generated
-  // thumbnail is already the smallest gallery asset. Legacy universal styles
-  // without one keep using the existing mini-image cache below.
-  if (hasDistinctPersonGalleryImage(style)) {
-    return originalImage;
-  }
-
   if (!safeId) {
     return originalImage;
   }
@@ -20404,10 +20339,8 @@ async function getWebGalleryImage(style) {
 }
 
 function getStyleGalleryImage(style) {
-  const image = hasDistinctPersonGalleryImage(style)
-    ? style?.personThumbnailImage || style?.personImage || style?.image
-    : style?.image;
-  return String(image || "").trim() || "/style-previews/default/cover.svg";
+  const image = String(style?.image || "").trim();
+  return image || "/style-previews/default/cover.svg";
 }
 
 async function buildStyleResponse(style) {
@@ -20415,86 +20348,22 @@ async function buildStyleResponse(style) {
   return {
     ...style,
     galleryImage,
-    personGalleryImage: String(style.personThumbnailImage || style.personImage || galleryImage || style.image || ""),
-    personImageUpdatedAt: style.personImageUpdatedAt || style.imageUpdatedAt || null,
-    petGalleryImage: String(style.petThumbnailImage || style.petImage || galleryImage || style.image || ""),
-    petImageUpdatedAt: style.petImageUpdatedAt || style.imageUpdatedAt || null,
     styleReferenceImages: normalizeStyleReferenceImages(style.styleReferenceImages)
   };
 }
 
-function hasDistinctPersonGalleryImage(style) {
-  if (normalizeStyleSubjectType(style?.subjectType, style) !== SUBJECT_BOTH) return false;
-  const personImage = String(style?.personImage || "").trim();
-  const image = String(style?.image || "").trim();
-  return Boolean(personImage && personImage !== image);
-}
-
-function getStyleVariantImageFields(variant) {
-  const fields = {
-    person: {
-      image: "personImage",
-      updatedAt: "personImageUpdatedAt",
-      thumbnailImage: "personThumbnailImage",
-      filename: "cover-person"
-    },
-    pet: {
-      image: "petImage",
-      updatedAt: "petImageUpdatedAt",
-      thumbnailImage: "petThumbnailImage",
-      filename: "cover-pet"
-    }
-  };
-  return fields[String(variant || "").trim()] || null;
-}
-
-function resolveStyleSampleImage(style) {
-  const personImage = String(style?.personImage || "").trim();
-  const petImage = String(style?.petImage || "").trim();
-  if (normalizeStyleSubjectType(style?.subjectType, style) === SUBJECT_PET) {
-    return {
-      image: petImage || personImage,
-      updatedAt: style?.petImageUpdatedAt || style?.personImageUpdatedAt || null
-    };
-  }
-  return {
-    image: personImage || petImage,
-    updatedAt: style?.personImageUpdatedAt || style?.petImageUpdatedAt || null
-  };
-}
-
-async function saveStyleVariantImage(style, variant, bytes, mimeType) {
-  const fields = getStyleVariantImageFields(variant);
-  if (!fields) throw new Error("UNSUPPORTED_IMAGE_TYPE");
-
+async function saveStyleExampleImage(style, bytes, mimeType) {
   const ext = extensionForMime(mimeType);
   const styleId = String(style?.id || "").trim();
   if (!styleId || !bytes?.length) throw new Error("UNSUPPORTED_IMAGE_TYPE");
 
   const dir = path.join(previewRoot, styleId);
-  const filename = `${fields.filename}.${ext}`;
+  const filename = `cover.${ext}`;
   const imageUrl = `/style-previews/${styleId}/${filename}`;
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, filename), bytes);
-
-  const thumbnail = mimeType === "image/svg+xml"
-    ? null
-    : await createImageThumbnail({
-        buffer: bytes,
-        outputRoot: dir,
-        outputName: `${fields.filename}-thumbnail`,
-        urlPrefix: `/style-previews/${styleId}`,
-        maxEdge: RESULT_THUMBNAIL_MAX_EDGE
-      });
-  const updatedAt = new Date().toISOString();
-  style[fields.image] = imageUrl;
-  style[fields.updatedAt] = updatedAt;
-  style[fields.thumbnailImage] = String(thumbnail?.url || imageUrl);
-  // 示例图被用作生图参考图时，参考图必须跟随新替换的示例图，否则生图仍会使用旧封面。
-  if (style.useStyleImageAsReference) {
-    style.image = imageUrl;
-    style.imageUpdatedAt = updatedAt;
-  }
+  style.image = imageUrl;
+  style.imageUpdatedAt = new Date().toISOString();
   return style;
 }
 

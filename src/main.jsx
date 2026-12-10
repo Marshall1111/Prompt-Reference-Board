@@ -2108,10 +2108,9 @@ function AdminApp({ navigate, route }) {
     setStyles((current) => current.filter((style) => style.id !== styleId));
   }
 
-  async function uploadStyleImage(styleId, file, variant = "") {
+  async function uploadStyleImage(styleId, file) {
     const formData = new FormData();
     formData.append("image", file);
-    if (variant) formData.append("variant", variant);
     const response = await fetch(`/api/styles/${styleId}/image`, {
       method: "POST",
       body: formData
@@ -9305,12 +9304,12 @@ function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles
     }
   }
 
-  async function handleFile(style, file, variant = "") {
+  async function handleFile(style, file) {
     if (!file) return;
     setSavingId(style.id);
     setActionError("");
     try {
-      await onUploadImage(style.id, file, variant);
+      await onUploadImage(style.id, file);
     } catch (error) {
       setActionError(error.message || "上传图片失败，请稍后重试。");
     } finally {
@@ -9515,7 +9514,7 @@ function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles
             </div>
             <div className="style-editor-preview">
               <div className="image-frame">
-                <StylePreviewImage alt={`${getStyleDisplayName(activeEditingStyle)}示例图`} previewImage={activeEditingStyle.personGalleryImage || activeEditingStyle.personImage || activeEditingStyle.petGalleryImage || activeEditingStyle.petImage} previewImageUpdatedAt={activeEditingStyle.personImageUpdatedAt || activeEditingStyle.petImageUpdatedAt} style={activeEditingStyle} />
+                <StylePreviewImage alt={`${getStyleDisplayName(activeEditingStyle)}示例图`} style={activeEditingStyle} />
               </div>
               <p className="storage-note">图片保存在 public/style-previews/{activeEditingStyle.id}/cover.*，标题、标签、抽卡开关、抽卡权重和提示词保存在 data/styles.json。</p>
             </div>
@@ -9641,7 +9640,7 @@ function GalleryPage({ onCreateStyle, onDeleteStyle, onGenerate, onRefreshStyles
               <label className="secondary-button file-button">
                 <ImageUp size={18} />
                 <span>替换图片</span>
-                <input accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(event) => handleFile(activeEditingStyle, event.target.files?.[0], "person")} type="file" />
+                <input accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(event) => handleFile(activeEditingStyle, event.target.files?.[0])} type="file" />
               </label>
               <button className="copy-button" disabled={savingId === activeEditingStyle.id} onClick={() => saveStyle(activeEditingStyle)} type="button">
                 <Save size={18} />
@@ -10469,15 +10468,14 @@ function ImageJobsPage({ onStylePreviewReplaced }) {
     if (!job?.jobId || !job?.stylePreviewMatch) return;
 
     const replacementKey = `${job.jobId}:example`;
-    const variantLabel = "示例图";
     setReplacingStylePreviewKey(replacementKey);
     setError("");
     setNotice("");
     try {
-      await replaceImageJobStylePreview(job.jobId, "person");
+      await replaceImageJobStylePreview(job.jobId);
       await onStylePreviewReplaced?.();
       await loadDashboard(queryRef.current, { showLoading: false });
-      setNotice(`已用当前任务图片替换“${job.stylePreviewMatch.name}”的${variantLabel}效果图。`);
+      setNotice(`已用当前任务图片替换“${job.stylePreviewMatch.name}”的示例图。`);
     } catch (nextError) {
       setError(nextError.message || "替换风格效果图失败。");
     } finally {
@@ -12965,11 +12963,9 @@ async function refreshImageJobs(params = {}) {
   return payload;
 }
 
-async function replaceImageJobStylePreview(jobId, variant) {
+async function replaceImageJobStylePreview(jobId) {
   const response = await fetch(`/api/image-jobs/${encodeURIComponent(jobId)}/style-preview`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ variant })
+    method: "POST"
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.message || "替换风格效果图失败。");

@@ -487,15 +487,9 @@
   }
   function coverOf(style) {
     if (!style) return '';
+    // 每个风格只有一张示例图，图册统一取 image。
     const image = String(style.image || '').trim();
-    const person = String(style.personImage || '').trim();
-    const pet = String(style.petImage || '').trim();
-    // 与后台风格图库保持一致：通用风格单独生成过人物效果图时，图库展示的是人物效果图。
-    // 仅宠物风格仍优先用宠物效果图，避免标签与示意图矛盾。
-    const list = isPetOnly(style)
-      ? [pet, image, person]
-      : (style.subjectType === 'both' && person && person !== image ? [person, image, pet] : [image, person, pet]);
-    return list.find((url) => url && !url.includes('/default/')) || '';
+    return image && !image.includes('/default/') ? image : '';
   }
   function isPetOnly(style) {
     if (!style) return false;
