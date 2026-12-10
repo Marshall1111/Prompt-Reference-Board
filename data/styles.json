@@ -1,5 +1,20 @@
 [
   {
+    "id": "style_1796898670610",
+    "title": "轻版黄字插画",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1796898670610/cover.webp",
+    "imageUpdatedAt": "2026-12-10T10:31:10.610Z",
+    "prompt": "retro Japanese minimalist drawing, cream background, ample continuous whitespace; compact subject group 40–50%, centered slightly high. Free charcoal-black 0.5–1.5mm irregular strokes, minimal facial marks; flat cream/black/bright yellow + max 2 muted colors. Giant yellow English letters dominate; limbs/clothes/hair weave over/under/through letters, credible overlap/contact, key facial features clear. Sparse fine uneven screenprint grain/dry strokes. Medium handwritten English title near subject, tiny sparse copy at edges/gaps, 3–5 doodles, no rival focal point. Vary figure/type scale, angles and text positions; balanced, asymmetric, non-template, airy indie art magazine photo/drawing contrast.",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
     "id": "style_1796895875367",
     "title": "手绘拍立得",
     "tags": [
