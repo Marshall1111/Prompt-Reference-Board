@@ -1058,7 +1058,9 @@
       const valid = new Set(state.styles.map((style) => style.id));
       const seen = new Set();
       const order = data.order.filter((id) => valid.has(id) && !seen.has(id) && seen.add(id));
-      const ignored = data.order.length - order.length;
+      for (const id of defaultOrder()) {
+        if (!seen.has(id)) order.push(id);
+      }
       state.order = order.length ? order : defaultOrder();
       const importedInvite = typeof data.invite === 'string' ? data.invite : DEFAULT_INVITE;
       state.invite = importedInvite;
@@ -1088,7 +1090,7 @@
       }
       renderPages();
       const suffix = failed > 0 ? `，${failed} 张图片上传失败` : '';
-      toast((ignored > 0 ? `配置已导入，已忽略 ${ignored} 条失效风格` : '配置已导入') + suffix);
+      toast('配置已导入' + suffix);
     } catch (error) {
       console.error(error);
       toast('导入失败：' + (error.message || '文件无法解析'));
@@ -1208,11 +1210,14 @@
 
     const saved = await loadServerState();
     const valid = new Set(state.styles.map((style) => style.id));
+    let orderChanged = false;
     if (saved && Array.isArray(saved.order)) {
       const seen = new Set();
       state.order = saved.order.filter((id) => valid.has(id) && !seen.has(id) && seen.add(id));
-      const ignored = saved.order.length - state.order.length;
-      if (ignored > 0) toast(`已忽略 ${ignored} 条失效风格`);
+      // 图库删除的风格直接移除；图库新增的风格自动补到图册末尾。
+      const missing = defaultOrder().filter((id) => !seen.has(id));
+      if (missing.length) state.order.push(...missing);
+      orderChanged = saved.order.length !== state.order.length || saved.order.some((id, index) => state.order[index] !== id);
       if (!state.order.length) state.order = defaultOrder();
     } else {
       state.order = defaultOrder();
@@ -1228,6 +1233,14 @@
       state.invite = saved.invite;
     } else {
       state.invite = DEFAULT_INVITE;
+    }
+    // 风格增删后同步一次，保持服务器上的图册配置和图库一致。
+    if (orderChanged) {
+      try {
+        await persistState();
+      } catch (error) {
+        console.error(error);
+      }
     }
     await loadMerchants();
 
