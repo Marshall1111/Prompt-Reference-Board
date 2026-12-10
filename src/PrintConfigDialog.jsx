@@ -29,12 +29,15 @@ const COLOR_FIELDS = [
   { key: "brightness", label: "亮度", step: "0.01" },
   { key: "contrast", label: "对比度", step: "0.01" },
   { key: "saturation", label: "饱和度", step: "0.01" },
-  { key: "sharpen", label: "额外锐化（0 关闭）", step: "0.1" }
+  { key: "sharpen", label: "额外锐化（0 关闭）", step: "0.1" },
+  { key: "red_gain", label: "红色增益", step: "0.01" },
+  { key: "green_gain", label: "绿色增益", step: "0.01" },
+  { key: "blue_gain", label: "蓝色增益", step: "0.01" }
 ];
 
 // 与服务端 DEFAULT_PRINT_COLOR 保持一致；预设值来自与佳能官方软件成品的对比。
 // 锐化默认 0：盒子本身已有一次 UnsharpMask，服务端再叠加会过锐。
-const CANON_COLOR_PRESET = { brightness: 0.96, contrast: 1.12, saturation: 1.25, sharpen: 0 };
+const CANON_COLOR_PRESET = { brightness: 0.96, contrast: 1.12, saturation: 1.25, sharpen: 0, red_gain: 1, green_gain: 1, blue_gain: 1 };
 
 // 与服务端 DEFAULT_PRINT_GUIDE 保持一致。
 const GUIDE_DEFAULTS = {

@@ -11,7 +11,10 @@ export function isNeutralPrintColor(color) {
   return Math.abs(resolved.brightness - 1) < 1e-6
     && Math.abs(resolved.contrast - 1) < 1e-6
     && Math.abs(resolved.saturation - 1) < 1e-6
-    && Math.abs(resolved.sharpen) < 1e-6;
+    && Math.abs(resolved.sharpen) < 1e-6
+    && Math.abs(resolved.red_gain - 1) < 1e-6
+    && Math.abs(resolved.green_gain - 1) < 1e-6
+    && Math.abs(resolved.blue_gain - 1) < 1e-6;
 }
 
 // 传入的 pipeline 需要已经转成 sRGB 并压平透明通道（白底），
@@ -19,9 +22,19 @@ export function isNeutralPrintColor(color) {
 export function applyPrintColor(pipeline, color) {
   const resolved = resolvePrintColor(color);
   if (isNeutralPrintColor(resolved)) return pipeline;
+  // 白平衡放在最前面，直接缩放各通道；中灰仍然保持中性时不会影响后续色调调整。
+  const balanced = Math.abs(resolved.red_gain - 1) < 1e-6
+    && Math.abs(resolved.green_gain - 1) < 1e-6
+    && Math.abs(resolved.blue_gain - 1) < 1e-6
+    ? pipeline
+    : pipeline.recomb([
+      [resolved.red_gain, 0, 0],
+      [0, resolved.green_gain, 0],
+      [0, 0, resolved.blue_gain]
+    ]);
   // 绕中灰 128 调整对比度，避免整体偏亮或偏暗。
   const offset = 128 * (1 - resolved.contrast);
-  const graded = pipeline
+  const graded = balanced
     .linear(resolved.contrast, offset)
     .modulate({ brightness: resolved.brightness, saturation: resolved.saturation });
   // 与盒子的 UnsharpMask 叠加，默认 0 关闭；调高时建议从 0.3～0.6 试起。

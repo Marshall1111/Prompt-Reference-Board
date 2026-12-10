@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import sharp from "sharp";
 import { createPrintStore } from "../server/print-store.js";
 import { DEFAULT_PRINT_CONFIG, DEFAULT_PRINT_COLOR, DEFAULT_PRINT_GUIDE, applyMerchantPrintSize, normalizeMerchantPrintSize, normalizePrintConfig, validateMerchantPrintSize } from "../server/print-config.js";
+import { applyPrintColor } from "../server/print-color.js";
 import { derivePieceSizeForTarget } from "../shared/print-2up-layout.js";
 
 async function fixture(t) {
@@ -56,10 +58,34 @@ test("normalizePrintConfig keeps custom guide settings and rejects invalid value
 
 test("normalizePrintConfig keeps custom color values and rejects out-of-range values", () => {
   const config = normalizePrintConfig({ color: { brightness: 1.05, contrast: 0.9, saturation: 1.4, sharpen: 0.4 } });
-  assert.deepEqual(config.color, { brightness: 1.05, contrast: 0.9, saturation: 1.4, sharpen: 0.4 });
+  assert.deepEqual(config.color, {
+    brightness: 1.05,
+    contrast: 0.9,
+    saturation: 1.4,
+    sharpen: 0.4,
+    red_gain: 1,
+    green_gain: 1,
+    blue_gain: 1
+  });
   assert.throws(() => normalizePrintConfig({ color: { saturation: 3 } }), /饱和度/);
   assert.throws(() => normalizePrintConfig({ color: { brightness: "abc" } }), /亮度/);
   assert.throws(() => normalizePrintConfig({ color: { sharpen: 5 } }), /额外锐化/);
+  assert.throws(() => normalizePrintConfig({ color: { blue_gain: 2 } }), /蓝色增益/);
+});
+
+test("applyPrintColor applies per-channel white balance gains", async () => {
+  const input = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#646464" } }).png().toBuffer();
+  const output = await applyPrintColor(sharp(input), {
+    brightness: 1,
+    contrast: 1,
+    saturation: 1,
+    sharpen: 0,
+    red_gain: 1,
+    green_gain: 1,
+    blue_gain: 1.1
+  }).png().toBuffer();
+  const { data } = await sharp(output).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([...data.subarray(0, 3)], [100, 100, 110]);
 });
 
 test("normalizePrintConfig rejects invalid geometry", () => {

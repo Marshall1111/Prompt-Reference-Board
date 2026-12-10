@@ -7,7 +7,11 @@ export const DEFAULT_PRINT_COLOR = {
   contrast: 1.12,
   saturation: 1.25,
   // 盒子自身已有一次 UnsharpMask 锐化，这里默认 0 避免叠加过锐；需要时再调高。
-  sharpen: 0
+  sharpen: 0,
+  // 白平衡：按扫描仪校准结果微调各通道增益，用于修正打印偏色（如偏黄）。
+  red_gain: 1,
+  green_gain: 1,
+  blue_gain: 1
 };
 
 // 裁切辅助线默认值：浅灰细线，沿照片四边延伸到纸边，方便对位裁切。
@@ -123,7 +127,10 @@ const COLOR_FIELDS = {
   brightness: { label: "亮度", min: 0.5, max: 1.5 },
   contrast: { label: "对比度", min: 0.5, max: 2 },
   saturation: { label: "饱和度", min: 0, max: 2 },
-  sharpen: { label: "额外锐化", min: 0, max: 3 }
+  sharpen: { label: "额外锐化", min: 0, max: 3 },
+  red_gain: { label: "红色增益", min: 0.5, max: 1.5 },
+  green_gain: { label: "绿色增益", min: 0.5, max: 1.5 },
+  blue_gain: { label: "蓝色增益", min: 0.5, max: 1.5 }
 };
 
 export function normalizePrintColor(raw) {
