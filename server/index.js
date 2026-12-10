@@ -173,6 +173,7 @@ const DEFAULT_BODY_BOOK_ORDERING_ENABLED = false;
 const DEFAULT_BODY_BOOK_PRICE_CENTS = 0;
 const DEFAULT_BODY_BOOK_SHIPPING_FEE_CENTS = 0;
 const DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS = 100;
+const DEFAULT_MERCHANT_COIN_PURCHASE_UNIT_PRICE_CENTS = 30;
 const DEFAULT_BEAN_PURCHASE_UNIT_PRICE_CENTS = 100;
 const DEFAULT_REFERRAL_STANDARD_RATE_BPS = 2000;
 const DEFAULT_REFERRAL_INFLUENCER_RATE_BPS = 2000;
@@ -1490,59 +1491,15 @@ app.get("/api/auth/me", (req, res) => {
   res.json({ authenticated: Boolean(req.userSession), account: toPublicCommerceAccount(req.webAccount) });
 });
 
-const MERCHANT_WALLETS_PATH = path.join(rootDir, "data", "merchant-wallets.json");
+// 商户确认收款并打印时按图片张数扣币；后台按商户维护，未配置按 5 币/张处理。
+const DEFAULT_MERCHANT_CONFIRM_PRINT_COIN_COST = 5;
 
-async function readMerchantWalletsMap() {
-  try {
-    const payload = JSON.parse(await readFile(MERCHANT_WALLETS_PATH, "utf-8"));
-    return payload && typeof payload === "object" ? payload : {};
-  } catch (error) {
-    if (error.code === "ENOENT") return {};
-    throw error;
-  }
-}
-
-// 商户结算：每张图按固定单价结算收益（单价在后台商户页维护，默认 8 元/张）。
-const DEFAULT_MERCHANT_UNIT_PRICE_CENTS = 800;
-
-function resolveMerchantUnitPriceCents(settings) {
-  const value = Math.round(Number(settings?.unitPriceCents));
-  return Number.isFinite(value) && value > 0 ? value : DEFAULT_MERCHANT_UNIT_PRICE_CENTS;
-}
-
-// 商户确认收款并打印时按图片张数扣币；后台按商户维护，未配置按 0 处理。
 function resolveMerchantConfirmPrintCoinCost(settings) {
-  const value = Math.trunc(Number(settings?.confirmPrintCoinCostPerImage));
-  return Number.isFinite(value) && value > 0 ? Math.min(value, 1000) : 0;
-}
-
-// 提现流水：amountCents 为负数；收益不落库，按任务张数 × 单价实时计算。
-function readMerchantWithdrawals(wallet) {
-  return (Array.isArray(wallet?.entries) ? wallet.entries : [])
-    .filter((entry) => entry?.type === "withdrawal")
-    .map((entry) => ({
-      id: String(entry?.id || ""),
-      type: "withdrawal",
-      amountCents: -Math.abs(Number(entry?.amountCents || 0)),
-      note: String(entry?.note || ""),
-      taskNo: "",
-      createdAt: entry?.createdAt || null
-    }))
-    .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")));
-}
-
-function summarizeMerchantEarnings({ totalImages = 0, todayImages = 0, unitPriceCents = 0, wallet = null }) {
-  const withdrawals = readMerchantWithdrawals(wallet);
-  const totalIncomeCents = Number(totalImages || 0) * Number(unitPriceCents || 0);
-  const totalWithdrawnCents = withdrawals.reduce((sum, entry) => sum + Math.abs(entry.amountCents), 0);
-  return {
-    unitPriceCents: Number(unitPriceCents || 0),
-    totalIncomeCents,
-    todayIncomeCents: Number(todayImages || 0) * Number(unitPriceCents || 0),
-    totalWithdrawnCents,
-    balanceCents: totalIncomeCents - totalWithdrawnCents,
-    withdrawals
-  };
+  const raw = settings?.confirmPrintCoinCostPerImage;
+  if (raw === undefined || raw === null || raw === "") return DEFAULT_MERCHANT_CONFIRM_PRINT_COIN_COST;
+  const value = Math.trunc(Number(raw));
+  if (!Number.isFinite(value)) return DEFAULT_MERCHANT_CONFIRM_PRINT_COIN_COST;
+  return Math.min(Math.max(value, 0), 1000);
 }
 
 const MERCHANT_SETTINGS_PATH = path.join(rootDir, "data", "merchant-settings.json");
@@ -1642,7 +1599,7 @@ function merchantPrintTaskStatus(printJob) {
 }
 
 // 商户口径：平台收到已支付订单后派发一个打印任务，多张图仍算一个任务。
-function toMerchantTask(order, unitPriceCents = 0, confirmPrintCoinCostPerImage = 0) {
+function toMerchantTask(order, confirmPrintCoinCostPerImage = 0) {
   const printJob = order?.printJob || null;
   const status = merchantPrintTaskStatus(printJob) || merchantTaskStatus(order?.fulfillmentStatus);
   const taskNo = String(order?.orderNo || "");
@@ -1681,9 +1638,6 @@ function toMerchantTask(order, unitPriceCents = 0, confirmPrintCoinCostPerImage 
     printError: String(printJob?.errorMessage || ""),
     createdAt: order?.createdAt || null,
     paidAt: order?.paidAt || null,
-    // 固定单价结算：收益 = 张数 × 每张单价。
-    incomeCents: imageCount * Number(unitPriceCents || 0),
-    unitPriceCents: Number(unitPriceCents || 0),
     images
   };
 }
@@ -1732,7 +1686,6 @@ app.get("/api/merchant/me", async (req, res, next) => {
       settings: isMerchant
         ? {
             phone: String(settingsMap[merchantAccount.id]?.phone || ""),
-            unitPriceCents: resolveMerchantUnitPriceCents(settingsMap[merchantAccount.id]),
             coinPurchaseUnitPriceCents: merchantCoinPurchaseUnitPriceCents,
             wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false,
             printSize: normalizeMerchantPrintSize(settingsMap[merchantAccount.id]?.printSize)
@@ -1750,13 +1703,6 @@ app.get("/api/merchant/overview", async (req, res, next) => {
     const visitorIds = await listStoreOwnerVisitorIds(account.id);
     const todayStart = getShanghaiDayStartIso();
     const stats = orderStore.summarizeTasksForVisitors({ visitorIds, todayStart });
-    const unitPriceCents = resolveMerchantUnitPriceCents((await readMerchantSettingsMap())[account.id]);
-    const earnings = summarizeMerchantEarnings({
-      totalImages: stats.totalImages,
-      todayImages: stats.todayImages,
-      unitPriceCents,
-      wallet: (await readMerchantWalletsMap())[account.id]
-    });
     const device = printStore.findPrintDeviceByStoreOwner(account.id);
     const deviceHealth = resolveDeviceHealth(device);
     const deviceReasons = Array.isArray(device?.reasons) ? device.reasons : [];
@@ -1774,12 +1720,6 @@ app.get("/api/merchant/overview", async (req, res, next) => {
       coins: {
         balance: Number(account.creditBalance || 0),
         totalPurchaseCents: commerceStore.getPaidCoinPurchaseCents(account.id)
-      },
-      wallet: {
-        balanceCents: earnings.balanceCents,
-        todayIncomeCents: earnings.todayIncomeCents,
-        totalIncomeCents: earnings.totalIncomeCents,
-        unitPriceCents
       },
       // 未关注服务号时前端展示关注二维码，否则收不到打印异常微信提醒。
       wechatFollow: {
@@ -1958,54 +1898,6 @@ app.delete("/api/merchant/redemption-codes/:id", async (req, res, next) => {
   }
 });
 
-app.get("/api/merchant/wallet", async (req, res, next) => {
-  try {
-    const account = await requireMerchantAccount(req);
-    const visitorIds = await listStoreOwnerVisitorIds(account.id);
-    const todayStart = getShanghaiDayStartIso();
-    const stats = orderStore.summarizeTasksForVisitors({ visitorIds, todayStart });
-    const unitPriceCents = resolveMerchantUnitPriceCents((await readMerchantSettingsMap())[account.id]);
-    const earnings = summarizeMerchantEarnings({
-      totalImages: stats.totalImages,
-      todayImages: stats.todayImages,
-      unitPriceCents,
-      wallet: (await readMerchantWalletsMap())[account.id]
-    });
-    // 收益流水由已支付任务实时推导，只取最近 50 条用于展示。
-    const recentTasks = visitorIds.length
-      ? orderStore.listOrders({
-          visitorIds,
-          paymentStatus: "paid",
-          excludeExperienceType: "body-book",
-          limit: 50
-        })
-      : { items: [] };
-    const incomeEntries = recentTasks.items.map((order) => {
-      const task = toMerchantTask(order, unitPriceCents);
-      return {
-        id: `income-${task.taskNo}`,
-        type: "income",
-        amountCents: task.incomeCents,
-        note: `任务 ${task.taskNo} · ${task.imageCount} 张`,
-        taskNo: task.taskNo,
-        createdAt: task.paidAt || task.createdAt
-      };
-    });
-    const entries = [...incomeEntries, ...earnings.withdrawals]
-      .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")));
-    res.json({
-      unitPriceCents,
-      balanceCents: earnings.balanceCents,
-      totalIncomeCents: earnings.totalIncomeCents,
-      totalWithdrawnCents: earnings.totalWithdrawnCents,
-      todayIncomeCents: earnings.todayIncomeCents,
-      entries
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
 app.get("/api/merchant/tasks", async (req, res, next) => {
   try {
     const account = await requireMerchantAccount(req);
@@ -2022,13 +1914,11 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
       includePending: true
     });
     const settingsMap = await readMerchantSettingsMap();
-    const unitPriceCents = resolveMerchantUnitPriceCents(settingsMap[account.id]);
     const confirmPrintCoinCostPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
     res.json({
       total: result.total,
       page: result.page,
       limit: result.limit,
-      unitPriceCents,
       confirmPrintCoinCostPerImage,
       items: result.items.map((reference) => {
         if (reference.kind === "custom") return customPrintService.toTask(printStore.readPrintJob(reference.id));
@@ -2040,7 +1930,6 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
             buyerName: buyer ? getAccountDisplayName(buyer) : "访客",
             printJob: printStore.findPrintJobByOrder(order.id)
           },
-          unitPriceCents,
           confirmPrintCoinCostPerImage
         );
       })
@@ -6325,8 +6214,7 @@ app.patch("/api/admin/store-owners/:accountId", requireAdmin, async (req, res, n
     const wechatId = String(req.body?.wechatId || "").trim();
     const hasStoreName = req.body?.storeName !== undefined && req.body?.storeName !== null;
     const storeName = hasStoreName ? String(req.body?.storeName || "").trim() : "";
-    const hasUnitPrice = req.body?.unitPriceCents !== undefined && req.body?.unitPriceCents !== null;
-    if (!wechatId && !hasStoreName && !hasUnitPrice) throw createHttpError(400, "没有需要更新的内容。");
+    if (!wechatId && !hasStoreName) throw createHttpError(400, "没有需要更新的内容。");
     let account = commerceStore.readAccount(accountId);
     if (!account?.isStoreOwner) throw createHttpError(404, "小画店家不存在。");
     if (wechatId) {
@@ -6338,19 +6226,7 @@ app.patch("/api/admin/store-owners/:accountId", requireAdmin, async (req, res, n
       account = commerceStore.updateStoreOwnerName(accountId, storeName);
       if (!account) throw createHttpError(404, "小画店家不存在。");
     }
-    let unitPriceCents = null;
-    if (hasUnitPrice) {
-      // 结算单价：按分存储，限制 0.01 元 ~ 100 元/张。
-      const nextUnitPrice = Math.round(Number(req.body?.unitPriceCents));
-      if (!Number.isFinite(nextUnitPrice) || nextUnitPrice < 1 || nextUnitPrice > 10000) {
-        throw createHttpError(400, "结算单价需在 0.01 元到 100 元之间。");
-      }
-      const settingsMap = await readMerchantSettingsMap();
-      settingsMap[accountId] = { ...(settingsMap[accountId] || {}), unitPriceCents: nextUnitPrice };
-      await writeMerchantSettingsMap(settingsMap);
-      unitPriceCents = nextUnitPrice;
-    }
-    res.json({ storeOwner: toPublicAdminUser(account), unitPriceCents });
+    res.json({ storeOwner: toPublicAdminUser(account) });
   } catch (error) {
     next(error);
   }
@@ -6382,7 +6258,7 @@ async function resolveStoreOwnerLogoUrl(accountId, settings) {
   return `/merchant-logos/${accountId}.png${version ? `?v=${encodeURIComponent(version)}` : ""}`;
 }
 
-// 商户信息维护：店名、店家微信、通知手机号、冰箱贴单价（顾客支付）、结算单价（店家收益）。
+// 商户信息维护：店名、店家微信、通知手机号、冰箱贴单价（顾客支付）、确认打印扣币。
 app.get("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req, res, next) => {
   try {
     const account = commerceStore.readAccount(String(req.params.accountId || "").trim());
@@ -6409,7 +6285,6 @@ app.get("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req, 
         phone: String(settings.phone || ""),
         onsiteUnitPriceCents: resolveStoreOnsiteUnitPriceCents(settings, globalOnsiteUnitPriceCents),
         onsitePaymentMode: resolveStoreOnsitePaymentMode(settings, globalSettings.onsitePaymentMode),
-        unitPriceCents: resolveMerchantUnitPriceCents(settings),
         confirmPrintCoinCostPerImage: resolveMerchantConfirmPrintCoinCost(settings),
         logoUrl,
         logoEnabled: settings.logoEnabled === true
@@ -6439,10 +6314,6 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
     if (!Number.isFinite(onsiteUnitPriceCents) || onsiteUnitPriceCents < 1 || onsiteUnitPriceCents > 100000) {
       throw createHttpError(400, "冰箱贴单价需在 0.01 元到 1000 元之间。");
     }
-    const unitPriceCents = Math.round(Number(req.body?.unitPriceCents));
-    if (!Number.isFinite(unitPriceCents) || unitPriceCents < 1 || unitPriceCents > 10000) {
-      throw createHttpError(400, "结算单价需在 0.01 元到 100 元之间。");
-    }
     const onsitePaymentMode = String(req.body?.onsitePaymentMode || "").trim();
     if (!ONSITE_PAYMENT_MODE_VALUES.has(onsitePaymentMode)) {
       throw createHttpError(400, "请选择到店自取收款方式。");
@@ -6463,14 +6334,13 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
       phone,
       onsiteUnitPriceCents,
       onsitePaymentMode,
-      unitPriceCents,
       confirmPrintCoinCostPerImage,
       logoEnabled,
       updatedAt: new Date().toISOString()
     };
     await writeMerchantSettingsMap(settingsMap);
     const logoUrl = await resolveStoreOwnerLogoUrl(accountId, settingsMap[accountId]);
-    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, onsitePaymentMode, unitPriceCents, confirmPrintCoinCostPerImage, logoUrl, logoEnabled } });
+    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, onsitePaymentMode, confirmPrintCoinCostPerImage, logoUrl, logoEnabled } });
   } catch (error) {
     next(error);
   }
@@ -7534,7 +7404,7 @@ app.patch("/api/admin/settings", requireAdmin, async (req, res) => {
         ? normalizeVirtualCreditUnitPriceCents(req.body?.coinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS)
         : current.coinPurchaseUnitPriceCents,
       merchantCoinPurchaseUnitPriceCents: req.body?.merchantCoinPurchaseUnitPriceCents !== undefined
-        ? normalizeVirtualCreditUnitPriceCents(req.body?.merchantCoinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS)
+        ? normalizeVirtualCreditUnitPriceCents(req.body?.merchantCoinPurchaseUnitPriceCents, DEFAULT_MERCHANT_COIN_PURCHASE_UNIT_PRICE_CENTS)
         : current.merchantCoinPurchaseUnitPriceCents,
       beanPurchaseUnitPriceCents: req.body?.beanPurchaseUnitPriceCents !== undefined
         ? normalizeVirtualCreditUnitPriceCents(req.body?.beanPurchaseUnitPriceCents, DEFAULT_BEAN_PURCHASE_UNIT_PRICE_CENTS)
@@ -9060,7 +8930,7 @@ function normalizeAppSettings(settings) {
     defaultCoinBonus: normalizeWalletBonus(settings?.defaultCoinBonus, WEB_SIGNUP_CREDITS),
     defaultBeanBonus: normalizeWalletBonus(settings?.defaultBeanBonus, WEB_SIGNUP_BEANS),
     coinPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.coinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS),
-    merchantCoinPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents, DEFAULT_COIN_PURCHASE_UNIT_PRICE_CENTS),
+    merchantCoinPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents, DEFAULT_MERCHANT_COIN_PURCHASE_UNIT_PRICE_CENTS),
     beanPurchaseUnitPriceCents: normalizeVirtualCreditUnitPriceCents(settings?.beanPurchaseUnitPriceCents, DEFAULT_BEAN_PURCHASE_UNIT_PRICE_CENTS),
     referralStandardRateBps: normalizeReferralRateBps(settings?.referralStandardRateBps, DEFAULT_REFERRAL_STANDARD_RATE_BPS),
     referralInfluencerRateBps: normalizeReferralRateBps(settings?.referralInfluencerRateBps, DEFAULT_REFERRAL_INFLUENCER_RATE_BPS),

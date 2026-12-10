@@ -63,7 +63,7 @@ export function createCustomPrintService({ root, printStore, resolveMerchantAcce
     const previewUrl = `/api/merchant/custom-print/previews/${job.metadata.previewId}/image`;
     return {
       taskNo: job.orderId, taskType: "custom", experienceType: "custom-print", buyerName: "商户自定义",
-      imageCount: job.metadata.layout?.items.length || 0, incomeCents: 0, status: job.status, statusLabel, statusTone,
+      imageCount: job.metadata.layout?.items.length || 0, status: job.status, statusLabel, statusTone,
       printJobId: job.id, canRetry: job.status === "failed", printError: job.errorMessage, createdAt: job.createdAt,
       copies: job.copies, completedCopies: job.completedCopies, previewUrl, images: [{ thumbnailUrl: previewUrl, originalUrl: previewUrl, styleName: "自定义打印版面" }]
     };

@@ -160,7 +160,7 @@ test("merchant assets, previews and job creation are isolated, validated and ide
   const { device } = store.createPrintDevice({ storeOwnerAccountId: "owner" });
   store.touchPrintDevice(device.deviceId, { printerState: "idle", supportedLayoutModes: ["custom-sheet-v1"] });
   const created = await post("/api/merchant/custom-print/jobs", jobInput); assert.equal(created.status, 201);
-  const { job, task } = await created.json(); assert.equal(job.creatorAccountId, "staff"); assert.equal(task.incomeCents, 0);
+  const { job } = await created.json(); assert.equal(job.creatorAccountId, "staff");
   assert.equal((await (await post("/api/merchant/custom-print/jobs", jobInput)).json()).job.id, job.id);
   assert.equal((await post("/api/merchant/custom-print/jobs", { ...jobInput, copies: 3 })).status, 409);
   assert.equal((await post("/api/merchant/custom-print/jobs", { ...jobInput, copies: 2.5 })).status, 400);

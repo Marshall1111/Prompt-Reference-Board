@@ -14061,7 +14061,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
   const [bodyBookPriceCents, setBodyBookPriceCents] = useState(settings?.bodyBookPriceCents || 0);
   const [bodyBookShippingFeeCents, setBodyBookShippingFeeCents] = useState(settings?.bodyBookShippingFeeCents || 0);
   const [coinPurchaseUnitPriceCents, setCoinPurchaseUnitPriceCents] = useState(settings?.coinPurchaseUnitPriceCents || 100);
-  const [merchantCoinPurchaseUnitPriceCents, setMerchantCoinPurchaseUnitPriceCents] = useState(settings?.merchantCoinPurchaseUnitPriceCents || 100);
+  const [merchantCoinPurchaseUnitPriceCents, setMerchantCoinPurchaseUnitPriceCents] = useState(settings?.merchantCoinPurchaseUnitPriceCents || 30);
   const [beanPurchaseUnitPriceCents, setBeanPurchaseUnitPriceCents] = useState(settings?.beanPurchaseUnitPriceCents || 100);
   const [paymentMode, setPaymentMode] = useState(settings?.paymentMode || "wechat");
   const [manualPaymentExpireDays, setManualPaymentExpireDays] = useState(settings?.manualPaymentExpireDays || 7);
@@ -14096,7 +14096,7 @@ function OrderAdminPage({ initialOrders, initialOrdersMeta, onRefreshOrders, onR
     setBodyBookPriceCents(settings?.bodyBookPriceCents || 0);
     setBodyBookShippingFeeCents(settings?.bodyBookShippingFeeCents || 0);
     setCoinPurchaseUnitPriceCents(settings?.coinPurchaseUnitPriceCents || 100);
-    setMerchantCoinPurchaseUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents || 100);
+    setMerchantCoinPurchaseUnitPriceCents(settings?.merchantCoinPurchaseUnitPriceCents || 30);
     setBeanPurchaseUnitPriceCents(settings?.beanPurchaseUnitPriceCents || 100);
     setPaymentMode(settings?.paymentMode || "wechat");
     setManualPaymentExpireDays(settings?.manualPaymentExpireDays || 7);
@@ -14709,7 +14709,7 @@ function StoreOwnerAdminPage() {
   const [busy, setBusy] = useState(false);
   const [profileFor, setProfileFor] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", onsitePaymentMode: "offline", unitYuan: "", printCoinCost: "0", logoEnabled: false });
+  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", onsitePaymentMode: "offline", printCoinCost: "5", logoEnabled: false });
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
@@ -14802,8 +14802,7 @@ function StoreOwnerAdminPage() {
         phone: detail.phone || "",
         onsiteYuan: (Number(detail.onsiteUnitPriceCents || 0) / 100).toFixed(2),
         onsitePaymentMode: detail.onsitePaymentMode === "wechat" ? "wechat" : "offline",
-        unitYuan: (Number(detail.unitPriceCents || 0) / 100).toFixed(2),
-        printCoinCost: String(detail.confirmPrintCoinCostPerImage ?? 0),
+        printCoinCost: String(detail.confirmPrintCoinCostPerImage ?? 5),
         logoEnabled: detail.logoEnabled === true
       });
       const nextStaffDraft = {};
@@ -14822,10 +14821,8 @@ function StoreOwnerAdminPage() {
   async function saveProfile() {
     if (!profileFor) return;
     const onsiteCents = Math.round(Number(profileForm.onsiteYuan) * 100);
-    const unitCents = Math.round(Number(profileForm.unitYuan) * 100);
     const printCoinCost = Math.trunc(Number(profileForm.printCoinCost));
     if (!Number.isFinite(onsiteCents) || onsiteCents <= 0) { setProfileError("请填写大于 0 的冰箱贴单价。"); return; }
-    if (!Number.isFinite(unitCents) || unitCents <= 0) { setProfileError("请填写大于 0 的佣金结算单价。"); return; }
     if (!Number.isFinite(printCoinCost) || printCoinCost < 0 || printCoinCost > 1000) { setProfileError("请填写 0 到 1000 之间的每张确认扣币数。"); return; }
     setBusy(true); setProfileError(""); setProfileSaved("");
     try {
@@ -14835,7 +14832,6 @@ function StoreOwnerAdminPage() {
         phone: profileForm.phone.trim(),
         onsiteUnitPriceCents: onsiteCents,
         onsitePaymentMode: profileForm.onsitePaymentMode,
-        unitPriceCents: unitCents,
         confirmPrintCoinCostPerImage: printCoinCost,
         logoEnabled: profileForm.logoEnabled === true
       });
@@ -15017,7 +15013,7 @@ function StoreOwnerAdminPage() {
   }
 
   return <section className="task-page referral-admin-page" aria-label="商户管理">
-    <div className="task-toolbar"><div><p className="eyebrow">Merchants</p><h2>商户</h2><p className="storage-note">将注册用户设为小画店家；店名、店家微信号、通知手机号、冰箱贴单价、到店自取收款方式、结算单价、店员通知设置和打印设备统一在“信息维护”弹窗中管理。打印设备从「设备库存」中选择绑定。</p></div><div className="task-toolbar-actions"><button className="secondary-button" disabled={busy} onClick={copyMerchantEntry} type="button"><Clipboard size={16} /><span>复制商户入口</span></button><button className="secondary-button" disabled={busy} onClick={refreshAll} type="button"><RefreshCw size={18} /><span>{busy ? "刷新中" : "刷新"}</span></button></div></div>
+    <div className="task-toolbar"><div><p className="eyebrow">Merchants</p><h2>商户</h2><p className="storage-note">将注册用户设为小画店家；店名、店家微信号、通知手机号、冰箱贴单价、到店自取收款方式、确认打印扣币、店员通知设置和打印设备统一在“信息维护”弹窗中管理。打印设备从「设备库存」中选择绑定。</p></div><div className="task-toolbar-actions"><button className="secondary-button" disabled={busy} onClick={copyMerchantEntry} type="button"><Clipboard size={16} /><span>复制商户入口</span></button><button className="secondary-button" disabled={busy} onClick={refreshAll} type="button"><RefreshCw size={18} /><span>{busy ? "刷新中" : "刷新"}</span></button></div></div>
     {error ? <p className="error-note">{error}</p> : null}{notice ? <p className="success-note">{notice}</p> : null}
 
     <div className="referral-admin-card referral-influencer-card">
@@ -15056,7 +15052,6 @@ function StoreOwnerAdminPage() {
             <label className="field-label">通知手机号<input className="field-inline-input" placeholder="接收订单通知的 11 位手机号" value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} /></label>
             <label className="field-label">冰箱贴单价（元）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.onsiteYuan} onChange={(event) => setProfileForm((current) => ({ ...current, onsiteYuan: event.target.value }))} /></label>
             <label className="field-label">到店自取收款方式<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, onsitePaymentMode: event.target.value }))} value={profileForm.onsitePaymentMode}><option value="offline">线下收款（店家工作台确认）</option><option value="wechat">线上微信支付</option></select></label>
-            <label className="field-label">佣金结算单价（元/张）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.unitYuan} onChange={(event) => setProfileForm((current) => ({ ...current, unitYuan: event.target.value }))} /></label>
             <label className="field-label">确认收款并打印扣币（币/张）<input className="field-inline-input" min="0" step="1" type="number" value={profileForm.printCoinCost} onChange={(event) => setProfileForm((current) => ({ ...current, printCoinCost: event.target.value }))} /></label>
           </div>
           <div className="store-logo-panel">
