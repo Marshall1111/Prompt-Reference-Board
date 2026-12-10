@@ -48,17 +48,40 @@ async function renderPiece(source, color, width, height, rotate = false) {
   return sharp(buffer).rotate(90).png().toBuffer();
 }
 
+// 内缩裁切线固定用橙色虚线，与后台排版预览保持一致。
+const INSET_GUIDE_COLOR = "#E4A11B";
+
 function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
   const width = Math.max(1, Math.round(Number(guide?.width_px) || 2));
   const color = String(guide?.color || "#BEBEBE");
-  const rects = insetGuideRects(placements, guide);
-  const { xs, ys } = guidePositions(rects, pageWidth, pageHeight);
+  // 照片边缘的延长线：使用设备配置的颜色和线宽，始终保留。
+  const { xs, ys } = guidePositions(placements, pageWidth, pageHeight);
   const lines = [
     ...xs.map((x) => `<line x1="${x}" y1="0" x2="${x}" y2="${pageHeight}"/>`),
     ...ys.map((y) => `<line x1="0" y1="${y}" x2="${pageWidth}" y2="${y}"/>`)
   ].join("");
-  // 内缩裁切线只用来定位：线条位置按成品尺寸算，但整张照片都遮掉，
-  // 只在照片外的留白区留下延长线，确保成品画面上不会印上灰线。
+  // 内缩裁切线只画与照片边缘不重合的部分，避免和照片边缘的灰线叠在一起。
+  const insetEnabled = Boolean(guide?.inset_enabled)
+    && Number(guide?.inset_width_mm) > 0
+    && Number(guide?.inset_height_mm) > 0;
+  const insetXs = new Set();
+  const insetYs = new Set();
+  if (insetEnabled) {
+    const rects = insetGuideRects(placements, guide);
+    rects.forEach((rect, index) => {
+      const placement = placements[index];
+      if (rect.x !== placement.x) insetXs.add(rect.x);
+      if (rect.x + rect.width !== placement.x + placement.width) insetXs.add(rect.x + rect.width);
+      if (rect.y !== placement.y) insetYs.add(rect.y);
+      if (rect.y + rect.height !== placement.y + placement.height) insetYs.add(rect.y + rect.height);
+    });
+  }
+  const cutLines = [
+    ...[...insetXs].map((x) => `<line x1="${x}" y1="0" x2="${x}" y2="${pageHeight}"/>`),
+    ...[...insetYs].map((y) => `<line x1="0" y1="${y}" x2="${pageWidth}" y2="${y}"/>`)
+  ].join("");
+  const dash = `${Math.max(4, width * 4)} ${Math.max(3, width * 3)}`;
+  // 两组线都会被照片遮掉，只在照片外的留白区留下延长线，成品画面上不会印线。
   const holes = placements
     .map((placement) => `<rect x="${placement.x}" y="${placement.y}" width="${placement.width + width}" height="${placement.height + width}" fill="black"/>`)
     .join("");
@@ -69,6 +92,7 @@ function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${pageHeight}" viewBox="0 0 ${pageWidth} ${pageHeight}">
     <defs><mask id="guides" maskUnits="userSpaceOnUse" x="0" y="0" width="${pageWidth}" height="${pageHeight}"><rect width="${pageWidth}" height="${pageHeight}" fill="white"/>${holes}</mask></defs>
     <g stroke="${color}" stroke-width="${width}" mask="url(#guides)">${lines}</g>
+    ${cutLines ? `<g stroke="${INSET_GUIDE_COLOR}" stroke-width="${width}" stroke-dasharray="${dash}" mask="url(#guides)">${cutLines}</g>` : ""}
     ${edges}
   </svg>`;
 }
@@ -214,7 +238,8 @@ export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
     const directory = await jobDirectory(job.id);
     // 商户打印尺寸会覆盖成品与内缩裁切线，必须进入缓存名，否则改设置后会命中旧版面。
     const layoutKey = `${config.profile.piece_width_mm}x${config.profile.piece_height_mm}`
-      + `-${config.guide?.inset_enabled ? `${config.guide.inset_width_mm}x${config.guide.inset_height_mm}` : "noinset"}`;
+      + `-${config.guide?.inset_enabled ? `${config.guide.inset_width_mm}x${config.guide.inset_height_mm}` : "noinset"}`
+      + "-g2";
     const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}-${layoutKey}.jpg`);
     if (await cached(filePath)) return filePath;
     const capacity = layoutCapacity(config.profile).capacity;

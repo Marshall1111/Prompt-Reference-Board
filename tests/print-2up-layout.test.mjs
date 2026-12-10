@@ -159,6 +159,57 @@ test("custom paper is centered without resizing and rejects areas that are too s
   assert.throws(() => customPaperOrigin({ ...profile, print_x1_mm: 90 }), /100×148/);
 });
 
+test("inset guides are orange dashed while photo edge guides stay gray", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "print-inset-guide-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const redPath = path.join(root, "red.png");
+  await sharp({ create: { width: 1000, height: 1500, channels: 3, background: "#ff0000" } }).png().toFile(redPath);
+  const service = createPrintSheetService({
+    cacheRoot: path.join(root, "cache"),
+    resolveAssetFilePath: (url) => (url === "/red.png" ? redPath : "")
+  });
+  const pieceProfile = { ...profile, piece_width_mm: 50, piece_height_mm: 75 };
+  const config = {
+    ...DEFAULT_PRINT_CONFIG,
+    profile: pieceProfile,
+    color: { brightness: 1, contrast: 1, saturation: 1, sharpen: 0 },
+    guide: { ...DEFAULT_PRINT_CONFIG.guide, inset_enabled: true, inset_width_mm: 50, inset_height_mm: 60 },
+    scale_x: 1,
+    scale_y: 1,
+    offset_x_mm: 0,
+    offset_y_mm: 0
+  };
+  const job = { id: 77, imageUrls: ["/red.png"], layoutMode: "2up" };
+  const filePath = await service.renderTwoUp({ job, pageIndex: 0, config, color: config.color, configRev: 1 });
+  const plan = planLayoutPage([{ width: 1000, height: 1500 }], pieceProfile);
+  const placement = plan.placements[0];
+  const cut = insetGuideRects(plan.placements, config.guide)[0];
+  const { data, info } = await sharp(filePath).raw().toBuffer({ resolveWithObject: true });
+  const pixel = (x, y) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
+  const isOrange = ([red, green, blue]) => red > 170 && green > 110 && green < 215 && blue < 90;
+  const isGray = ([red, green, blue]) => red > 150 && red < 240
+    && Math.abs(red - green) < 18 && Math.abs(green - blue) < 18;
+  const scanRow = (y, fromX, toX, predicate) => {
+    let count = 0;
+    for (let x = fromX; x <= toX; x += 1) {
+      if (predicate(pixel(x, y))) count += 1;
+    }
+    return count;
+  };
+  const areaLeft = mmToPixels(pieceProfile.print_x0_mm);
+  const marginFrom = areaLeft + 6;
+  const marginTo = placement.x - 6;
+  // 内缩裁切线落在照片上下的留白区：橙色虚线，且有间隔。
+  const orangeCount = scanRow(cut.y, marginFrom, marginTo, isOrange);
+  assert.ok(orangeCount > 0, "inset guide should be visible in the margin");
+  assert.ok(orangeCount < (marginTo - marginFrom) * 0.95, "inset guide should be dashed");
+  // 照片原本的边缘延长线仍然保留，使用配置的灰色实线。
+  assert.ok(scanRow(placement.y, marginFrom, marginTo, isGray) > 0, "photo edge guide should stay gray");
+  // 照片画面内不出现内缩裁切线。
+  const [onPhotoRed, onPhotoGreen, onPhotoBlue] = pixel(placement.x + 20, cut.y);
+  assert.ok(onPhotoRed > 200 && onPhotoGreen < 60 && onPhotoBlue < 60, "inset guide must not cross the photo");
+});
+
 test("source ratio is measured from the real image dimensions", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "print-ratio-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
