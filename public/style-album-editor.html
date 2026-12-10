@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI小画家 · 风格图册编辑器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --page-scale: 0.9;
+    --slot-w: 714px;
+    --slot-h: 1010px;
+    --page-cols: 1;
+    --ink: #1c1a17;
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    background: #6f6c66;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    overflow: hidden;
+  }
+  button { font: inherit; cursor: pointer; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    height: 58px; display: flex; align-items: center; gap: 18px;
+    padding: 0 18px; background: #1c1a17; color: #f4f1ea;
+    position: relative; z-index: 20;
+  }
+  .brand { font-size: 14px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+  .brand span { color: #b9b2a4; font-weight: 400; margin-left: 8px; font-size: 12px; }
+  .stats { font-size: 12px; color: #b9b2a4; white-space: nowrap; }
+  .stats b { color: #f4f1ea; }
+  .topbar .spacer { flex: 1 1 auto; }
+  .invite {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: #b9b2a4; white-space: nowrap;
+  }
+  .invite select {
+    width: 250px; height: 30px; padding: 0 8px; border-radius: 6px;
+    border: 1px solid #4a463f; background: #2b2824; color: #f4f1ea;
+    font-size: 12px; cursor: pointer;
+  }
+  .invite select:focus { outline: none; border-color: #c9a227; }
+  .invite select.invalid { border-color: #e0664a; }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    height: 32px; padding: 0 13px; border-radius: 6px; border: 1px solid #4a463f;
+    background: #2b2824; color: #f4f1ea; font-size: 12.5px; white-space: nowrap;
+  }
+  .btn:hover { background: #38342e; }
+  .btn.primary { background: #f2ead8; color: #1c1a17; border-color: #f2ead8; font-weight: 700; }
+  .btn.primary:hover { background: #fff8e8; }
+  .btn.danger { color: #e8a08d; }
+
+  /* ---------- 工作区 ---------- */
+  .workspace { display: flex; height: calc(100% - 58px); }
+
+  /* 左栏风格库 */
+  .library {
+    width: 340px; flex: 0 0 340px; background: #fbfaf7;
+    border-right: 1px solid #d8d1c4; display: flex; flex-direction: column;
+    min-height: 0;
+  }
+  .lib-head { padding: 12px 12px 8px; border-bottom: 1px solid #e6e0d4; }
+  .lib-head input[type="search"] {
+    width: 100%; height: 34px; padding: 0 11px; border-radius: 7px;
+    border: 1px solid #ddd6ca; background: #fff; font-size: 13px;
+  }
+  .lib-head input[type="search"]:focus { outline: none; border-color: #c9a227; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+  .chip {
+    border: 1px solid #ddd6ca; background: #fff; border-radius: 999px;
+    padding: 3px 9px; font-size: 11px; color: #6a645a; white-space: nowrap;
+  }
+  .chip b { font-weight: 700; margin-left: 3px; color: #9a9386; }
+  .chip.active { background: #1c1a17; border-color: #1c1a17; color: #fff; }
+  .chip.active b { color: #d8d1c4; }
+  .toggles { display: flex; gap: 16px; margin-top: 9px; font-size: 12px; color: #5c564d; }
+  .toggles label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .lib-list { flex: 1 1 auto; overflow-y: auto; padding: 8px; }
+  .lib-item {
+    display: flex; align-items: center; gap: 9px; padding: 6px;
+    border-radius: 8px; border: 1px solid transparent;
+  }
+  .lib-item:hover { background: #f3efe7; }
+  .lib-item.included { background: #f7f2e6; border-color: #ece3cf; }
+  .lib-thumb {
+    width: 42px; height: 42px; flex: 0 0 42px; border-radius: 6px;
+    overflow: hidden; background: #e9e4da; position: relative;
+  }
+  .lib-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .lib-info { flex: 1 1 auto; min-width: 0; }
+  .lib-name {
+    font-size: 12.5px; font-weight: 700; line-height: 1.25;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .lib-meta { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 10.5px; color: #8a8377; }
+  .lib-meta .pet-dot { color: #b5542f; background: #fbe9df; border-radius: 999px; padding: 0 5px; font-weight: 700; }
+  .lib-meta .edited-dot { color: #5b7a4a; background: #e9f1e3; border-radius: 999px; padding: 0 5px; }
+  .lib-btn {
+    flex: 0 0 auto; height: 26px; padding: 0 9px; border-radius: 6px;
+    border: 1px solid #d5cdbf; background: #fff; font-size: 11.5px; color: #4a463f;
+  }
+  .lib-btn:hover { border-color: #1c1a17; }
+  .lib-item.included .lib-btn { background: #1c1a17; border-color: #1c1a17; color: #fff; }
+  .lib-empty { padding: 30px 12px; text-align: center; font-size: 12px; color: #9a9386; }
+
+  /* 右栏画布 */
+  .canvas { flex: 1 1 auto; min-width: 0; overflow: auto; padding: 24px; }
+  .pages {
+    display: grid; grid-template-columns: repeat(var(--page-cols), var(--slot-w));
+    gap: 26px; justify-content: center; align-content: start;
+  }
+  .page-slot { width: var(--slot-w); height: var(--slot-h); position: relative; }
+  .page {
+    position: absolute; top: 0; left: 0;
+    width: 210mm; height: 297mm;
+    padding: 9mm; background: #fbfaf7; color: var(--ink);
+    display: flex; flex-direction: column;
+    overflow: hidden; transform: scale(var(--page-scale)); transform-origin: top left;
+    box-shadow: 0 4mm 14mm rgba(0, 0, 0, .28);
+  }
+  .head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    border-bottom: .4mm solid var(--ink); padding-bottom: 2.6mm;
+  }
+  .kicker { font-size: 6.6pt; letter-spacing: .24em; color: #8a8377; text-transform: uppercase; }
+  .page h1 {
+    font-family: "Songti SC", "Noto Serif SC", "SimSun", serif;
+    font-size: 21pt; font-weight: 700; letter-spacing: .05em; margin-top: 1.2mm; line-height: 1.1;
+  }
+  .head-sub { font-size: 7.6pt; color: #6f6a60; letter-spacing: .06em; margin-top: 1.2mm; }
+  .page-no { text-align: right; color: #6f6a60; font-family: "Courier New", monospace; font-size: 6.8pt; line-height: 1.6; }
+  .page-no b {
+    display: block; font-family: Georgia, "Times New Roman", serif;
+    font-size: 25pt; line-height: 1; color: var(--ink); font-weight: 700;
+  }
+  .grid {
+    flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr);
+    gap: 3.2mm; padding: 3mm 0;
+  }
+  .card {
+    background: #fff; border: .3mm solid #e4ded4; border-radius: 1.4mm;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 .5mm 1.4mm rgba(30, 26, 20, .05);
+    position: relative; cursor: grab; touch-action: none;
+  }
+  .card:active { cursor: grabbing; }
+  .card.dragging { opacity: .35; }
+  .card.empty { border-style: dashed; background: #f6f3ec; box-shadow: none; }
+  .thumb { position: relative; flex: 1 1 auto; min-height: 0; background: #efece6; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .thumb.img-missing::after {
+    content: "无预览图"; position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 7pt; color: #9a9386; background: repeating-linear-gradient(45deg, #efece6, #efece6 4px, #e8e4dc 4px, #e8e4dc 8px);
+  }
+  .qr {
+    position: absolute; right: 1.6mm; bottom: 1.6mm; width: 16.6mm;
+    padding: 1mm 1mm .8mm; background: #fff; border-radius: 1mm;
+    box-shadow: 0 .3mm 1mm rgba(0, 0, 0, .16);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .qr svg { width: 14.2mm; height: 14.2mm; display: block; }
+  .qr span { font-size: 4.8pt; color: #8a8377; letter-spacing: .02em; margin-top: .4mm; white-space: nowrap; }
+  .qr.qr-missing::after { content: "二维码"; font-size: 6pt; color: #b9b2a4; padding: 5mm 0; }
+  .meta { flex: 0 0 auto; padding: 2.2mm 2.4mm 2.4mm; }
+  .name {
+    font-size: 9.4pt; font-weight: 700; line-height: 1.18; letter-spacing: .01em;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; word-break: break-all;
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: .9mm; margin-top: 1.4mm; }
+  .tag {
+    font-size: 5.6pt; line-height: 1.55; padding: 0 1.2mm;
+    border-radius: 999px; background: #f1eee8; color: #6a645a; white-space: nowrap;
+  }
+  .tag.pet { background: #fbe9df; color: #b5542f; font-weight: 700; }
+  .page footer {
+    display: flex; justify-content: space-between; align-items: center;
+    border-top: .3mm solid #ddd6ca; padding-top: 2.2mm;
+    font-size: 6.4pt; color: #8a8377; letter-spacing: .08em;
+  }
+  .page footer b { color: var(--ink); font-weight: 700; }
+
+  /* 卡片操作按钮 */
+  .card-tools { position: absolute; top: 1.4mm; right: 1.4mm; display: flex; gap: 1mm; opacity: 0; transition: opacity .12s; }
+  .card:hover .card-tools { opacity: 1; }
+  .card-more {
+    width: 6.2mm; height: 6.2mm; border-radius: 999px; border: none;
+    background: rgba(28, 26, 23, .82); color: #fff; font-size: 9pt; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card-more:hover { background: #1c1a17; }
+  .card.edited::after {
+    content: "已换图"; position: absolute; top: 1.4mm; left: 1.4mm;
+    font-size: 4.8pt; color: #3f6132; background: #e9f1e3;
+    border-radius: 999px; padding: .4mm 1.2mm; letter-spacing: .02em;
+  }
+  .drop-line {
+    position: fixed; width: 3px; border-radius: 2px; background: #c9a227;
+    box-shadow: 0 0 0 1px rgba(201, 162, 39, .35); pointer-events: none; z-index: 900;
+  }
+  .drag-ghost {
+    position: fixed; pointer-events: none; z-index: 950;
+    width: 120px; height: 156px; border-radius: 6px; overflow: hidden;
+    background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    opacity: .92; transform: translate(-50%, -50%) rotate(-2deg);
+  }
+  .drag-ghost img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* 卡片菜单 */
+  .card-menu {
+    position: fixed; z-index: 1000; min-width: 150px; padding: 5px;
+    background: #fff; border: 1px solid #ddd6ca; border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .22);
+  }
+  .card-menu button {
+    display: block; width: 100%; text-align: left; padding: 7px 10px;
+    border: none; background: none; border-radius: 5px; font-size: 12.5px; color: #2b2824;
+  }
+  .card-menu button:hover { background: #f3efe7; }
+  .card-menu button:disabled { color: #b9b2a4; cursor: default; background: none; }
+  .card-menu .sep { height: 1px; background: #eee8dc; margin: 4px 2px; }
+  .card-menu .warn { color: #b5542f; }
+
+  /* 空状态与提示 */
+  .empty-state {
+    grid-column: 1 / -1; margin: 40px auto; max-width: 460px; text-align: center;
+    background: #fbfaf7; border-radius: 14px; padding: 40px 28px; color: #6a645a;
+  }
+  .empty-state h2 { font-size: 17px; color: #1c1a17; margin-bottom: 8px; }
+  .empty-state p { font-size: 12.5px; line-height: 1.7; margin-bottom: 16px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #1c1a17; color: #f4f1ea; font-size: 12.5px; padding: 10px 14px;
+    border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 1200;
+    display: flex; align-items: center; gap: 10px; max-width: 80vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+  .toast button {
+    border: 1px solid #5c564d; background: transparent; color: #f2ead8;
+    border-radius: 5px; padding: 3px 8px; font-size: 11.5px;
+  }
+  .gate {
+    position: fixed; inset: 0; z-index: 1500; background: rgba(24, 22, 19, .92);
+    display: flex; align-items: center; justify-content: center; color: #f4f1ea;
+  }
+  .gate[hidden] { display: none; }
+  .gate .box { max-width: 420px; text-align: center; padding: 32px; }
+  .gate h2 { font-size: 18px; margin-bottom: 10px; }
+  .gate p { font-size: 13px; color: #b9b2a4; line-height: 1.8; margin-bottom: 18px; }
+  .gate a, .gate button {
+    display: inline-block; margin: 0 5px; padding: 9px 16px; border-radius: 7px;
+    border: 1px solid #4a463f; background: #2b2824; color: #f4f1ea;
+    font-size: 13px; text-decoration: none;
+  }
+  .gate a:hover, .gate button:hover { background: #38342e; }
+
+  /* ---------- 打印 ---------- */
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { background: #fff; height: auto; overflow: visible; }
+    .topbar, .library, .toast, .card-tools, .card-menu, .drag-ghost, .drop-line, .empty-state { display: none !important; }
+    .workspace { display: block; height: auto; }
+    .canvas { overflow: visible; height: auto; padding: 0; }
+    .pages { display: block; }
+    .page-slot { width: auto; height: auto; }
+    .page {
+      position: static; transform: none; margin: 0; box-shadow: none;
+      break-after: page; page-break-after: always;
+    }
+    .page:last-child { break-after: auto; page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="btn" id="btnBack" type="button" title="返回后台图库">← 返回</button>
+  <div class="brand">AI 小画家 · 风格图册编辑器<span>A4 · 每页 12 款</span></div>
+  <div class="stats" id="stats">加载中…</div>
+  <div class="spacer"></div>
+  <label class="invite">商户
+    <select id="inviteInput" aria-label="选择商户邀请码"></select>
+  </label>
+  <div class="actions">
+    <button class="btn primary" id="btnPrint" type="button">打印 / 导出 PDF</button>
+    <button class="btn" id="btnExport" type="button">导出配置</button>
+    <label class="btn" for="importFile">导入配置</label>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+    <button class="btn danger" id="btnReset" type="button">恢复默认</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="library">
+    <div class="lib-head">
+      <input id="search" type="search" placeholder="搜索风格名称 / 标签">
+      <div class="chips" id="chips"></div>
+      <div class="toggles">
+        <label><input type="checkbox" id="petOnly"> 仅宠物</label>
+        <label><input type="checkbox" id="excludedOnly"> 只看未收录</label>
+      </div>
+    </div>
+    <div class="lib-list" id="libList"></div>
+  </aside>
+  <section class="canvas" id="canvas">
+    <div class="pages" id="pages"></div>
+  </section>
+</div>
+
+<input id="imagePicker" type="file" accept="image/*" hidden>
+<div class="card-menu" id="cardMenu" hidden></div>
+<div class="toast" id="toast"></div>
+<div class="gate" id="gate" hidden>
+  <div class="box">
+    <h2>需要先登录后台</h2>
+    <p>图册编辑器会读取后台的风格数据。请登录后回到本页。</p>
+    <a href="/admin/login" target="_blank" rel="noopener">去登录</a>
+    <button type="button" id="gateRetry">已登录，重试</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const PAGE_SIZE = 12;
+  const PAGE_W = 210 * 96 / 25.4;
+  const PAGE_H = 297 * 96 / 25.4;
+  // 默认用商户邀请短码，二维码里 invite 参数由服务端按短码解析，效果与完整 token 相同。
+  const DEFAULT_INVITE = '020540';
+  const INVITE_RE = /^[A-Za-z0-9_-]{4,64}$/;
+  const MISC = { key: 'misc', name: '未分类', en: 'OTHERS' };
+
+  const PET_RE = /宠物|萌宠|猫咪|猫猫|狗狗|小狗|喵星人|汪星人|小猫|宠|\bpet\b|小动物|图中的动物|动物的种类|动物原生特征|照片中的动物/i;
+  const PET_EXCLUDE = new Set([
+    '复古剪纸画报', '极简手绘涂鸦', '困倦炸毛头像', '皮克斯萌趣动画',
+    '手绘logo', '鼠标乱画表情包', '真实场景卡通拼贴'
+  ]);
+
+  const TAG_STOP = new Set(['新风格', '宠物']);
+  const TAG_RULES = [
+    ['手绘', /手绘/], ['涂鸦', /涂鸦/], ['速写', /速写/], ['线稿', /线稿|线条|单线/], ['草稿', /草稿/],
+    ['稚拙', /稚拙|拙趣|笨拙/], ['蜡笔', /蜡笔/], ['马克笔', /马克笔|MarkerDrawing/i], ['圆珠笔', /圆珠笔/],
+    ['炭笔', /炭笔/], ['插画', /插画/], ['绘本', /绘本/], ['漫画', /漫画/], ['卡通', /卡通/],
+    ['动画', /动画|动漫/], ['Q版', /Q版/], ['扁平', /扁平/], ['几何', /几何/],
+    ['像素', /像素/], ['复古', /复古|90年代|1940/], ['海报', /海报/], ['潮流', /潮流|Y2K/],
+    ['多巴胺', /多巴胺/], ['冰箱贴', /冰箱贴/], ['贴纸', /贴纸/], ['邮票', /邮票/], ['卡片', /卡片/],
+    ['图章', /图章|橡皮章/], ['徽章', /徽章/], ['手账', /手账/], ['纸雕', /纸雕/], ['剪纸', /剪纸/],
+    ['折纸', /折纸/], ['拼贴', /拼贴|剪贴/], ['黏土', /黏土/], ['乐高', /乐高/], ['立体', /立体|3D/],
+    ['油画', /油画/], ['水彩', /水彩/], ['水墨', /水墨|国风/], ['丙烯', /丙烯/], ['水粉', /水粉/],
+    ['厚涂', /厚涂/], ['版画', /版画|木刻|雕版/], ['丝网印', /丝网|丝印|网版|孔版|Riso/i],
+    ['波普', /波普/], ['网点', /网点/], ['摄影', /摄影|实拍/], ['杂志', /杂志/], ['广告', /广告/],
+    ['证件照', /证件照/], ['商业', /商业|电商/], ['萌宠', /萌宠|宠物/], ['美食', /美食|饮料/],
+    ['旅行', /旅行/], ['肖像', /肖像|人像/], ['头像', /头像/]
+  ];
+
+  const state = {
+    styles: [],
+    byId: new Map(),
+    categories: [],
+    catRank: new Map(),
+    catName: new Map(),
+    assignments: {},
+    order: [],
+    images: new Map(),
+    qrs: {},
+    invite: DEFAULT_INVITE,
+    merchants: [],
+    filter: { query: '', cat: 'all', petOnly: false, excludedOnly: false },
+    scale: 0.9,
+    cols: 1,
+    ready: false,
+    drag: null,
+    menuId: ''
+  };
+
+  const els = {
+    stats: document.getElementById('stats'),
+    back: document.getElementById('btnBack'),
+    invite: document.getElementById('inviteInput'),
+    print: document.getElementById('btnPrint'),
+    exportBtn: document.getElementById('btnExport'),
+    importFile: document.getElementById('importFile'),
+    reset: document.getElementById('btnReset'),
+    search: document.getElementById('search'),
+    chips: document.getElementById('chips'),
+    petOnly: document.getElementById('petOnly'),
+    excludedOnly: document.getElementById('excludedOnly'),
+    libList: document.getElementById('libList'),
+    canvas: document.getElementById('canvas'),
+    pages: document.getElementById('pages'),
+    picker: document.getElementById('imagePicker'),
+    menu: document.getElementById('cardMenu'),
+    toast: document.getElementById('toast'),
+    gate: document.getElementById('gate'),
+    gateRetry: document.getElementById('gateRetry')
+  };
+
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[ch]);
+
+  // ---------- 服务端保存 ----------
+  let saveTimer = 0;
+  let channel = null;
+
+  async function albumFetch(url, options = {}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
+    });
+    if (response.status === 401) {
+      els.gate.hidden = false;
+      throw Object.assign(new Error('unauthorized'), { status: 401 });
+    }
+    if (!response.ok) {
+      let message = '请求失败';
+      try {
+        const data = await response.json();
+        if (data && data.message) message = data.message;
+      } catch (error) {
+        // 非 JSON 响应保留默认提示
+      }
+      throw new Error(message);
+    }
+    return await response.json();
+  }
+
+  async function loadServerState() {
+    const data = await albumFetch('/api/style-album/state');
+    return data.state || null;
+  }
+
+  async function persistState() {
+    await albumFetch('/api/style-album/state', {
+      method: 'PUT',
+      body: JSON.stringify({ invite: state.invite, order: state.order })
+    });
+    channel?.postMessage('changed');
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { saveMeta(); }, 300);
+  }
+
+  async function saveMeta() {
+    try {
+      await persistState();
+    } catch (error) {
+      console.error(error);
+      toast('保存到服务器失败：' + (error.message || '请稍后重试'));
+    }
+  }
+
+  async function uploadAlbumImage(styleId, dataUrl) {
+    const data = await albumFetch('/api/style-album/images', {
+      method: 'POST',
+      body: JSON.stringify({ styleId, dataUrl })
+    });
+    return data.url;
+  }
+
+  async function deleteAlbumImage(styleId) {
+    await albumFetch('/api/style-album/images/' + encodeURIComponent(styleId), { method: 'DELETE' });
+  }
+
+  // ---------- 派生数据 ----------
+  function catKeyOf(id) {
+    const key = state.assignments[id];
+    return state.catName.has(key) ? key : MISC.key;
+  }
+  function catNameOf(id) {
+    return state.catName.get(catKeyOf(id)) || MISC.name;
+  }
+  function coverOf(style) {
+    if (!style) return '';
+    const image = String(style.image || '').trim();
+    const person = String(style.personImage || '').trim();
+    const pet = String(style.petImage || '').trim();
+    // 与后台风格图库保持一致：通用风格单独生成过人物效果图时，图库展示的是人物效果图。
+    // 仅宠物风格仍优先用宠物效果图，避免标签与示意图矛盾。
+    const list = isPetOnly(style)
+      ? [pet, image, person]
+      : (style.subjectType === 'both' && person && person !== image ? [person, image, pet] : [image, person, pet]);
+    return list.find((url) => url && !url.includes('/default/')) || '';
+  }
+  function isPetOnly(style) {
+    if (!style) return false;
+    if (PET_EXCLUDE.has(style.title)) return false;
+    return PET_RE.test(String(style.prompt || ''));
+  }
+  function tagsOf(style) {
+    const real = (style.tags || []).filter((tag) => tag && !TAG_STOP.has(tag));
+    const derived = TAG_RULES.filter(([, re]) => re.test(style.title)).map(([label]) => label);
+    const merged = [...new Set([...real, ...derived])].slice(0, 3);
+    if (!merged.length) merged.push(catNameOf(style.id).split('/')[0].trim());
+    return merged;
+  }
+  function defaultOrder() {
+    return state.styles
+      .map((style, index) => ({ style, index, rank: state.catRank.has(catKeyOf(style.id)) ? state.catRank.get(catKeyOf(style.id)) : 99 }))
+      .sort((a, b) => a.rank - b.rank || a.index - b.index)
+      .map((item) => item.style.id);
+  }
+  function totalPages() {
+    return Math.max(1, Math.ceil(state.order.length / PAGE_SIZE));
+  }
+
+  // ---------- 渲染 ----------
+  function renderStats() {
+    els.stats.innerHTML = `已收录 <b>${state.order.length}</b> / ${state.styles.length} 款 · <b>${totalPages()}</b> 页`;
+    if (document.activeElement !== els.invite) els.invite.value = state.invite;
+    els.invite.classList.toggle('invalid', !!state.invite && !INVITE_RE.test(state.invite));
+  }
+
+  function qrBlock(id) {
+    const svg = state.qrs[id];
+    return `<div class="qr${svg ? '' : ' qr-missing'}">${svg || ''}<span>扫码做同款</span></div>`;
+  }
+
+  function cardHtml(id, index) {
+    const style = state.byId.get(id);
+    if (!style) return `<article class="card empty"></article>`;
+    const src = state.images.get(id) || coverOf(style);
+    const tags = tagsOf(style)
+      .map((tag) => `<span class="tag">${esc(tag)}</span>`)
+      .join('');
+    const pet = isPetOnly(style) ? '<span class="tag pet">仅宠物</span>' : '';
+    return `<article class="card${state.images.has(id) ? ' edited' : ''}" data-id="${esc(id)}" data-index="${index}">
+      <div class="thumb${src ? '' : ' img-missing'}">
+        ${src ? `<img src="${esc(src)}" alt="${esc(style.title)}" loading="lazy" decoding="async">` : ''}
+        ${qrBlock(id)}
+        <div class="card-tools"><button type="button" class="card-more" data-more="${esc(id)}" aria-label="卡片操作">⋯</button></div>
+      </div>
+      <div class="meta">
+        <h2 class="name">${esc(style.title)}</h2>
+        <div class="tags">${tags}${pet}</div>
+      </div>
+    </article>`;
+  }
+
+  function pageHtml(pageIndex, ids) {
+    const total = totalPages();
+    const pageNo = String(pageIndex + 1).padStart(2, '0');
+    const catKeys = [...new Set(ids.map(catKeyOf))];
+    const names = catKeys.map((key) => state.catName.get(key) || MISC.name);
+    const title = names.length === 1 ? names[0] : '风格精选';
+    const sub = names.length === 1
+      ? `风格图册 · 第 ${pageNo} 页 · 每页 12 款`
+      : `${names.slice(0, 3).join(' / ')} · 第 ${pageNo} 页`;
+    const cards = [];
+    for (let slot = 0; slot < PAGE_SIZE; slot += 1) {
+      const id = ids[slot];
+      cards.push(id ? cardHtml(id, pageIndex * PAGE_SIZE + slot) : '<article class="card empty"></article>');
+    }
+    return `<div class="page-slot">
+      <div class="page">
+        <header class="head">
+          <div>
+            <div class="kicker">AI XIAOHUAIJIA · STYLE CATALOG</div>
+            <h1>${esc(title)}</h1>
+            <div class="head-sub">${esc(sub)}</div>
+          </div>
+          <div class="page-no"><b>${pageNo}</b>共 ${total} 页<br>${state.order.length} 款</div>
+        </header>
+        <main class="grid">${cards.join('')}</main>
+        <footer>
+          <span><b>AI 小画家</b> · 扫码做同款 · 上传照片即可生成</span>
+          <span>第 ${pageNo} / ${String(total).padStart(2, '0')} 页 · A4 纵向</span>
+        </footer>
+      </div>
+    </div>`;
+  }
+
+  function renderPages() {
+    if (!state.order.length) {
+      els.pages.innerHTML = `<div class="empty-state">
+        <h2>图册里还没有卡片</h2>
+        <p>从左栏「风格库」把风格加入图册，或者恢复默认顺序。</p>
+        <button class="btn" type="button" id="emptyReset">恢复默认</button>
+      </div>`;
+      const btn = document.getElementById('emptyReset');
+      if (btn) btn.addEventListener('click', resetOrder);
+      return;
+    }
+    const pages = [];
+    for (let page = 0; page < totalPages(); page += 1) {
+      const ids = state.order.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+      pages.push(pageHtml(page, ids));
+    }
+    els.pages.innerHTML = pages.join('');
+  }
+
+  function renderChips() {
+    const counts = new Map();
+    for (const style of state.styles) {
+      const key = catKeyOf(style.id);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const items = [`<button type="button" class="chip${state.filter.cat === 'all' ? ' active' : ''}" data-cat="all">全部<b>${state.styles.length}</b></button>`];
+    for (const category of state.categories) {
+      items.push(`<button type="button" class="chip${state.filter.cat === category.key ? ' active' : ''}" data-cat="${category.key}">${esc(category.name)}<b>${counts.get(category.key) || 0}</b></button>`);
+    }
+    if (counts.has(MISC.key)) {
+      items.push(`<button type="button" class="chip${state.filter.cat === MISC.key ? ' active' : ''}" data-cat="${MISC.key}">${MISC.name}<b>${counts.get(MISC.key)}</b></button>`);
+    }
+    els.chips.innerHTML = items.join('');
+  }
+
+  function libraryItems() {
+    const included = new Set(state.order);
+    const query = state.filter.query.trim().toLowerCase();
+    return state.styles.filter((style) => {
+      if (state.filter.cat !== 'all' && catKeyOf(style.id) !== state.filter.cat) return false;
+      if (state.filter.petOnly && !isPetOnly(style)) return false;
+      if (state.filter.excludedOnly && included.has(style.id)) return false;
+      if (query) {
+        const hay = `${style.title} ${(style.tags || []).join(' ')} ${catNameOf(style.id)}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderLibrary() {
+    const included = new Set(state.order);
+    const list = libraryItems();
+    if (!list.length) {
+      els.libList.innerHTML = '<div class="lib-empty">没有符合条件的风格</div>';
+      return;
+    }
+    els.libList.innerHTML = list.map((style) => {
+      const src = state.images.get(style.id) || coverOf(style);
+      const isIn = included.has(style.id);
+      return `<div class="lib-item${isIn ? ' included' : ''}" data-id="${esc(style.id)}">
+        <div class="lib-thumb">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async">` : ''}</div>
+        <div class="lib-info">
+          <div class="lib-name" title="${esc(style.title)}">${esc(style.title)}</div>
+          <div class="lib-meta">
+            <span>${esc(catNameOf(style.id))}</span>
+            ${isPetOnly(style) ? '<span class="pet-dot">仅宠物</span>' : ''}
+            ${state.images.has(style.id) ? '<span class="edited-dot">已换图</span>' : ''}
+          </div>
+        </div>
+        <button type="button" class="lib-btn" data-lib="${isIn ? 'remove' : 'add'}" data-id="${esc(style.id)}">${isIn ? '移出' : '加入'}</button>
+      </div>`;
+    }).join('');
+  }
+
+  function renderAll() {
+    renderStats();
+    renderChips();
+    renderPages();
+    renderLibrary();
+  }
+
+  // ---------- 画布缩放 ----------
+  function updateScale() {
+    const width = els.canvas.clientWidth - 48;
+    const gap = 26;
+    const cols = width >= 1000 ? 2 : 1;
+    let scale = (width - gap * (cols - 1)) / (cols * PAGE_W);
+    scale = Math.max(0.42, Math.min(0.98, scale));
+    state.scale = scale;
+    state.cols = cols;
+    document.documentElement.style.setProperty('--page-scale', scale.toFixed(4));
+    document.documentElement.style.setProperty('--slot-w', `${Math.round(PAGE_W * scale)}px`);
+    document.documentElement.style.setProperty('--slot-h', `${Math.round(PAGE_H * scale)}px`);
+    document.documentElement.style.setProperty('--page-cols', cols);
+  }
+
+  // ---------- 拖拽排序 ----------
+  let dropLine = null;
+  let dragGhost = null;
+
+  function ensureDragElements() {
+    if (!dropLine) {
+      dropLine = document.createElement('div');
+      dropLine.className = 'drop-line';
+      dropLine.hidden = true;
+      document.body.appendChild(dropLine);
+    }
+    if (!dragGhost) {
+      dragGhost = document.createElement('div');
+      dragGhost.className = 'drag-ghost';
+      dragGhost.hidden = true;
+      document.body.appendChild(dragGhost);
+    }
+  }
+
+  function beginDrag(event, card) {
+    const id = card.dataset.id;
+    const index = Number(card.dataset.index);
+    if (!id || Number.isNaN(index)) return;
+    state.drag = {
+      id,
+      index,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      target: index,
+      rect: null,
+      scrollDir: 0
+    };
+    window.addEventListener('pointermove', onDragMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', cancelDrag);
+  }
+
+  function startActiveDrag() {
+    const drag = state.drag;
+    if (!drag) return;
+    drag.active = true;
+    ensureDragElements();
+    const style = state.byId.get(drag.id);
+    const src = state.images.get(drag.id) || coverOf(style);
+    dragGhost.innerHTML = src ? `<img src="${esc(src)}" alt="">` : '';
+    dragGhost.hidden = false;
+    const card = els.pages.querySelector(`.card[data-id="${CSS.escape(drag.id)}"]`);
+    card?.classList.add('dragging');
+    dragLoop();
+  }
+
+  function onDragMove(event) {
+    const drag = state.drag;
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+      startActiveDrag();
+    }
+    event.preventDefault();
+    drag.pointerX = event.clientX;
+    drag.pointerY = event.clientY;
+    dragGhost.style.left = `${event.clientX}px`;
+    dragGhost.style.top = `${event.clientY}px`;
+    const canvasRect = els.canvas.getBoundingClientRect();
+    drag.scrollDir = event.clientY < canvasRect.top + 80 ? -1 : (event.clientY > canvasRect.bottom - 80 ? 1 : 0);
+  }
+
+  function updateDropTarget(clientX, clientY) {
+    const drag = state.drag;
+    if (!drag) return;
+    const element = document.elementFromPoint(clientX, clientY);
+    const card = element && element.closest ? element.closest('.card[data-id]') : null;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const after = clientX > rect.left + rect.width / 2;
+    drag.target = Number(card.dataset.index) + (after ? 1 : 0);
+    dropLine.style.left = `${after ? rect.right + 2 : rect.left - 5}px`;
+    dropLine.style.top = `${rect.top + 4}px`;
+    dropLine.style.height = `${rect.height - 8}px`;
+    dropLine.hidden = false;
+  }
+
+  let dragRaf = 0;
+  function dragLoop() {
+    const drag = state.drag;
+    if (!drag || !drag.active) return;
+    if (drag.scrollDir) els.canvas.scrollTop += drag.scrollDir * 12;
+    if (typeof drag.pointerX === 'number') updateDropTarget(drag.pointerX, drag.pointerY);
+    dragRaf = requestAnimationFrame(dragLoop);
+  }
+
+  function finishDrag() {
+    const drag = state.drag;
+    state.drag = null;
+    cancelAnimationFrame(dragRaf);
+    dragRaf = 0;
+    if (dropLine) dropLine.hidden = true;
+    if (dragGhost) dragGhost.hidden = true;
+    els.pages.querySelectorAll('.card.dragging').forEach((el) => el.classList.remove('dragging'));
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', cancelDrag);
+    return drag;
+  }
+
+  function endDrag() {
+    const drag = finishDrag();
+    if (!drag || !drag.active) return;
+    let target = drag.target;
+    if (target > drag.index) target -= 1;
+    target = Math.max(0, Math.min(state.order.length - 1, target));
+    if (target === drag.index) return;
+    const [id] = state.order.splice(drag.index, 1);
+    state.order.splice(target, 0, id);
+    scheduleSave();
+    renderStats();
+    renderPages();
+  }
+
+  function cancelDrag() {
+    finishDrag();
+  }
+
+  // ---------- 卡片操作菜单 ----------
+  function openMenu(id, x, y) {
+    const style = state.byId.get(id);
+    if (!style) return;
+    state.menuId = id;
+    const index = state.order.indexOf(id);
+    const page = Math.floor(index / PAGE_SIZE);
+    const pages = totalPages();
+    const hasImage = state.images.has(id);
+    els.menu.innerHTML = `
+      <button type="button" data-menu="replace">替换示意图</button>
+      <button type="button" data-menu="restore" ${hasImage ? '' : 'disabled'}>恢复原图</button>
+      <div class="sep"></div>
+      <button type="button" data-menu="prev" ${page <= 0 ? 'disabled' : ''}>移到上一页</button>
+      <button type="button" data-menu="next" ${page >= pages - 1 ? 'disabled' : ''}>移到下一页</button>
+      <div class="sep"></div>
+      <button type="button" data-menu="remove" class="warn">移出图册</button>`;
+    els.menu.hidden = false;
+    const rect = els.menu.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - rect.width - 12, Math.max(12, x));
+    const top = Math.min(window.innerHeight - rect.height - 12, Math.max(12, y));
+    els.menu.style.left = `${left}px`;
+    els.menu.style.top = `${top}px`;
+  }
+  function closeMenu() {
+    els.menu.hidden = true;
+    state.menuId = '';
+  }
+
+  async function handleMenu(action) {
+    const id = state.menuId;
+    closeMenu();
+    if (!id) return;
+    const index = state.order.indexOf(id);
+    if (index < 0) return;
+    if (action === 'replace') {
+      els.picker.value = '';
+      els.picker.dataset.target = id;
+      els.picker.click();
+      return;
+    }
+    if (action === 'restore') {
+      try {
+        await deleteAlbumImage(id);
+        state.images.delete(id);
+        renderPages();
+        renderLibrary();
+      } catch (error) {
+        console.error(error);
+        toast('恢复原图失败：' + (error.message || '请稍后重试'));
+      }
+      return;
+    }
+    if (action === 'remove') {
+      state.order.splice(index, 1);
+      scheduleSave();
+      renderAll();
+      return;
+    }
+    const page = Math.floor(index / PAGE_SIZE);
+    if (action === 'prev' && page > 0) moveTo(id, (page - 1) * PAGE_SIZE + PAGE_SIZE - 1);
+    if (action === 'next' && page < totalPages() - 1) moveTo(id, (page + 1) * PAGE_SIZE + PAGE_SIZE - 1);
+  }
+
+  function moveTo(id, targetIndex) {
+    const from = state.order.indexOf(id);
+    if (from < 0) return;
+    state.order.splice(from, 1);
+    const target = Math.max(0, Math.min(state.order.length, targetIndex));
+    state.order.splice(target, 0, id);
+    scheduleSave();
+    renderStats();
+    renderPages();
+  }
+
+  // ---------- 换图 ----------
+  async function compressImage(file) {
+    const maxEdge = 1000;
+    let source;
+    if (window.createImageBitmap) {
+      try {
+        source = await createImageBitmap(file);
+      } catch (error) {
+        source = null;
+      }
+    }
+    if (!source) {
+      source = await new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+        image.src = url;
+      });
+    }
+    const width = source.width || source.naturalWidth;
+    const height = source.height || source.naturalHeight;
+    const scale = Math.min(1, maxEdge / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    source.close?.();
+    return canvas.toDataURL('image/jpeg', 0.85);
+  }
+
+  async function onPickImage(event) {
+    const file = event.target.files && event.target.files[0];
+    const id = event.target.dataset.target;
+    if (!file || !id) return;
+    try {
+      const dataUrl = await compressImage(file);
+      const url = await uploadAlbumImage(id, dataUrl);
+      state.images.set(id, url);
+      renderPages();
+      renderLibrary();
+      toast('已替换示意图并保存到服务器');
+    } catch (error) {
+      console.error(error);
+      toast('图片处理失败，请换一张试试');
+    } finally {
+      event.target.value = '';
+      delete event.target.dataset.target;
+    }
+  }
+
+  // ---------- 商户邀请码 ----------
+  function merchantLabel(owner) {
+    const name = String(owner.storeName || '').trim()
+      || String(owner.wechatId || '').trim()
+      || `商户 ${String(owner.accountId || '').slice(0, 8)}`;
+    return `${name}（${owner.inviteCode}）`;
+  }
+  function renderInviteOptions() {
+    if (!state.merchants.length) {
+      els.invite.innerHTML = `<option value="${esc(state.invite)}">默认邀请码（${esc(state.invite)}）</option>`;
+      els.invite.value = state.invite;
+      return;
+    }
+    els.invite.innerHTML = state.merchants.map((owner) => {
+      const selected = owner.inviteCode === state.invite ? ' selected' : '';
+      return `<option value="${esc(owner.inviteCode)}"${selected}>${esc(merchantLabel(owner))}</option>`;
+    }).join('');
+    els.invite.value = state.invite;
+  }
+  async function loadMerchants() {
+    try {
+      const response = await fetch('/api/admin/store-owner-invites', {
+        headers: { Accept: 'application/json' }
+      });
+      if (response.status === 401) throw Object.assign(new Error('unauthorized'), { status: 401 });
+      if (!response.ok) throw new Error('商户列表加载失败');
+      const data = await response.json();
+      const seen = new Set();
+      state.merchants = (Array.isArray(data.storeOwners) ? data.storeOwners : []).filter((owner) => {
+        const code = String(owner?.inviteCode || '');
+        if (!INVITE_RE.test(code) || seen.has(code)) return false;
+        seen.add(code);
+        return true;
+      });
+    } catch (error) {
+      console.error(error);
+      state.merchants = [];
+    }
+    if (state.merchants.length && !state.merchants.some((owner) => owner.inviteCode === state.invite)) {
+      state.invite = state.merchants[0].inviteCode;
+    }
+    renderInviteOptions();
+  }
+
+  // ---------- 二维码 ----------
+  async function loadQrs() {
+    const response = await fetch(`/api/style-album/qr-svgs?invite=${encodeURIComponent(state.invite)}`, {
+      headers: { Accept: 'application/json' }
+    });
+    if (response.status === 401) throw Object.assign(new Error('unauthorized'), { status: 401 });
+    if (!response.ok) throw new Error('二维码生成失败');
+    const data = await response.json();
+    state.qrs = data.qrs || {};
+  }
+
+  async function applyInvite(next) {
+    const value = String(next || '').trim();
+    if (value && !INVITE_RE.test(value)) {
+      els.invite.classList.add('invalid');
+      toast('邀请码只能包含字母、数字、下划线或短横线（4–64 位）');
+      return;
+    }
+    if (value === state.invite) return;
+    state.invite = value;
+    state.qrs = {};
+    scheduleSave();
+    renderStats();
+    renderPages();
+    try {
+      await loadQrs();
+      renderPages();
+      toast('邀请码已更新，二维码已重新生成');
+    } catch (error) {
+      console.error(error);
+      toast('二维码更新失败，请稍后重试');
+    }
+  }
+
+  // ---------- 配置导入导出 ----------
+  function download(filename, content, type) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportConfig() {
+    const overrides = {};
+    for (const [id, image] of state.images) {
+      let dataUrl = image;
+      if (!image.startsWith('data:')) {
+        try {
+          const response = await fetch(image, { headers: { Accept: 'image/*' } });
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+        } catch (error) {
+          console.error(error);
+          continue;
+        }
+      }
+      if (dataUrl.startsWith('data:image/')) overrides[id] = { image: dataUrl };
+    }
+    download(
+      'style-album-config.json',
+      JSON.stringify({ version: 1, invite: state.invite, order: state.order, overrides, updatedAt: new Date().toISOString() }, null, 2),
+      'application/json'
+    );
+    toast('配置已导出');
+  }
+
+  async function importConfig(file) {
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data || !Array.isArray(data.order)) throw new Error('配置文件格式不正确');
+      const valid = new Set(state.styles.map((style) => style.id));
+      const seen = new Set();
+      const order = data.order.filter((id) => valid.has(id) && !seen.has(id) && seen.add(id));
+      const ignored = data.order.length - order.length;
+      state.order = order.length ? order : defaultOrder();
+      const importedInvite = typeof data.invite === 'string' ? data.invite : DEFAULT_INVITE;
+      state.invite = importedInvite;
+      if (state.merchants.length && !state.merchants.some((owner) => owner.inviteCode === state.invite)) {
+        state.invite = state.merchants[0].inviteCode;
+      }
+      renderInviteOptions();
+      state.qrs = {};
+      state.images.clear();
+      const overrides = data.overrides && typeof data.overrides === 'object' ? data.overrides : {};
+      let failed = 0;
+      for (const [id, value] of Object.entries(overrides)) {
+        if (!valid.has(id) || !value || typeof value.image !== 'string' || !value.image.startsWith('data:image/')) continue;
+        try {
+          state.images.set(id, await uploadAlbumImage(id, value.image));
+        } catch (error) {
+          console.error(error);
+          failed += 1;
+        }
+      }
+      await saveMeta();
+      renderAll();
+      try {
+        await loadQrs();
+      } catch (error) {
+        console.error(error);
+      }
+      renderPages();
+      const suffix = failed > 0 ? `，${failed} 张图片上传失败` : '';
+      toast((ignored > 0 ? `配置已导入，已忽略 ${ignored} 条失效风格` : '配置已导入') + suffix);
+    } catch (error) {
+      console.error(error);
+      toast('导入失败：' + (error.message || '文件无法解析'));
+    }
+  }
+
+  async function resetOrder() {
+    if (!window.confirm('会清空当前排序和替换的示意图，并同步到服务器。确定吗？')) return;
+    try {
+      for (const id of [...state.images.keys()]) {
+        try {
+          await deleteAlbumImage(id);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      state.order = defaultOrder();
+      state.images.clear();
+      await persistState();
+      renderAll();
+      toast('已恢复默认顺序');
+    } catch (error) {
+      console.error(error);
+      toast('恢复默认失败：' + (error.message || '请稍后重试'));
+    }
+  }
+
+  // ---------- 打印 ----------
+  async function waitForImages() {
+    const images = [...els.pages.querySelectorAll('.thumb img')];
+    await Promise.all(images.map((img) => {
+      if (img.complete && img.naturalWidth) return Promise.resolve();
+      img.loading = 'eager';
+      return new Promise((resolve) => {
+        const done = () => resolve();
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+        try {
+          img.decode().then(done, done);
+        } catch (error) {
+          // 老浏览器没有 decode，交给 load/error 事件。
+        }
+        setTimeout(done, 10000);
+      });
+    }));
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  }
+
+  async function printAlbum() {
+    if (!state.order.length) {
+      toast('图册里还没有卡片');
+      return;
+    }
+    if (!Object.keys(state.qrs).length) {
+      toast('二维码还没加载好，请稍后再打印');
+      return;
+    }
+    els.print.disabled = true;
+    try {
+      await waitForImages();
+      window.print();
+    } finally {
+      els.print.disabled = false;
+    }
+  }
+
+  // ---------- 提示 ----------
+  let toastTimer = 0;
+  function toast(message, action) {
+    els.toast.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = message;
+    els.toast.appendChild(span);
+    if (action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = action.label;
+      button.addEventListener('click', action.onClick);
+      els.toast.appendChild(button);
+    }
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), action ? 8000 : 2600);
+  }
+
+  // ---------- 启动 ----------
+  async function loadCatalog() {
+    const response = await fetch('/api/styles', { headers: { Accept: 'application/json' } });
+    if (response.status === 401) {
+      els.gate.hidden = false;
+      throw Object.assign(new Error('unauthorized'), { status: 401 });
+    }
+    if (!response.ok) throw new Error('风格数据加载失败');
+    const all = await response.json();
+    state.styles = (Array.isArray(all) ? all : []).filter((style) => style && style.drawCardEnabled);
+    state.byId = new Map(state.styles.map((style) => [style.id, style]));
+  }
+
+  async function loadCategories() {
+    const response = await fetch('/style-album-categories.json', { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('分类数据加载失败');
+    const data = await response.json();
+    state.categories = Array.isArray(data.categories) && data.categories.length
+      ? data.categories
+      : [MISC];
+    state.assignments = data.assignments && typeof data.assignments === 'object' ? data.assignments : {};
+    state.catRank = new Map(state.categories.map((category, index) => [category.key, index]));
+    state.catName = new Map(state.categories.map((category) => [category.key, category.name]));
+    state.catName.set(MISC.key, MISC.name);
+    state.catRank.set(MISC.key, 99);
+  }
+
+  async function boot() {
+    if (state.ready) return;
+    await loadCatalog();
+    await loadCategories();
+
+    const saved = await loadServerState();
+    const valid = new Set(state.styles.map((style) => style.id));
+    if (saved && Array.isArray(saved.order)) {
+      const seen = new Set();
+      state.order = saved.order.filter((id) => valid.has(id) && !seen.has(id) && seen.add(id));
+      const ignored = saved.order.length - state.order.length;
+      if (ignored > 0) toast(`已忽略 ${ignored} 条失效风格`);
+      if (!state.order.length) state.order = defaultOrder();
+    } else {
+      state.order = defaultOrder();
+    }
+
+    if (saved && saved.overrides && typeof saved.overrides === 'object') {
+      for (const [id, url] of Object.entries(saved.overrides)) {
+        if (valid.has(id) && typeof url === 'string') state.images.set(id, url);
+      }
+    }
+
+    if (saved && typeof saved.invite === 'string') {
+      state.invite = saved.invite;
+    } else {
+      state.invite = DEFAULT_INVITE;
+    }
+    await loadMerchants();
+
+    try {
+      await loadQrs();
+    } catch (error) {
+      console.error(error);
+      toast('二维码加载失败，打印前请刷新重试');
+    }
+
+    state.ready = true;
+    updateScale();
+    renderAll();
+  }
+
+  // ---------- 事件 ----------
+  els.pages.addEventListener('pointerdown', (event) => {
+    const more = event.target.closest('[data-more]');
+    if (more) {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = more.getBoundingClientRect();
+      openMenu(more.dataset.more, rect.left, rect.bottom + 6);
+      return;
+    }
+    if (event.button !== 0) return;
+    const card = event.target.closest('.card[data-id]');
+    if (!card) return;
+    if (event.target.closest('button')) return;
+    event.preventDefault();
+    beginDrag(event, card);
+  });
+
+  els.menu.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-menu]');
+    if (button) handleMenu(button.dataset.menu);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (els.menu.hidden) return;
+    if (els.menu.contains(event.target) || event.target.closest('[data-more]')) return;
+    closeMenu();
+  });
+  window.addEventListener('scroll', closeMenu, true);
+
+  els.libList.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-lib]');
+    if (!button) return;
+    const id = button.dataset.id;
+    if (button.dataset.lib === 'add' && !state.order.includes(id)) {
+      state.order.push(id);
+    } else if (button.dataset.lib === 'remove') {
+      state.order = state.order.filter((item) => item !== id);
+    }
+    scheduleSave();
+    renderAll();
+  });
+
+  els.chips.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-cat]');
+    if (!chip) return;
+    state.filter.cat = chip.dataset.cat;
+    renderChips();
+    renderLibrary();
+  });
+
+  let searchTimer = 0;
+  els.search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.filter.query = els.search.value;
+      renderLibrary();
+    }, 120);
+  });
+  els.petOnly.addEventListener('change', () => {
+    state.filter.petOnly = els.petOnly.checked;
+    renderLibrary();
+  });
+  els.excludedOnly.addEventListener('change', () => {
+    state.filter.excludedOnly = els.excludedOnly.checked;
+    renderLibrary();
+  });
+
+  els.picker.addEventListener('change', onPickImage);
+  els.back.addEventListener('click', () => {
+    const target = '/gallery';
+    try {
+      if (window.top && window.top !== window.self) window.top.location.href = target;
+      else window.location.href = target;
+    } catch (error) {
+      window.location.href = target;
+    }
+  });
+  els.invite.addEventListener('change', () => applyInvite(els.invite.value));
+  els.print.addEventListener('click', printAlbum);
+  els.exportBtn.addEventListener('click', exportConfig);
+  els.reset.addEventListener('click', resetOrder);
+  els.importFile.addEventListener('change', (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (file) importConfig(file);
+    event.target.value = '';
+  });
+  els.gateRetry.addEventListener('click', () => {
+    els.gate.hidden = true;
+    boot().catch(showBootError);
+  });
+
+  els.pages.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const thumb = img.closest('.thumb');
+    if (thumb) thumb.classList.add('img-missing');
+  }, true);
+
+  function showBootError(error) {
+    console.error(error);
+    if (error && error.status === 401) {
+      els.gate.hidden = false;
+      return;
+    }
+    toast('初始化失败：' + (error.message || '请刷新重试'));
+  }
+
+  if ('BroadcastChannel' in window) {
+    channel = new BroadcastChannel('style-album');
+    channel.addEventListener('message', () => {
+      toast('另一个标签页也修改了图册', { label: '重新加载', onClick: () => location.reload() });
+    });
+  }
+
+  const resizeObserver = new ResizeObserver(() => updateScale());
+  resizeObserver.observe(els.canvas);
+
+  boot().catch(showBootError);
+})();
+</script>
+</body>
+</html>

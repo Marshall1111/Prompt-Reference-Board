@@ -45,6 +45,16 @@ export function buildPublicPreviewQrUrl({ styleId = "", referralCode = "" } = {}
   return query ? `${PUBLIC_PREVIEW_QR_ORIGIN}?${query}` : PUBLIC_PREVIEW_QR_ORIGIN;
 }
 
+// 风格图册用：直接返回完整 SVG，深色模块 + 白底 + 2 模块留白，与样张里的二维码同格式。
+export async function renderQrSvgMarkup(url) {
+  return await QRCode.toString(String(url || PUBLIC_PREVIEW_QR_ORIGIN), {
+    type: "svg",
+    errorCorrectionLevel: "L",
+    margin: 2,
+    color: { dark: "#1c1a17", light: "#ffffff" }
+  });
+}
+
 // 绘制白底方块 + 深色模块，quiet 为四周留白宽度（像素）。
 export function renderPublicPreviewQr({ url, x, y, size, quiet, fill = "#0b0b0d" }) {
   const { moduleCount, path } = buildQrPath(String(url || PUBLIC_PREVIEW_QR_ORIGIN));

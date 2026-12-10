@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useCallback } from "react";
-import { Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, Clipboard, Cpu, Download, Eye, GripVertical, HardDrive, Home, Image as ImageIcon, ImageUp, Layers3, ListTodo, LoaderCircle, MemoryStick, Pencil, Plus, QrCode, RefreshCw, Save, ScanLine, Search, Server, Settings, Share2, ShoppingBag, ShoppingCart, Sparkles, Store, Trash2, Upload, Video, Wifi, X, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, CheckCircle2, Clipboard, Cpu, Download, Eye, GripVertical, HardDrive, Home, Image as ImageIcon, ImageUp, Layers3, ListTodo, LoaderCircle, MemoryStick, Pencil, Plus, QrCode, RefreshCw, Save, ScanLine, Search, Server, Settings, Share2, ShoppingBag, ShoppingCart, Sparkles, Store, Trash2, Upload, Video, Wifi, X, XCircle } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import HTMLFlipBook from "react-pageflip";
 import { createLabeledQrPngDataUrl, createQrSvgDataUrl, downloadQrPng, downloadQrSvg } from "./qr-code";
@@ -333,6 +333,7 @@ function readRoute() {
   if (pathname === "/admin/referrals") return "admin-referrals";
   if (pathname === "/admin/styles") return "admin-gallery";
   if (pathname === "/admin/style-publications") return "admin-style-publications";
+  if (pathname === "/admin/album") return "admin-album";
   if (pathname === "/admin/tasks") return "admin-tasks";
   if (pathname === "/admin/batch") return "admin-batch";
   if (pathname === "/admin/invites") return "admin-invites";
@@ -573,6 +574,7 @@ function App() {
       "public-body-book-order": window.location.pathname,
       "admin-gallery": "/gallery",
       "admin-style-publications": "/admin/style-publications",
+      "admin-album": "/admin/album",
       "admin-login": "/admin/login",
       "admin-orders": "/admin/orders",
       "admin-users": "/admin/users",
@@ -2225,7 +2227,7 @@ function AdminApp({ navigate, route }) {
   }
 
   return (
-    <main className="app-shell admin-shell">
+    <main className={`app-shell admin-shell${route === "admin-album" ? " admin-album-shell" : ""}`}>
       <section className="workspace admin-workspace">
         <header className="topbar">
           <div className="topbar-main admin-title-row">
@@ -2241,6 +2243,10 @@ function AdminApp({ navigate, route }) {
             <button aria-current={route === "admin-gallery" ? "page" : undefined} className={`nav-button ${route === "admin-gallery" ? "is-active" : ""}`} onClick={() => navigate("admin-gallery")} type="button">
               <Home size={18} />
               <span>图库</span>
+            </button>
+            <button aria-current={route === "admin-album" ? "page" : undefined} className={`nav-button ${route === "admin-album" ? "is-active" : ""}`} onClick={() => navigate("admin-album")} type="button">
+              <BookOpen size={18} />
+              <span>图册</span>
             </button>
             <button aria-current={route === "admin-tasks" ? "page" : undefined} className={`nav-button ${route === "admin-tasks" ? "is-active" : ""}`} onClick={() => navigate("admin-tasks")} type="button">
               <ListTodo size={18} />
@@ -2305,7 +2311,13 @@ function AdminApp({ navigate, route }) {
           </nav>
         </header>
 
-        {route === "admin-gallery" ? (
+        {route === "admin-album" ? (
+          <iframe
+            className="style-album-frame"
+            src="/style-album-editor.html"
+            title="风格图册编辑器"
+          />
+        ) : route === "admin-gallery" ? (
           <GalleryPage
             onCreateStyle={createStyle}
             onDeleteStyle={deleteStyle}

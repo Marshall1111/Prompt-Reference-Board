@@ -28,7 +28,7 @@ import { createPrintSheetService } from "./print-sheet.js";
 import { CUSTOM_LAYOUT_MODE } from "../shared/custom-print-geometry.js";
 import { SERVER_SHEET_MODE, layoutCapacity } from "../shared/print-2up-layout.js";
 import { PUBLIC_PREVIEW_WATERMARK_LABEL } from "./watermark-label.js";
-import { buildPublicPreviewQrUrl, renderPublicPreviewQr } from "./watermark-qr.js";
+import { buildPublicPreviewQrUrl, renderPublicPreviewQr, renderQrSvgMarkup } from "./watermark-qr.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -120,6 +120,8 @@ const jobReferenceRoot = path.join(rootDir, "data", "private-job-references");
 const jobReferenceThumbnailRoot = path.join(rootDir, "public", "job-reference-thumbnails");
 const stylePublicationRoot = path.join(rootDir, "public", "style-publications");
 const stylePublicationDataPath = path.join(rootDir, "data", "style-publications.json");
+const styleAlbumStatePath = path.join(rootDir, "data", "style-album.json");
+const styleAlbumImageRoot = path.join(rootDir, "data", "style-album-images");
 const miniDataPath = path.join(rootDir, "wechat-miniprogram", "miniprogram", "data", "styles.js");
 const miniImageRoot = path.join(rootDir, "wechat-miniprogram", "miniprogram", "images-small");
 const execFileAsync = promisify(execFile);
@@ -1429,6 +1431,8 @@ function sampleWeightedStyles(styles, count) {
   return selected;
 }
 
+// 图册换图是单张图片的 base64，单独放宽体积上限，不影响其它接口的 1MB 限制。
+app.use("/api/style-album/images", express.json({ limit: "8mb" }));
 const jsonBodyParser = express.json({ limit: "1mb" });
 app.use((req, res, next) => {
   if (req.path === "/api/payments/wechat/notify") return next();
@@ -3622,6 +3626,195 @@ app.get("/api/admin/commerce/beans", requireAdmin, (req, res) => {
 
 app.get("/api/styles", requireAdmin, async (_req, res) => {
   res.json(await readStyles());
+});
+
+// 风格图册编辑器一次性取回全部二维码 SVG，避免 177 张卡片逐个请求。
+app.get("/api/style-album/qr-svgs", requireAdmin, async (req, res, next) => {
+  try {
+    const invite = String(req.query?.invite || "").trim();
+    if (invite && !/^[A-Za-z0-9_-]{4,64}$/.test(invite)) {
+      return res.status(400).json({ message: "邀请码格式不正确。" });
+    }
+    const styles = (await readStyles()).filter((style) => style?.drawCardEnabled);
+    const entries = await Promise.all(
+      styles.map(async (style) => {
+        const url = buildPublicPreviewQrUrl({ styleId: style.id, referralCode: invite });
+        return [style.id, await renderQrSvgMarkup(url)];
+      })
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ invite, qrs: Object.fromEntries(entries) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ---------- 风格图册：服务端保存排序、邀请码与换图 ----------
+const STYLE_ALBUM_MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const STYLE_ALBUM_IMAGE_FILE_RE = /^[A-Za-z0-9_-]{1,120}\.(jpg|png|webp)$/;
+const STYLE_ALBUM_STYLE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+
+function normalizeStyleAlbumState(raw) {
+  const invite = typeof raw?.invite === "string" ? raw.invite.trim() : "";
+  const order = Array.isArray(raw?.order) ? raw.order.filter((id) => typeof id === "string") : [];
+  const overrides = {};
+  const source = raw?.overrides && typeof raw.overrides === "object" ? raw.overrides : {};
+  for (const [styleId, value] of Object.entries(source)) {
+    if (!STYLE_ALBUM_STYLE_ID_RE.test(styleId)) continue;
+    const file = typeof value === "string" ? value : value?.file;
+    if (typeof file !== "string" || !STYLE_ALBUM_IMAGE_FILE_RE.test(file)) continue;
+    overrides[styleId] = { file };
+  }
+  return {
+    version: 1,
+    invite,
+    order,
+    overrides,
+    updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : ""
+  };
+}
+
+async function readStyleAlbumStateFile() {
+  try {
+    return normalizeStyleAlbumState(JSON.parse(await readFile(styleAlbumStatePath, "utf8")));
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    // JSON 损坏时直接报错，避免用默认值静默覆盖服务器上的配置。
+    throw error;
+  }
+}
+
+async function writeStyleAlbumState(nextState) {
+  const payload = { ...nextState, version: 1, updatedAt: new Date().toISOString() };
+  await mkdir(path.dirname(styleAlbumStatePath), { recursive: true });
+  const tempPath = `${styleAlbumStatePath}.tmp`;
+  await writeFile(tempPath, JSON.stringify(payload, null, 2), "utf8");
+  await rename(tempPath, styleAlbumStatePath);
+  return payload;
+}
+
+function publicStyleAlbumState(state) {
+  return {
+    version: state.version,
+    invite: state.invite,
+    order: state.order,
+    overrides: Object.fromEntries(
+      Object.entries(state.overrides).map(([styleId, value]) => [styleId, `/api/style-album/images/${value.file}`])
+    ),
+    updatedAt: state.updatedAt
+  };
+}
+
+app.get("/api/style-album/state", requireAdmin, async (_req, res, next) => {
+  try {
+    const state = await readStyleAlbumStateFile();
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ state: state ? publicStyleAlbumState(state) : null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put("/api/style-album/state", requireAdmin, async (req, res, next) => {
+  try {
+    const invite = typeof req.body?.invite === "string" ? req.body.invite.trim() : "";
+    if (invite && !/^[A-Za-z0-9_-]{4,64}$/.test(invite)) {
+      return res.status(400).json({ message: "邀请码格式不正确。" });
+    }
+    if (!Array.isArray(req.body?.order)) {
+      return res.status(400).json({ message: "排序数据格式不正确。" });
+    }
+    const styles = await readStyles();
+    const valid = new Set(styles.filter((style) => style?.drawCardEnabled).map((style) => style.id));
+    const seen = new Set();
+    const order = req.body.order
+      .filter((id) => typeof id === "string" && valid.has(id) && !seen.has(id) && seen.add(id))
+      .slice(0, 1000);
+    const current = (await readStyleAlbumStateFile()) || normalizeStyleAlbumState({});
+    const saved = await writeStyleAlbumState({ ...current, invite, order });
+    res.json({ ok: true, updatedAt: saved.updatedAt });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/style-album/images", requireAdmin, async (req, res, next) => {
+  try {
+    const styleId = String(req.body?.styleId || "");
+    const dataUrl = String(req.body?.dataUrl || "");
+    if (!STYLE_ALBUM_STYLE_ID_RE.test(styleId)) {
+      return res.status(400).json({ message: "风格 ID 不合法。" });
+    }
+    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+    if (!match) {
+      return res.status(400).json({ message: "图片格式不正确。" });
+    }
+    const buffer = Buffer.from(match[2], "base64");
+    if (!buffer.length || buffer.length > STYLE_ALBUM_MAX_IMAGE_BYTES) {
+      return res.status(400).json({ message: "图片体积超出限制。" });
+    }
+    const ext = match[1] === "jpeg" ? "jpg" : match[1];
+    const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng = buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+    const isWebp = buffer.subarray(0, 4).toString("ascii") === "RIFF"
+      && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+    if ((ext === "jpg" && !isJpeg) || (ext === "png" && !isPng) || (ext === "webp" && !isWebp)) {
+      return res.status(400).json({ message: "图片内容与格式不匹配。" });
+    }
+    const styles = await readStyles();
+    if (!styles.some((style) => style.id === styleId && style.drawCardEnabled)) {
+      return res.status(404).json({ message: "风格不存在或未开放。" });
+    }
+    const current = (await readStyleAlbumStateFile()) || normalizeStyleAlbumState({});
+    await mkdir(styleAlbumImageRoot, { recursive: true });
+    const file = `${styleId}-${Date.now()}.${ext}`;
+    await writeFile(path.join(styleAlbumImageRoot, file), buffer);
+    const previous = current.overrides[styleId]?.file;
+    current.overrides[styleId] = { file };
+    await writeStyleAlbumState(current);
+    if (previous && previous !== file) {
+      await rm(path.join(styleAlbumImageRoot, previous), { force: true });
+    }
+    res.json({ ok: true, url: `/api/style-album/images/${file}` });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.delete("/api/style-album/images/:styleId", requireAdmin, async (req, res, next) => {
+  try {
+    const styleId = String(req.params.styleId || "");
+    if (!STYLE_ALBUM_STYLE_ID_RE.test(styleId)) {
+      return res.status(400).json({ message: "风格 ID 不合法。" });
+    }
+    const current = await readStyleAlbumStateFile();
+    if (!current || !current.overrides[styleId]) {
+      return res.json({ ok: true });
+    }
+    const { file } = current.overrides[styleId];
+    delete current.overrides[styleId];
+    await writeStyleAlbumState(current);
+    await rm(path.join(styleAlbumImageRoot, file), { force: true });
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/style-album/images/:file", requireAdmin, (req, res, next) => {
+  const file = String(req.params.file || "");
+  if (!STYLE_ALBUM_IMAGE_FILE_RE.test(file)) {
+    return res.status(400).end();
+  }
+  const filePath = path.join(styleAlbumImageRoot, file);
+  if (!existsSync(filePath)) {
+    return res.status(404).end();
+  }
+  // 文件名带时间戳，换图后会生成新地址，可以长期缓存。
+  res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+  res.sendFile(filePath, (error) => {
+    if (error) next(error);
+  });
 });
 
 app.get("/api/style-groups", requireAdmin, async (_req, res) => {

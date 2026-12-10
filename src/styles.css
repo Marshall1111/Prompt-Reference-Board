@@ -99,6 +99,39 @@
   color: #fff;
 }
 
+/* 图册编辑器：全屏展示，不占后台标签栏的位置。 */
+.admin-shell.admin-album-shell {
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.admin-album-shell .workspace.admin-workspace {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.admin-album-shell .topbar {
+  display: none;
+}
+
+.admin-album-shell .style-album-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: #6f6c66;
+  box-shadow: none;
+}
+
 .admin-workspace :is(.gallery-page, .task-page, .batch-page) {
   gap: 16px;
 }
