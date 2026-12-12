@@ -798,7 +798,7 @@ function MerchantDashboardPage() {
   const [wallet, setWallet] = useState(null);
   const [walletError, setWalletError] = useState("");
   const [coinPurchaseOpen, setCoinPurchaseOpen] = useState(false);
-  const [coinPurchaseCount, setCoinPurchaseCount] = useState(20);
+  const [coinPurchaseCount, setCoinPurchaseCount] = useState(100);
   const [coinPurchase, setCoinPurchase] = useState(null);
   const [coinPurchasePayment, setCoinPurchasePayment] = useState(null);
   const [coinPurchaseBusy, setCoinPurchaseBusy] = useState(false);
@@ -833,7 +833,7 @@ function MerchantDashboardPage() {
   }, [payload?.settings?.printSize?.widthMm, payload?.settings?.printSize?.heightMm, payload?.settings?.printPresetId]);
 
   useEffect(() => {
-    if (payload?.role !== "owner") return undefined;
+    if (payload?.role !== "owner" || payload?.settings?.printServiceEnabled === false) return undefined;
     let active = true;
     readJsonResponse(fetch("/api/merchant/print-presets"))
       .then((next) => {
@@ -1115,8 +1115,8 @@ function MerchantDashboardPage() {
   async function submitCoinPurchase() {
     const count = Math.trunc(Number(coinPurchaseCount || 0));
     if (coinPurchaseBusy) return;
-    if (!Number.isFinite(count) || count < 1 || count > MAX_BEAN_PURCHASE_COUNT) {
-      setCoinPurchaseError(`请输入 1 到 ${MAX_BEAN_PURCHASE_COUNT} 之间的整数。`);
+    if (!Number.isFinite(count) || count < 100 || count > MAX_BEAN_PURCHASE_COUNT) {
+      setCoinPurchaseError(`商户购买币每次至少 100 币，最多 ${MAX_BEAN_PURCHASE_COUNT} 币。`);
       return;
     }
     setCoinPurchaseBusy(true);
@@ -1138,10 +1138,12 @@ function MerchantDashboardPage() {
 
   async function printMerchantTask(task) {
     if (!task?.taskNo) return;
+    const printEnabled = payload?.settings?.printServiceEnabled !== false;
     const coinCost = Number(task.printCoinCost || 0);
+    const actionText = printEnabled ? "确认已收到顾客付款并开始打印吗？" : "确认已收到顾客付款并加载原图吗？";
     const confirmMessage = coinCost > 0
-      ? `确认已收到顾客付款并开始打印吗？本任务共 ${task.imageCount} 张图，将扣除 ${coinCost} 币。`
-      : "确认已收到顾客付款并开始打印吗？";
+      ? `${actionText}本任务共 ${task.imageCount} 张图，将扣除 ${coinCost} 币。`
+      : actionText;
     if (!window.confirm(confirmMessage)) return;
     const taskNo = task.taskNo;
     setTaskActionNo(taskNo);
@@ -1257,6 +1259,7 @@ function MerchantDashboardPage() {
   const merchant = payload?.merchant;
   const wechatAlertEnabled = payload?.settings?.wechatAlertEnabled !== false;
   const printer = overview?.printer;
+  const printServiceEnabled = payload?.settings?.printServiceEnabled !== false;
   const inWechatBrowser = /MicroMessenger/i.test(window.navigator.userAgent);
   const merchantEntryUrl = `${window.location.origin}/merchant`;
 
@@ -1303,27 +1306,29 @@ function MerchantDashboardPage() {
 
       {payload?.isMerchant ? (
         <>
-          <section className="merchant-card">
-            <div className="merchant-card-head">
-              <h2>当前状态</h2>
-              <button className="merchant-settings-button" onClick={() => setCustomPrintOpen(true)} type="button">自定义打印</button>
-            </div>
-            {(() => {
-              const state = deriveMerchantPrinterState(printer);
-              return (
-                <div className={`merchant-status-hero ${state.tone}`}>
-                  <strong>{state.label}</strong>
-                  {state.note ? <em>{state.note}</em> : null}
-                </div>
-              );
-            })()}
-            <p className="merchant-status-queue">排队任务：{printer?.queuedCount || 0} 个</p>
-            {printer?.connected ? null : (
-              <p className="storage-note">打印机状态由店内打印代理上报，接入后这里会实时显示在线、故障、缺纸和打印进度。</p>
-            )}
-          </section>
+          {printServiceEnabled ? (
+            <section className="merchant-card">
+              <div className="merchant-card-head">
+                <h2>当前状态</h2>
+                <button className="merchant-settings-button" onClick={() => setCustomPrintOpen(true)} type="button">自定义打印</button>
+              </div>
+              {(() => {
+                const state = deriveMerchantPrinterState(printer);
+                return (
+                  <div className={`merchant-status-hero ${state.tone}`}>
+                    <strong>{state.label}</strong>
+                    {state.note ? <em>{state.note}</em> : null}
+                  </div>
+                );
+              })()}
+              <p className="merchant-status-queue">排队任务：{printer?.queuedCount || 0} 个</p>
+              {printer?.connected ? null : (
+                <p className="storage-note">打印机状态由店内打印代理上报，接入后这里会实时显示在线、故障、缺纸和打印进度。</p>
+              )}
+            </section>
+          ) : null}
 
-          {overview?.wechatFollow?.followed === false ? (
+          {printServiceEnabled && overview?.wechatFollow?.followed === false ? (
             <section className="merchant-card merchant-follow-card">
               <div className="merchant-card-head">
                 <h2>关注服务号接收提醒</h2>
@@ -1347,7 +1352,7 @@ function MerchantDashboardPage() {
             </section>
           ) : null}
 
-          {payload?.role === "owner" ? (
+          {payload?.role === "owner" && printServiceEnabled ? (
             <section className="merchant-card">
               <div className="merchant-card-head">
                 <h2>消息提醒</h2>
@@ -1371,7 +1376,7 @@ function MerchantDashboardPage() {
             </section>
           ) : null}
 
-          {payload?.role === "owner" ? (
+          {payload?.role === "owner" && printServiceEnabled ? (
             <section className="merchant-card">
               <div className="merchant-card-head">
                 <h2>打印纸张与尺寸</h2>
@@ -1524,11 +1529,11 @@ function MerchantDashboardPage() {
                     {task.isOfflinePending ? (
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
-                          {taskActionNo === task.taskNo ? "处理中" : "确认收款并打印"}
+                          {taskActionNo === task.taskNo ? "处理中" : printServiceEnabled ? "确认收款并打印" : "确认收款并加载原图"}
                         </button>
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>
-                    ) : task.canPrint ? (
+                    ) : task.canPrint && printServiceEnabled ? (
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
                           {taskActionNo === task.taskNo ? "处理中" : "开始打印"}
@@ -1536,12 +1541,12 @@ function MerchantDashboardPage() {
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>
                     ) : null}
-                    {task.images?.length && task.taskType !== "custom" && !task.isOfflinePending ? (
+                    {printServiceEnabled && task.images?.length && task.taskType !== "custom" && !task.isOfflinePending ? (
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" onClick={() => openReprint(task)} type="button">再次打印</button>
                       </div>
                     ) : null}
-                    {task.canRetry ? (
+                    {printServiceEnabled && task.canRetry ? (
                       <div className="merchant-task-retry">
                         <p className="error-note">打印失败：{task.printError || "请检查打印机后重试。"}</p>
                         <button className="merchant-settings-button" disabled={retryingJobId === task.printJobId} onClick={() => {
@@ -1569,7 +1574,7 @@ function MerchantDashboardPage() {
         </>
       ) : null}
 
-      {customPrintOpen ? <CustomPrintEditor printer={printer} onClose={() => setCustomPrintOpen(false)} onSubmitted={() => {
+      {customPrintOpen && printServiceEnabled ? <CustomPrintEditor printer={printer} onClose={() => setCustomPrintOpen(false)} onSubmitted={() => {
         setCustomPrintOpen(false); setReprintMessage("自定义打印任务已提交，可在任务列表查看进度。");
         loadTasks(1); loadOverview().catch(() => {});
       }} /> : null}
@@ -1688,6 +1693,7 @@ function MerchantDashboardPage() {
           coinCount={coinPurchaseCount}
           busy={coinPurchaseBusy}
           error={coinPurchaseError}
+          merchantMode
           payment={coinPurchasePayment}
           purchase={coinPurchase}
           unitPriceCents={coinPurchaseUnitPriceCents}
@@ -2010,9 +2016,20 @@ function BeanPurchaseModal({ beanCount, busy, error, payment, purchase, unitPric
   </section></div>;
 }
 
-function CoinPurchaseModal({ coinCount, busy, error, payment, purchase, unitPriceCents, onClose, onCountChange, onRestart, onRetry, onSubmit }) {
+// 商户购币阶梯价：100 币起充；300 币 8 折，500 币及以上 6 折。
+function getMerchantCoinUnitPriceCents(baseUnitPriceCents, coinCount) {
+  const base = Math.max(1, Number(baseUnitPriceCents || 0));
+  const rate = coinCount >= 500 ? 0.6 : coinCount >= 300 ? 0.8 : 1;
+  return Math.max(1, Math.round(base * rate));
+}
+
+function CoinPurchaseModal({ coinCount, busy, error, merchantMode = false, payment, purchase, unitPriceCents, onClose, onCountChange, onRestart, onRetry, onSubmit }) {
+  const minCount = merchantMode ? 100 : 1;
   const safeCount = Math.min(Math.max(Math.trunc(Number(coinCount || 0)), 0), MAX_BEAN_PURCHASE_COUNT);
-  const unitPrice = Math.max(1, Number(purchase?.unitPriceCents || unitPriceCents || 100));
+  const baseUnitPrice = Math.max(1, Number(unitPriceCents || 100));
+  const unitPrice = purchase?.unitPriceCents
+    ? Math.max(1, Number(purchase.unitPriceCents))
+    : merchantMode ? getMerchantCoinUnitPriceCents(baseUnitPrice, safeCount) : baseUnitPrice;
   const amountCents = purchase?.amountCents ?? safeCount * unitPrice;
   const isPaid = purchase?.status === "paid";
   const isExpired = purchase?.status === "cancelled" || (purchase?.expiresAt && Date.parse(purchase.expiresAt) <= Date.now());
@@ -2020,8 +2037,8 @@ function CoinPurchaseModal({ coinCount, busy, error, payment, purchase, unitPric
   const isNative = payment?.channel === "wechat_native" && payment?.codeUrl;
   return <div className="modal-backdrop draw-card-confirm" onClick={() => !busy && onClose()} role="presentation"><section className="draw-card-confirm-panel body-book-bean-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="购买币">
     <button className="icon-button" disabled={busy} onClick={onClose} type="button" aria-label="关闭购买币"><X size={18} /></button><p className="draw-card-kicker">Buy coins</p><h2>购买币</h2>
-    <p className="storage-note">{formatCurrencyCents(unitPrice)} = 1 币。</p>
-    {isPaid ? <><p className="success-note">购买成功，{purchase.coinCount} 币已到账。</p><div className="draw-card-confirm-actions"><button className="draw-card-primary" onClick={onClose} type="button">完成</button></div></> : isExpired ? <><p className="error-note">该购买单已过期，未产生扣款。请重新创建购买单后再支付。</p><div className="draw-card-confirm-actions"><button className="draw-card-secondary" onClick={onClose} type="button">关闭</button><button className="draw-card-primary" disabled={busy} onClick={onRestart} type="button">重新购买</button></div></> : isManual ? <article className="manual-payment-guide"><strong>请扫描商户收款码付款</strong><img alt="微信商户收款码" className="manual-payment-qr" src="/payment/wechat-merchant-collection.png" /><p>应付金额 {formatCurrencyCents(amountCents)}</p><p>购买单号：{purchase?.purchaseNo || "--"}</p><small>付款后管理员确认到账，币将自动发放。</small></article> : isNative ? <article className="native-payment-panel"><h3>请使用微信扫码付款</h3><p className="storage-note">应付金额 {formatCurrencyCents(amountCents)}，扫码后无需手动输入金额。</p><img alt="购买币微信支付二维码" className="native-payment-qr" src={createQrSvgDataUrl(payment.codeUrl, { margin: 1 })} /><p className="storage-note">支付成功后币会自动到账。</p></article> : <><div className="body-book-wallet-actions">{[10, 20, 40, 100].map((count) => <button className="draw-card-secondary" disabled={busy || Boolean(purchase)} key={count} onClick={() => onCountChange(count)} type="button">{count} 币</button>)}</div><label className="body-book-wallet-field"><span>购买数量（1–1000 币）</span><input disabled={busy || Boolean(purchase)} min="1" max={MAX_BEAN_PURCHASE_COUNT} onChange={(event) => onCountChange(event.target.value)} type="number" value={coinCount} /></label><p className="body-book-bean-balance">应付 <strong>{formatCurrencyCents(amountCents)}</strong></p><div className="draw-card-confirm-actions"><button className="draw-card-secondary" disabled={busy} onClick={onClose} type="button">取消</button><button className="draw-card-primary" disabled={busy || safeCount < 1} onClick={purchase ? onRetry : onSubmit} type="button">{busy ? "处理中" : purchase ? "重新发起支付" : `支付 ${formatCurrencyCents(amountCents)}`}</button></div></>}
+    <p className="storage-note">{merchantMode ? `${formatCurrencyCents(baseUnitPrice)}/币起，100 币起充；300 币 8 折，500 币及以上 6 折。` : `${formatCurrencyCents(unitPrice)} = 1 币。`}</p>
+    {isPaid ? <><p className="success-note">购买成功，{purchase.coinCount} 币已到账。</p><div className="draw-card-confirm-actions"><button className="draw-card-primary" onClick={onClose} type="button">完成</button></div></> : isExpired ? <><p className="error-note">该购买单已过期，未产生扣款。请重新创建购买单后再支付。</p><div className="draw-card-confirm-actions"><button className="draw-card-secondary" onClick={onClose} type="button">关闭</button><button className="draw-card-primary" disabled={busy} onClick={onRestart} type="button">重新购买</button></div></> : isManual ? <article className="manual-payment-guide"><strong>请扫描商户收款码付款</strong><img alt="微信商户收款码" className="manual-payment-qr" src="/payment/wechat-merchant-collection.png" /><p>应付金额 {formatCurrencyCents(amountCents)}</p><p>购买单号：{purchase?.purchaseNo || "--"}</p><small>付款后管理员确认到账，币将自动发放。</small></article> : isNative ? <article className="native-payment-panel"><h3>请使用微信扫码付款</h3><p className="storage-note">应付金额 {formatCurrencyCents(amountCents)}，扫码后无需手动输入金额。</p><img alt="购买币微信支付二维码" className="native-payment-qr" src={createQrSvgDataUrl(payment.codeUrl, { margin: 1 })} /><p className="storage-note">支付成功后币会自动到账。</p></article> : <><div className="body-book-wallet-actions">{(merchantMode ? [100, 300, 500, 1000] : [10, 20, 40, 100]).map((count) => <button className="draw-card-secondary" disabled={busy || Boolean(purchase)} key={count} onClick={() => onCountChange(count)} type="button">{count} 币</button>)}</div><label className="body-book-wallet-field"><span>购买数量（{minCount}–1000 币）</span><input disabled={busy || Boolean(purchase)} min={minCount} max={MAX_BEAN_PURCHASE_COUNT} onChange={(event) => onCountChange(event.target.value)} type="number" value={coinCount} /></label><p className="body-book-bean-balance">应付 <strong>{formatCurrencyCents(amountCents)}</strong>{merchantMode && !purchase ? <small>{formatCurrencyCents(unitPrice)}/币</small> : null}</p><div className="draw-card-confirm-actions"><button className="draw-card-secondary" disabled={busy} onClick={onClose} type="button">取消</button><button className="draw-card-primary" disabled={busy || safeCount < minCount} onClick={purchase ? onRetry : onSubmit} type="button">{busy ? "处理中" : purchase ? "重新发起支付" : `支付 ${formatCurrencyCents(amountCents)}`}</button></div></>}
     {error ? <p className="error-note">{error}</p> : null}
   </section></div>;
 }
@@ -3279,6 +3296,20 @@ function BodyBookSharePage() {
   </main>;
 }
 
+// 后台入口不在页面展示：连续点击标题区域 4 次进入后台登录页。
+function useAdminEntryTap(windowMs = 1500) {
+  const tapRef = useRef({ count: 0, at: 0 });
+  return () => {
+    const now = Date.now();
+    const last = tapRef.current;
+    tapRef.current = { count: now - last.at <= windowMs ? last.count + 1 : 1, at: now };
+    if (tapRef.current.count >= 4) {
+      tapRef.current = { count: 0, at: 0 };
+      window.location.assign("/admin");
+    }
+  };
+}
+
 function BodyBookPage() {
   const [themes, setThemes] = useState(BODY_BOOK_THEME_FALLBACKS);
   const [billingEnabled, setBillingEnabled] = useState(false);
@@ -3339,6 +3370,7 @@ function BodyBookPage() {
   const [bookOrderBusy, setBookOrderBusy] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef(null);
+  const handleAdminEntryTap = useAdminEntryTap();
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyPageKey, setBusyPageKey] = useState("");
@@ -4403,7 +4435,7 @@ function BodyBookPage() {
   return (
     <main className="body-book-page">
       <header className={`body-book-header${home ? " body-book-home-header" : ""}`}>
-        <div className="body-book-header-copy">
+        <div className="body-book-header-copy" onClick={handleAdminEntryTap}>
           <div className="body-book-title-lockup">
             <p aria-hidden="true" className="body-book-title-english"><span className="title-coral title-tilt-1">M</span><span className="title-gold title-tilt-2">y</span><span className="title-space" /><span className="title-green title-tilt-3">F</span><span className="title-teal title-tilt-4">i</span><span className="title-blue title-tilt-5">r</span><span className="title-indigo title-tilt-6">s</span><span className="title-purple title-tilt-7">t</span><span className="title-space" /><span className="title-orange title-tilt-8">B</span><span className="title-pink title-tilt-9">o</span><span className="title-cyan title-tilt-10">o</span><span className="title-mint title-tilt-11">k</span><span className="title-blue title-tilt-12">s</span></p>
             <h1>我的第一本认知书</h1>
@@ -4415,7 +4447,7 @@ function BodyBookPage() {
           <button className="draw-card-secondary body-book-header-cart" onClick={() => window.location.assign("/book/cart")} type="button"><ShoppingCart size={16} /><span>购物车</span></button>
           <button className="draw-card-secondary body-book-header-works" onClick={() => window.location.assign("/book/works")} type="button"><Layers3 size={16} /><span>我的作品</span></button>
           <button className="draw-card-secondary body-book-header-balance" onClick={() => setShowBeanInfo(true)} type="button"><span>余额</span><strong>{visitorState ? visitorState.account?.beanBalance || 0 : "--"}</strong><span>豆</span></button>
-          <div className="body-book-user-area" ref={userMenuRef}><button aria-label={isBookAccountRegistered ? `账户：${bookAccountName}` : "登录或注册"} className={`draw-card-secondary body-book-account-button${isBookAccountRegistered ? " is-signed-in" : " is-guest"}`} onClick={() => isBookAccountRegistered ? setShowUserMenu((value) => !value) : setShowAuthModal(true)} title={isBookAccountRegistered ? bookAccountName : "登录 / 注册"} type="button">{isBookAccountRegistered && bookWechatAvatarUrl ? <img alt="" src={bookWechatAvatarUrl} /> : <span>{isBookAccountRegistered ? bookAccountName.slice(0, 1) : "登录"}</span>}</button>{showUserMenu && isBookAccountRegistered ? <div className="body-book-user-menu"><span className="body-book-user-menu-name">{bookAccountName}</span><button onClick={() => window.location.assign("/book/orders")} type="button">我的订单</button><button className="body-book-user-menu-invite" onClick={() => window.location.assign("/book/referrals?source=book")} type="button">我的邀请</button><button onClick={async () => { await logoutCurrentAccount(); setShowUserMenu(false); setVisitorState(await fetchVisitorState()); }} type="button">退出登录</button></div> : null}</div>
+          <div className="body-book-user-area" ref={userMenuRef}><button aria-label={isBookAccountRegistered ? `账户：${bookAccountName}` : "登录或注册"} className={`draw-card-secondary body-book-account-button${isBookAccountRegistered ? " is-signed-in" : " is-guest"}`} onClick={() => isBookAccountRegistered ? setShowUserMenu((value) => !value) : setShowAuthModal(true)} title={isBookAccountRegistered ? bookAccountName : "登录 / 注册"} type="button">{isBookAccountRegistered && bookWechatAvatarUrl ? <img alt="" src={bookWechatAvatarUrl} /> : <span>{isBookAccountRegistered ? bookAccountName.slice(0, 1) : "登录"}</span>}</button>{showUserMenu && isBookAccountRegistered ? <div className="body-book-user-menu"><span className="body-book-user-menu-name">{bookAccountName}</span>{visitorState?.isMerchant ? <button onClick={() => window.location.assign("/merchant")} type="button">商户入口</button> : null}<button onClick={() => window.location.assign("/book/orders")} type="button">我的订单</button><button className="body-book-user-menu-invite" onClick={() => window.location.assign("/book/referrals?source=book")} type="button">我的邀请</button><button onClick={async () => { await logoutCurrentAccount(); setShowUserMenu(false); setVisitorState(await fetchVisitorState()); }} type="button">退出登录</button></div> : null}</div>
         </div>
       </header>
 
@@ -4457,7 +4489,7 @@ function BodyBookPage() {
       {showBookCheckout ? <div className="modal-backdrop" onClick={() => !bookOrderBusy && setShowBookCheckout(false)} role="presentation"><section className="body-book-project-modal body-book-checkout-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="下单认知书实体书"><button className="icon-button" disabled={bookOrderBusy} onClick={() => setShowBookCheckout(false)} type="button"><X size={18} /></button><p className="body-book-kicker">Print your book</p><h2>{bookOrderBlockReason ? "暂时无法下单" : "下单认知书实体书"}</h2>{bookOrderBlockReason ? <><div className="body-book-checkout-blocked"><AlertTriangle size={24} /><p>{bookOrderBlockReason}</p></div><div className="draw-card-confirm-actions"><button className="draw-card-primary" onClick={() => setShowBookCheckout(false)} type="button">知道了</button></div></> : <><p>以下为将要印刷的全部页面，共 {bookPreviewPages.length} 页；成书时会自动插入对应的内置认知页，不含固定封底。</p><div className="body-book-checkout-preview" aria-label="成书预览">{bookPreviewPages.map((page, index) => <figure className="body-book-checkout-preview-item" key={`${page.key}-${index}`}><img alt={`${page.title} 成书预览`} decoding="async" loading="lazy" src={getBodyBookThumbnail(page)} /><figcaption><span>第 {index + 1} 页</span><strong>{page.title}</strong></figcaption></figure>)}</div><div className="draw-card-order-summary"><p>实体书 {formatCurrencyCents(bodyBookPricing.priceCents)}</p><p>邮费 {Number(bodyBookPricing.shippingFeeCents || 0) > 0 ? formatCurrencyCents(bodyBookPricing.shippingFeeCents) : "包邮"}</p><strong>实付 {formatCurrencyCents(bookOrderPayablePreviewCents)}</strong><p className="draw-card-order-summary-warning">AI生成图片可能会有穿帮现象（如手指数异常等），请重点检查。如有问题可重新生成单张图片，下单后无法更改。</p></div><div className="draw-card-order-form"><label className="field-label">收件人<input onChange={(event) => setBookOrderForm((current) => ({ ...current, receiverName: event.target.value }))} type="text" value={bookOrderForm.receiverName} /></label><label className="field-label">手机号<input onChange={(event) => setBookOrderForm((current) => ({ ...current, receiverPhone: event.target.value }))} type="tel" value={bookOrderForm.receiverPhone} /></label><label className="field-label">收货地址<input onChange={(event) => setBookOrderForm((current) => ({ ...current, address: event.target.value, addressDetail: event.target.value }))} type="text" value={bookOrderForm.address || bookOrderForm.addressDetail || ""} /></label><label className="field-label">备注<textarea onChange={(event) => setBookOrderForm((current) => ({ ...current, remark: event.target.value }))} rows="2" value={bookOrderForm.remark} /></label></div><div className="draw-card-confirm-actions"><button className="draw-card-secondary" disabled={bookOrderBusy} onClick={() => setShowBookCheckout(false)} type="button">取消</button><button className="draw-card-primary" disabled={bookOrderBusy} onClick={submitBookOrder} type="button">{bookOrderBusy ? "创建订单中" : formatPaymentButtonLabel(bookOrderPayablePreviewCents)}</button></div></>}</section></div> : null}
       {showAuthModal ? <AuthModal description={pendingBookOriginalDownloadRef.current ? "下载认知书原图前，请先注册并登录。" : pendingBookShareRef.current ? "分享认知书前，请先注册并登录。" : ""} onAuthenticated={async () => { setShowAuthModal(false); const nextVisitorState = await fetchVisitorState(); setVisitorState(nextVisitorState); setBookOrderForm((current) => fillOrderAddressFromSaved(current, nextVisitorState?.account)); await loadSavedBooks(); if (pendingReferralRef.current) { pendingReferralRef.current = false; await showReferralDialog(); } if (pendingBookCheckoutRef.current) { pendingBookCheckoutRef.current = false; setShowBookCheckout(true); } if (pendingBeanPurchaseRef.current) { pendingBeanPurchaseRef.current = false; openBeanPurchase(); } if (pendingBookShareRef.current) { pendingBookShareRef.current = false; await createAndShareBookProject(); } const pendingDownload = pendingBookOriginalDownloadRef.current; pendingBookOriginalDownloadRef.current = null; if (pendingDownload) await downloadBookOriginal(pendingDownload.page, pendingDownload.projectId); }} onClose={() => { pendingReferralRef.current = false; pendingBookCheckoutRef.current = false; pendingBeanPurchaseRef.current = false; pendingBookShareRef.current = false; pendingBookOriginalDownloadRef.current = null; setShowAuthModal(false); }} reloadOnLogin={false} /> : null}
       {showContactModal ? <div className="modal-backdrop draw-card-confirm" onClick={() => setShowContactModal(false)} role="presentation"><section className="draw-card-confirm-panel draw-card-contact-panel body-book-contact-panel" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="联系客服"><button className="icon-button" onClick={() => setShowContactModal(false)} type="button" aria-label="关闭弹窗"><X size={18} /></button><div className="draw-card-contact-copy"><h3>联系客服</h3><p>复制客服微信，返回微信添加</p><div className="draw-card-contact-id"><span>{getContactWechatId(orderConfig)}</span></div></div><div className="draw-card-confirm-actions"><button className="draw-card-primary" onClick={copyBookContactWechat} type="button"><Clipboard size={16} /><span>{contactCopied ? "已复制" : "复制微信号"}</span></button></div></section></div> : null}
-      <footer className="body-book-page-footer"><a className="body-book-admin-entry" href="/merchant" aria-label="进入商户工作台">商户入口</a><a className="body-book-admin-entry" href="/admin" aria-label="进入后台管理">后台入口</a></footer>
+      <footer className="body-book-page-footer" aria-hidden="true" />
     </main>
   );
 }
@@ -6620,6 +6652,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const resultMediaRefs = useRef(new Map());
   const cardClipPanelRef = useRef(null);
   const userMenuRef = useRef(null);
+  const handleAdminEntryTap = useAdminEntryTap();
   const flightTimeoutRef = useRef(null);
   const clipPulseTimeoutRef = useRef(null);
   const finishAnimTimeoutRef = useRef(null);
@@ -8324,6 +8357,11 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
           {showUserMenu && isRegistered ? (
             <div className="draw-card-user-inline-menu" role="menu">
               <span className="draw-card-user-inline-menu-name">{accountName}</span>
+              {visitorState?.isMerchant ? (
+                <button onClick={() => window.location.assign("/merchant")} role="menuitem" type="button">
+                  商户入口
+                </button>
+              ) : null}
               <button onClick={() => window.location.assign("/fridge/orders")} role="menuitem" type="button">
                 我的订单
               </button>
@@ -8601,7 +8639,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         <section className="draw-card-stage">
           <div className={`draw-card-stage-layout${isDrawCardExperience ? " draw-card-stage-layout-no-account" : ""}`}>
             <div className="draw-card-stage-main">
-              <div className="draw-card-hero">
+              <div className="draw-card-hero" onClick={handleAdminEntryTap}>
                 {titleKicker ? <p className="draw-card-kicker">{titleKicker}</p> : null}
                 {isDrawCardExperience ? (
                   <img className="draw-card-handwritten-title" src="/ui/ai-artist-title.png" alt={title} />
@@ -8611,11 +8649,11 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                 {subtitle ? <p className="draw-card-subtitle">{subtitle}</p> : null}
                 {isDrawCardExperience ? (
                   (sameStyleId || blindBoxMode) ? (
-                    <div className="draw-card-style-picker-actions">
+                    <div className="draw-card-style-picker-actions" onClick={(event) => event.stopPropagation()}>
                       {renderDrawCardPrimaryNav()}
                       {renderDrawCardUtilityBar()}
                     </div>
-                  ) : renderDrawCardUtilityBar()
+                  ) : <div onClick={(event) => event.stopPropagation()}>{renderDrawCardUtilityBar()}</div>
                 ) : null}
               </div>
 
@@ -8715,11 +8753,11 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         <section className="draw-card-stage">
           <div className="draw-card-style-picker-page">
             <div className="draw-card-style-picker-head">
-              <div>
+              <div onClick={handleAdminEntryTap}>
                 <img className="draw-card-handwritten-title" src="/ui/ai-artist-title.png" alt={title} />
                 <p className="draw-card-subtitle">让有意义的照片更精美</p>
                 {sameStyleId ? <span className="draw-card-style-picker-same-style-badge">做同款</span> : null}
-                <div className="draw-card-style-picker-actions">
+                <div className="draw-card-style-picker-actions" onClick={(event) => event.stopPropagation()}>
                   {renderDrawCardPrimaryNav()}
                   {renderDrawCardUtilityBar()}
                 </div>
@@ -8877,14 +8915,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         </section>
       )}
 
-      <footer className="draw-card-page-footer">
-        <a className="draw-card-utility-link" href="/merchant" aria-label="进入商户工作台">
-          商户入口
-        </a>
-        <a className="draw-card-utility-link" href="/admin" aria-label="进入后台管理">
-          后台入口
-        </a>
-      </footer>
+      <footer className="draw-card-page-footer" aria-hidden="true" />
 
       {activeResult && (
         <div className="modal-backdrop draw-card-lightbox" onClick={closeActivePreview} role="presentation">
@@ -14759,7 +14790,7 @@ function StoreOwnerAdminPage() {
   const [busy, setBusy] = useState(false);
   const [profileFor, setProfileFor] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", onsitePaymentMode: "offline", printCoinCost: "5", logoEnabled: false });
+  const [profileForm, setProfileForm] = useState({ storeName: "", wechatId: "", phone: "", onsiteYuan: "", onsitePaymentMode: "offline", printServiceEnabled: true, printCoinCost: "5", logoEnabled: false });
   const [profileError, setProfileError] = useState("");
   const [profileSaved, setProfileSaved] = useState("");
   const [profileLoading, setProfileLoading] = useState(false);
@@ -14852,6 +14883,7 @@ function StoreOwnerAdminPage() {
         phone: detail.phone || "",
         onsiteYuan: (Number(detail.onsiteUnitPriceCents || 0) / 100).toFixed(2),
         onsitePaymentMode: detail.onsitePaymentMode === "wechat" ? "wechat" : "offline",
+        printServiceEnabled: detail.printServiceEnabled !== false,
         printCoinCost: String(detail.confirmPrintCoinCostPerImage ?? 5),
         logoEnabled: detail.logoEnabled === true
       });
@@ -14882,6 +14914,7 @@ function StoreOwnerAdminPage() {
         phone: profileForm.phone.trim(),
         onsiteUnitPriceCents: onsiteCents,
         onsitePaymentMode: profileForm.onsitePaymentMode,
+        printServiceEnabled: profileForm.printServiceEnabled === true,
         confirmPrintCoinCostPerImage: printCoinCost,
         logoEnabled: profileForm.logoEnabled === true
       });
@@ -15092,7 +15125,7 @@ function StoreOwnerAdminPage() {
 
     {profileFor ? <div className="referral-withdrawal-backdrop" role="presentation" onClick={() => setProfileFor(null)}>
       <div className="referral-withdrawal-modal store-profile-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="task-toolbar compact-toolbar"><div><p className="eyebrow">Profile</p><h3>信息维护 · {identity(profileFor)}</h3><p className="storage-note">店名、冰箱贴单价和到店自取收款方式会直接决定顾客现场制作页的展示、金额与收款流程，保存后立即生效。</p></div><button className="secondary-button" onClick={() => setProfileFor(null)} type="button">关闭</button></div>
+        <div className="task-toolbar compact-toolbar"><div><p className="eyebrow">Profile</p><h3>信息维护 · {identity(profileFor)}</h3><p className="storage-note">店名、冰箱贴单价、到店自取收款方式和是否打印服务会直接决定顾客现场制作页的展示、金额、收款与打印流程，保存后立即生效。</p></div><button className="secondary-button" onClick={() => setProfileFor(null)} type="button">关闭</button></div>
         {profileError ? <p className="error-note">{profileError}</p> : null}{profileSaved ? <p className="success-note">{profileSaved}</p> : null}
         {profileLoading && !profile ? <p className="storage-note">正在加载店家信息…</p> : null}
         {profile ? <>
@@ -15102,7 +15135,8 @@ function StoreOwnerAdminPage() {
             <label className="field-label">通知手机号<input className="field-inline-input" placeholder="接收订单通知的 11 位手机号" value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} /></label>
             <label className="field-label">冰箱贴单价（元）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.onsiteYuan} onChange={(event) => setProfileForm((current) => ({ ...current, onsiteYuan: event.target.value }))} /></label>
             <label className="field-label">到店自取收款方式<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, onsitePaymentMode: event.target.value }))} value={profileForm.onsitePaymentMode}><option value="offline">线下收款（店家工作台确认）</option><option value="wechat">线上微信支付</option></select></label>
-            <label className="field-label">确认收款并打印扣币（币/张）<input className="field-inline-input" min="0" step="1" type="number" value={profileForm.printCoinCost} onChange={(event) => setProfileForm((current) => ({ ...current, printCoinCost: event.target.value }))} /></label>
+            <label className="field-label">是否打印服务<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, printServiceEnabled: event.target.value === "true" }))} value={profileForm.printServiceEnabled ? "true" : "false"}><option value="true">是（工作台显示打印功能）</option><option value="false">否（仅确认收款并加载原图）</option></select></label>
+            <label className="field-label">确认收款扣币（币/张）<input className="field-inline-input" min="0" step="1" type="number" value={profileForm.printCoinCost} onChange={(event) => setProfileForm((current) => ({ ...current, printCoinCost: event.target.value }))} /></label>
           </div>
           <div className="store-logo-panel">
             <div className="store-logo-preview">

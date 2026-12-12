@@ -1519,6 +1519,11 @@ function resolveMerchantConfirmPrintCoinCost(settings) {
   return Math.min(Math.max(value, 0), 1000);
 }
 
+// 商户是否提供打印服务：后台信息维护可关闭，关闭后工作台只确认收款并加载原图，不产生打印任务。
+function resolveMerchantPrintServiceEnabled(settings) {
+  return settings?.printServiceEnabled !== false;
+}
+
 const MERCHANT_SETTINGS_PATH = path.join(rootDir, "data", "merchant-settings.json");
 
 async function readMerchantSettingsMap() {
@@ -1615,12 +1620,27 @@ function merchantPrintTaskStatus(printJob) {
   return { label: "排队中", tone: "is-pending" };
 }
 
+// 不提供打印服务的店家：任务状态只反映收款与履约，不出现“打印”字样。
+function merchantNoPrintTaskStatus(order, paymentStatus, fulfillmentMode) {
+  const status = String(order?.fulfillmentStatus || "");
+  if (status === "completed") return { label: "已完成", tone: "is-online" };
+  if (status === "shipped") return { label: "已发货", tone: "is-online" };
+  if (status === "in_production") return { label: "处理中", tone: "is-processing" };
+  if (status === "cancelled" || status === "refunded") return { label: "已取消", tone: "is-offline" };
+  if (paymentStatus === "paid") return { label: fulfillmentMode === "onsite" ? "已收款" : "已付款", tone: "is-online" };
+  return { label: "待付款", tone: "is-pending" };
+}
+
 // 商户口径：平台收到已支付订单后派发一个打印任务，多张图仍算一个任务。
-function toMerchantTask(order, confirmPrintCoinCostPerImage = 0) {
+function toMerchantTask(order, confirmPrintCoinCostPerImage = 0, printServiceEnabled = true) {
   const printJob = order?.printJob || null;
-  const status = merchantPrintTaskStatus(printJob) || merchantTaskStatus(order?.fulfillmentStatus);
-  const taskNo = String(order?.orderNo || "");
   const paymentStatus = String(order?.paymentStatus || "");
+  const lastPaymentChannel = String(order?.lastPaymentChannel || "");
+  const fulfillmentMode = normalizeOrderFulfillmentMode(order?.fulfillmentMode);
+  const status = printServiceEnabled
+    ? merchantPrintTaskStatus(printJob) || merchantTaskStatus(order?.fulfillmentStatus)
+    : merchantNoPrintTaskStatus(order, paymentStatus, fulfillmentMode);
+  const taskNo = String(order?.orderNo || "");
   const originalUnlocked = paymentStatus === "paid" || Boolean(printJob);
   const imageCount = Number(order?.itemCount || (Array.isArray(order?.items) ? order.items.length : 0));
   const images = (Array.isArray(order?.items) ? order.items : []).map((item) => ({
@@ -1630,8 +1650,6 @@ function toMerchantTask(order, confirmPrintCoinCostPerImage = 0) {
     quantity: Number(item?.quantity || 1),
     originalUrl: originalUnlocked && item?.jobId ? `/api/merchant/jobs/${encodeURIComponent(item.jobId)}/original` : ""
   }));
-  const lastPaymentChannel = String(order?.lastPaymentChannel || "");
-  const fulfillmentMode = normalizeOrderFulfillmentMode(order?.fulfillmentMode);
   const cancelled = String(order?.fulfillmentStatus || "") === "cancelled";
   const isOfflinePending = paymentStatus !== "paid" && lastPaymentChannel === "offline_merchant" && fulfillmentMode === "onsite";
   return {
@@ -1648,7 +1666,7 @@ function toMerchantTask(order, confirmPrintCoinCostPerImage = 0) {
     isOfflinePending,
     originalLocked: !originalUnlocked,
     printCoinCost: originalUnlocked ? 0 : imageCount * Number(confirmPrintCoinCostPerImage || 0),
-    canPrint: !cancelled && !printJob && fulfillmentMode === "onsite",
+    canPrint: printServiceEnabled && !cancelled && !printJob && fulfillmentMode === "onsite",
     canDelete: !cancelled && !printJob && fulfillmentMode === "onsite",
     printJobId: printJob ? Number(printJob.id) : null,
     canRetry: printJob?.status === "failed",
@@ -1657,6 +1675,17 @@ function toMerchantTask(order, confirmPrintCoinCostPerImage = 0) {
     paidAt: order?.paidAt || null,
     images
   };
+}
+
+// 店主本人，或绑定到有效店家的店员，都视为商户。
+function resolveMerchantIdentity(account) {
+  if (!account || account.accountStatus === "disabled") return { merchantAccount: null, role: "" };
+  if (account.isStoreOwner) return { merchantAccount: account, role: "owner" };
+  if (account.storeParentAccountId) {
+    const parent = commerceStore.readAccount(account.storeParentAccountId);
+    if (parent?.isStoreOwner && parent.accountStatus !== "disabled") return { merchantAccount: parent, role: "staff" };
+  }
+  return { merchantAccount: null, role: "" };
 }
 
 app.get("/api/merchant/me", async (req, res, next) => {
@@ -1668,21 +1697,7 @@ app.get("/api/merchant/me", async (req, res, next) => {
       res.json({ authenticated: false, isMerchant: false, role: "", merchant: null, settings: null });
       return;
     }
-    // 店主本人，或绑定到有效店家的店员，都视为商户。
-    let merchantAccount = null;
-    let role = "";
-    if (account.accountStatus !== "disabled") {
-      if (account.isStoreOwner) {
-        merchantAccount = account;
-        role = "owner";
-      } else if (account.storeParentAccountId) {
-        const parent = commerceStore.readAccount(account.storeParentAccountId);
-        if (parent?.isStoreOwner && parent.accountStatus !== "disabled") {
-          merchantAccount = parent;
-          role = "staff";
-        }
-      }
-    }
+    const { merchantAccount, role } = resolveMerchantIdentity(account);
     const isMerchant = Boolean(merchantAccount);
     const settingsMap = isMerchant ? await readMerchantSettingsMap() : {};
     const merchantCoinPurchaseUnitPriceCents = isMerchant
@@ -1705,6 +1720,7 @@ app.get("/api/merchant/me", async (req, res, next) => {
             phone: String(settingsMap[merchantAccount.id]?.phone || ""),
             coinPurchaseUnitPriceCents: merchantCoinPurchaseUnitPriceCents,
             wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false,
+            printServiceEnabled: resolveMerchantPrintServiceEnabled(settingsMap[merchantAccount.id]),
             printSize: normalizeMerchantPrintSize(settingsMap[merchantAccount.id]?.printSize),
             printPresetId: String(settingsMap[merchantAccount.id]?.printPresetId || "")
           }
@@ -1721,7 +1737,9 @@ app.get("/api/merchant/overview", async (req, res, next) => {
     const visitorIds = await listStoreOwnerVisitorIds(account.id);
     const todayStart = getShanghaiDayStartIso();
     const stats = orderStore.summarizeTasksForVisitors({ visitorIds, todayStart });
-    const device = printStore.findPrintDeviceByStoreOwner(account.id);
+    const settingsMap = await readMerchantSettingsMap();
+    const printServiceEnabled = resolveMerchantPrintServiceEnabled(settingsMap[account.id]);
+    const device = printServiceEnabled ? printStore.findPrintDeviceByStoreOwner(account.id) : null;
     const deviceHealth = resolveDeviceHealth(device);
     const deviceReasons = Array.isArray(device?.reasons) ? device.reasons : [];
     const reasonText = deviceReasons.map((reason) => PRINT_DEVICE_REASON_TEXT[reason]).filter(Boolean).join("、");
@@ -1730,6 +1748,7 @@ app.get("/api/merchant/overview", async (req, res, next) => {
     // 自定义打印的画布纸张跟随商户当前预设，切换预设后工作台自动适配。
     const effectivePrintConfig = device ? await resolveMerchantDevicePrintConfig(device) : DEFAULT_PRINT_CONFIG;
     res.json({
+      printServiceEnabled,
       merchant: {
         accountId: account.id,
         name: account.username || account.wechatNickname || account.email || `商户 ${account.id.slice(-6)}`,
@@ -1790,7 +1809,7 @@ app.get("/api/merchant/coin-ledger", async (req, res, next) => {
       signup_bonus: "新客奖励",
       merchant_signup_bonus: "代付新客奖励",
       merchant_signup_bonus_refund: "新客奖励退回",
-      merchant_confirm_print_charge: "确认收款并打印扣币",
+      merchant_confirm_print_charge: "确认收款扣币",
       merchant_confirm_print_charge_refund: "确认失败退回",
       merchant_redemption_escrow: "兑换码预扣",
       merchant_redemption_refund: "兑换码退回",
@@ -1929,6 +1948,8 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
     const visitorIds = await listStoreOwnerVisitorIds(account.id);
     const limit = Math.min(Math.max(Number(req.query?.limit || 20), 1), 100);
     const todayOnly = String(req.query?.today || "") === "1";
+    const settingsMap = await readMerchantSettingsMap();
+    const printServiceEnabled = resolveMerchantPrintServiceEnabled(settingsMap[account.id]);
     // 认知书有独立商户页，当前工作台只展示小画任务。
     const result = printStore.listMerchantTaskReferences({
       ownerId: account.id,
@@ -1936,9 +1957,10 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
       paidFrom: todayOnly ? getShanghaiDayStartIso() : "",
       page: req.query?.page,
       limit,
-      includePending: true
+      includePending: true,
+      // 不提供打印服务的店家不再展示自定义打印任务。
+      includeCustom: printServiceEnabled
     });
-    const settingsMap = await readMerchantSettingsMap();
     const confirmPrintCoinCostPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
     res.json({
       total: result.total,
@@ -1955,7 +1977,8 @@ app.get("/api/merchant/tasks", async (req, res, next) => {
             buyerName: buyer ? getAccountDisplayName(buyer) : "访客",
             printJob: printStore.findPrintJobByOrder(order.id)
           },
-          confirmPrintCoinCostPerImage
+          confirmPrintCoinCostPerImage,
+          printServiceEnabled
         );
       })
     });
@@ -2053,26 +2076,30 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
       String(order.storeOwnerAccountId || "") === account.id;
     if (!owned) throw createHttpError(403, "该任务不属于你的店铺。");
     if (normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") {
-      throw createHttpError(400, "只有到店订单可以确认收款并打印。");
+      throw createHttpError(400, "只有到店订单可以确认收款。");
     }
-    if (String(order.fulfillmentStatus || "") === "cancelled") throw createHttpError(409, "订单已取消，不能打印。");
+    if (String(order.fulfillmentStatus || "") === "cancelled") throw createHttpError(409, "订单已取消，不能确认收款。");
+    const settingsMap = await readMerchantSettingsMap();
+    const printServiceEnabled = resolveMerchantPrintServiceEnabled(settingsMap[account.id]);
     const existingJob = printStore.findPrintJobByOrder(order.id);
     if (existingJob) return res.json({ job: existingJob, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
 
-    const device = printStore.findPrintDeviceByStoreOwner(account.id);
-    if (!device) throw createHttpError(409, "请先绑定打印设备。");
-    const originals = collectOrderOriginalImages(order);
-    const imageUrls = originals.length ? originals : collectOrderGeneratedImages(order);
-    if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
+    const device = printServiceEnabled ? printStore.findPrintDeviceByStoreOwner(account.id) : null;
+    let imageUrls = [];
+    if (printServiceEnabled) {
+      if (!device) throw createHttpError(409, "请先绑定打印设备。");
+      const originals = collectOrderOriginalImages(order);
+      imageUrls = originals.length ? originals : collectOrderGeneratedImages(order);
+      if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
 
-    const printSizeProblem = await merchantPrintSizeProblem(device, imageUrls);
-    if (printSizeProblem) throw createHttpError(400, printSizeProblem, printSizeProblem);
+      const printSizeProblem = await merchantPrintSizeProblem(device, imageUrls);
+      if (printSizeProblem) throw createHttpError(400, printSizeProblem, printSizeProblem);
+    }
 
-    // 确认线下收款时按「图片张数 × 每张扣币数」从商户账户扣币。
+    // 确认线下收款时按「图片张数 × 每张扣币数」从商户账户扣币；是否打印服务都要扣。
     let chargedAmount = 0;
     let chargedCreated = false;
     if (order.paymentStatus !== "paid") {
-      const settingsMap = await readMerchantSettingsMap();
       const costPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
       const imageCount = orderStore.readOrderItems(order.id).length || Number(order.itemCount || 0) || imageUrls.length;
       const totalCost = costPerImage * imageCount;
@@ -2083,7 +2110,7 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
           reason: "merchant_confirm_print_charge",
           referenceType: "merchant_confirm_print_charge",
           referenceId: order.id,
-          note: `确认收款并打印：${imageCount} 张 × ${costPerImage} 币`
+          note: `确认收款：${imageCount} 张 × ${costPerImage} 币`
         });
         if (!charge.ok) throw createHttpError(409, "币余额不足，请先购买币后再确认收款。");
         chargedAmount = totalCost;
@@ -2110,6 +2137,11 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
         queueOrderOriginalImageBundle(printableOrder);
       }
 
+      if (!printServiceEnabled) {
+        res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+        return;
+      }
+
       const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
       res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
     } catch (error) {
@@ -2121,10 +2153,10 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
             reason: "merchant_confirm_print_charge_refund",
             referenceType: "merchant_confirm_print_charge_refund",
             referenceId: order.id,
-            note: "确认收款并打印失败，退回扣币"
+            note: "确认收款失败，退回扣币"
           });
         } catch (refundError) {
-          console.error("[merchant] 确认收款打印失败退回扣币失败", refundError);
+          console.error("[merchant] 确认收款失败退回扣币失败", refundError);
         }
       }
       throw error;
@@ -2224,6 +2256,7 @@ app.get("/api/merchant/settings", async (req, res, next) => {
     res.json({
       phone: String(settingsMap[account.id]?.phone || ""),
       wechatAlertEnabled: settingsMap[account.id]?.wechatAlertEnabled !== false,
+      printServiceEnabled: resolveMerchantPrintServiceEnabled(settingsMap[account.id]),
       printSize: normalizeMerchantPrintSize(settingsMap[account.id]?.printSize),
       printPresetId: String(settingsMap[account.id]?.printPresetId || "")
     });
@@ -3354,7 +3387,7 @@ app.post("/api/coin-purchases", requireWebAccount, async (req, res, next) => {
     const coinCount = normalizeCoinPurchaseCount(req.body?.coinCount);
     const settings = await readAppSettings();
     const pricing = getOrderPricingSnapshot(settings);
-    const unitPriceCents = await resolveCoinPurchaseUnitPriceCents(req, pricing);
+    const unitPriceCents = await resolveCoinPurchaseUnitPriceCents(req, pricing, coinCount);
     const now = new Date();
     const intent = commerceStore.createPaymentIntent({
       accountId: req.webAccount.id,
@@ -3528,7 +3561,7 @@ app.post("/api/payments/wechat/notify", express.text({ type: "*/*" }), async (re
         });
       }
       queueOrderOriginalImageBundle(paidOrder);
-      enqueueOnsitePrintJob(paidOrder);
+      await enqueueOnsitePrintJob(paidOrder);
     }
 
     res.json({ code: "SUCCESS", message: "成功" });
@@ -6356,6 +6389,7 @@ app.get("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req, 
         onsiteUnitPriceCents: resolveStoreOnsiteUnitPriceCents(settings, globalOnsiteUnitPriceCents),
         onsitePaymentMode: resolveStoreOnsitePaymentMode(settings, globalSettings.onsitePaymentMode),
         confirmPrintCoinCostPerImage: resolveMerchantConfirmPrintCoinCost(settings),
+        printServiceEnabled: resolveMerchantPrintServiceEnabled(settings),
         logoUrl,
         logoEnabled: settings.logoEnabled === true
       },
@@ -6395,6 +6429,9 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
     if (!Number.isFinite(confirmPrintCoinCostPerImage) || confirmPrintCoinCostPerImage < 0 || confirmPrintCoinCostPerImage > 1000) {
       throw createHttpError(400, "确认收款每张图扣币数需为 0 到 1000 的整数。");
     }
+    const printServiceEnabled = req.body?.printServiceEnabled !== undefined
+      ? req.body.printServiceEnabled === true || req.body.printServiceEnabled === "true"
+      : resolveMerchantPrintServiceEnabled(settingsMap[accountId]);
     account = commerceStore.updateStoreOwnerName(accountId, storeName);
     account = commerceStore.updateStoreOwnerWechat(accountId, wechatId);
     const hasLogoEnabled = req.body?.logoEnabled !== undefined && req.body?.logoEnabled !== null;
@@ -6405,12 +6442,13 @@ app.patch("/api/admin/store-owners/:accountId/profile", requireAdmin, async (req
       onsiteUnitPriceCents,
       onsitePaymentMode,
       confirmPrintCoinCostPerImage,
+      printServiceEnabled,
       logoEnabled,
       updatedAt: new Date().toISOString()
     };
     await writeMerchantSettingsMap(settingsMap);
     const logoUrl = await resolveStoreOwnerLogoUrl(accountId, settingsMap[accountId]);
-    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, onsitePaymentMode, confirmPrintCoinCostPerImage, logoUrl, logoEnabled } });
+    res.json({ profile: { accountId, storeName, wechatId, phone, onsiteUnitPriceCents, onsitePaymentMode, confirmPrintCoinCostPerImage, printServiceEnabled, logoUrl, logoEnabled } });
   } catch (error) {
     next(error);
   }
@@ -7400,7 +7438,7 @@ app.patch("/api/admin/orders/:orderId", requireAdmin, async (req, res) => {
     }
 
     if (patch.paymentStatus === "paid" && order.paymentStatus === "unpaid") {
-      confirmManualOrderPayment(order);
+      await confirmManualOrderPayment(order);
     }
     const updated = orderStore.updateOrder(req.params.orderId, patch);
     if (updated?.fulfillmentStatus === "completed") {
@@ -7418,7 +7456,7 @@ app.post("/api/admin/orders/:orderId/confirm-manual-payment", requireAdmin, asyn
   try {
     const order = orderStore.readOrderWithRelations(req.params.orderId);
     if (!order) return res.status(404).json({ message: "订单不存在。" });
-    const updated = confirmManualOrderPayment(order);
+    const updated = await confirmManualOrderPayment(order);
     queueOrderOriginalImageBundle(updated);
     res.json({ order: toPublicOrder(updated, { includePrivate: true }) });
   } catch (error) {
@@ -11355,14 +11393,18 @@ async function buildOrderPricingConfig(order) {
   };
 }
 
-// 商户工作台购币按商户价，普通用户按普通价。
-async function resolveCoinPurchaseUnitPriceCents(req, pricing) {
+// 商户工作台购币按商户价并应用阶梯折扣，普通用户按普通价。
+async function resolveCoinPurchaseUnitPriceCents(req, pricing, coinCount) {
+  let isMerchant = false;
   try {
     await resolveMerchantAccess(req);
-    return pricing.merchantCoinPurchaseUnitPriceCents;
-  } catch {
-    return pricing.coinPurchaseUnitPriceCents;
+    isMerchant = true;
+  } catch {}
+  if (!isMerchant) return pricing.coinPurchaseUnitPriceCents;
+  if (coinCount < MERCHANT_COIN_MIN_PURCHASE_COUNT) {
+    throw createHttpError(400, "商户购买币每次至少 100 币。");
   }
+  return getMerchantCoinUnitPriceCents(pricing.merchantCoinPurchaseUnitPriceCents, coinCount);
 }
 
 async function enrichBodyBookOrderThemeName(order) {
@@ -11407,6 +11449,14 @@ function normalizeCoinPurchaseCount(value) {
     throw createHttpError(400, "购买数量需为 1 到 1000 之间的整数。");
   }
   return coinCount;
+}
+
+// 商户购币阶梯价：100 币起充；300 币 8 折，500 币及以上 6 折。
+const MERCHANT_COIN_MIN_PURCHASE_COUNT = 100;
+function getMerchantCoinUnitPriceCents(baseUnitPriceCents, coinCount) {
+  const base = Math.max(1, Math.trunc(Number(baseUnitPriceCents || 0)));
+  const rate = coinCount >= 500 ? 0.6 : coinCount >= 300 ? 0.8 : 1;
+  return Math.max(1, Math.round(base * rate));
 }
 
 function getOrderPayableCents(order) {
@@ -11878,6 +11928,7 @@ async function toPublicWebAccountState(req, account) {
       visitorId: req.visitorId,
       tier: "web_account",
       authenticated: true,
+      isMerchant: false,
       quotaLimit: previewCoins,
       quotaUsed: 0,
       quotaRemaining: previewCoins,
@@ -11912,6 +11963,7 @@ async function toPublicWebAccountState(req, account) {
     visitorId: req.visitorId,
     tier: "web_account",
     authenticated: true,
+    isMerchant: Boolean(resolveMerchantIdentity(account).merchantAccount),
     quotaLimit: publicAccount.coinBalance,
     quotaUsed: 0,
     quotaRemaining: publicAccount.coinBalance,
@@ -13668,10 +13720,13 @@ function collectOrderOriginalImages(order) {
   }
 }
 
-function enqueueOnsitePrintJob(order) {
+async function enqueueOnsitePrintJob(order) {
   if (!order || normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") return null;
   // 线下收款的到店订单由店家在工作台确认收款后手动入队，支付回调不自动打印。
   if (String(order.lastPaymentChannel || "") === "offline_merchant" && order.paymentStatus !== "paid") return null;
+  // 后台关闭“打印服务”的店家只确认收款，不创建打印任务。
+  const settingsMap = await readMerchantSettingsMap();
+  if (!resolveMerchantPrintServiceEnabled(settingsMap[order.storeOwnerAccountId])) return null;
   try {
     if (printStore.findPrintJobByOrder(order.id)) return null;
     const originals = collectOrderOriginalImages(order);
@@ -13702,7 +13757,7 @@ function requirePrintDevice(req, res, next) {
   next();
 }
 
-function confirmManualOrderPayment(order) {
+async function confirmManualOrderPayment(order) {
   if (!order) throw createHttpError(404, "订单不存在。");
   if (order.paymentStatus === "paid") return order;
   if (order.paymentStatus !== "unpaid" || order.fulfillmentStatus === "cancelled") {
@@ -13742,7 +13797,7 @@ function confirmManualOrderPayment(order) {
     success: true,
     payload: { mode: "manual_collection", confirmedBy: "admin" }
   });
-  enqueueOnsitePrintJob(paidOrder);
+  await enqueueOnsitePrintJob(paidOrder);
   return paidOrder;
 }
 
