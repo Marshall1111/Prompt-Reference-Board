@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 小画家 · 宠物店 / 文创·咖啡店影像合作方案</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  :root {
+    --ink: #221C17;
+    --muted: #6E655B;
+    --accent: #B3502C;
+    --cream: #F8F5EE;
+    --card: #F1ECE2;
+    --line: #D9D2C5;
+    --dark: #241E19;
+  }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #E7E2D8;
+    color: var(--ink);
+    font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    width: 210mm;
+    height: 297mm;
+    padding: 8mm 9mm 6mm;
+    background: var(--cream);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  header { display: flex; align-items: flex-start; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 3mm; }
+  .logo {
+    width: 9.5mm; height: 9.5mm; border-radius: 50%; background: var(--accent);
+    display: grid; place-items: center; color: #fff; flex: none;
+  }
+  .logo svg { width: 5.6mm; height: 5.6mm; }
+  .brand-name { font-size: 15pt; font-weight: 800; letter-spacing: .01em; }
+  .brand-sub {
+    font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+    font-style: italic; font-size: 11.5pt; color: var(--accent); margin-left: .5mm;
+  }
+  .doc-type { text-align: right; font-size: 6.6pt; color: var(--muted); letter-spacing: .04em; line-height: 1.8; }
+  .doc-type strong { display: block; color: var(--ink); font-size: 7pt; letter-spacing: .08em; }
+
+  .hero { display: grid; grid-template-columns: 108mm 1fr; gap: 8mm; margin-top: 5mm; }
+  .eyebrow { font-size: 6.8pt; letter-spacing: .2em; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+  h1 { margin: 4mm 0 0; font-size: 24pt; line-height: 1.34; font-weight: 800; letter-spacing: -.01em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { margin: 4mm 0 0; font-size: 7.6pt; line-height: 1.85; color: var(--muted); }
+  .lead strong { color: var(--ink); font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin-top: 5mm; }
+  .stat-num { font-size: 17pt; font-weight: 800; line-height: 1; color: var(--accent); }
+  .stat-num small { font-size: 8pt; font-weight: 700; margin-left: .5mm; }
+  .stat-label { margin-top: 1.6mm; font-size: 6.2pt; color: var(--muted); line-height: 1.5; }
+
+  .collage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4mm 2.4mm; }
+  .collage figure { margin: 0; }
+  .collage img {
+    width: 100%; aspect-ratio: 2 / 3; object-fit: contain; display: block;
+    border-radius: 2mm; background: #fff; box-shadow: 0 1mm 2.4mm rgba(50, 36, 24, .12);
+  }
+  .collage figcaption { margin-top: 1.2mm; text-align: center; font-size: 5.6pt; color: var(--muted); }
+  .collage-note { margin-top: 1.6mm; text-align: right; font-size: 5.4pt; color: #9A9186; }
+
+  .usage { margin-top: 5.5mm; background: #EDE7DC; border-radius: 3mm; padding: 4mm 5mm 4.5mm; }
+  .usage-head { display: flex; align-items: baseline; gap: 3mm; }
+  .usage-head h2 { margin: 0; font-size: 9.5pt; font-weight: 800; }
+  .usage-head span { font-size: 6.6pt; color: var(--muted); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; margin-top: 3.5mm; }
+  .step-num { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 15pt; color: var(--accent); line-height: 1; }
+  .step h3 { margin: 1.4mm 0 0; font-size: 8pt; font-weight: 800; }
+  .step p { margin: 1.4mm 0 0; font-size: 6.6pt; line-height: 1.7; color: var(--muted); }
+
+  .split { display: grid; grid-template-columns: 40% 1fr; gap: 7mm; margin-top: 5.5mm; }
+  h2.section { display: flex; align-items: center; gap: 2.5mm; margin: 0 0 3mm; font-size: 10pt; font-weight: 800; }
+  h2.section::before { content: ""; width: 3mm; height: 1mm; background: var(--accent); display: block; }
+  .benefits { display: grid; gap: 2.8mm; }
+  .benefit { border-left: .7mm solid var(--accent); padding-left: 3mm; }
+  .benefit strong { display: block; font-size: 7.8pt; font-weight: 800; }
+  .benefit span { display: block; margin-top: 1mm; font-size: 6.5pt; line-height: 1.7; color: var(--muted); }
+  .products { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6mm; align-content: start; }
+  .product { background: var(--card); border-radius: 2mm; padding: 3mm 3.2mm; }
+  .product svg { width: 4mm; height: 4mm; stroke: var(--ink); fill: none; stroke-width: 1.5; }
+  .product strong { display: block; margin-top: 1.6mm; font-size: 7.6pt; font-weight: 800; }
+  .product span { display: block; margin-top: 1mm; font-size: 6.2pt; line-height: 1.6; color: var(--muted); }
+
+  .deal { margin-top: 5.5mm; background: var(--dark); color: #fff; border-radius: 3mm; padding: 4.5mm 6mm 4mm; }
+  .deal h2 { margin: 0 0 3.2mm; font-size: 10pt; font-weight: 800; }
+  .deal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; }
+  .deal-item strong { display: block; font-size: 7.8pt; font-weight: 800; }
+  .deal-item span { display: block; margin-top: 1.2mm; font-size: 6.3pt; line-height: 1.7; color: #CFC7BC; }
+  .deal-note { margin: 3.4mm 0 0; padding-top: 3mm; border-top: .2mm solid rgba(255,255,255,.16); font-size: 5.9pt; line-height: 1.7; color: #B9B0A4; }
+  .deal-note b { color: #F0EAE1; }
+
+  footer { margin-top: auto; padding-top: 4mm; display: flex; align-items: center; justify-content: space-between; }
+  .footer-copy .script {
+    font-family: "Instrument Serif", Georgia, serif; font-style: italic;
+    font-size: 11pt; color: var(--accent);
+  }
+  .footer-copy p { margin: 1.2mm 0 0; font-size: 5.8pt; color: var(--muted); }
+  .qr { display: flex; align-items: center; gap: 3mm; }
+  .qr img { width: 17mm; height: 17mm; object-fit: contain; background: #fff; border-radius: 1mm; }
+  .qr div { font-size: 5.7pt; line-height: 1.7; color: var(--muted); }
+  .qr strong { display: block; font-size: 6.1pt; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 10 5.5 4.5 9 7h6l3.5-2.5L20 10v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6Z"/>
+          <path d="M9 12.5h.01M15 12.5h.01M10 16c1.2.8 2.8.8 4 0"/>
+        </svg>
+      </div>
+      <span class="brand-name">AI 小画家</span>
+      <span class="brand-sub">PetPaint</span>
+    </div>
+    <div class="doc-type">宠物店 · 文创 / 咖啡店 · 影像合作方案<strong>微信 PetPaint</strong></div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Pet &amp; Lifestyle Stores · Partnership</div>
+      <h1>把每一张照片，<br>变成店里的<em>生意</em>。</h1>
+      <p class="lead">
+        顾客上传一张照片，宠物、人像、合影都可以，约 <strong>1 分钟</strong>生成 <strong>200+ 种艺术风格</strong>的专属画像；
+        选中的作品可做成装饰画，也能做成照片冰箱贴、卡套、钥匙扣。
+        <strong>有订单才扣费，没有投资风险</strong>；自动打印可选配。
+        试运营阶段，我们可提供打印机（需押金）和耗材。
+      </p>
+      <div class="stats">
+        <div><div class="stat-num">200<small>+</small></div><div class="stat-label">艺术风格</div></div>
+        <div><div class="stat-num">1<small>min</small></div><div class="stat-label">AI 出图</div></div>
+        <div><div class="stat-num">0</div><div class="stat-label">投资风险 · 按单扣费</div></div>
+        <div><div class="stat-num">70<small>%+</small></div><div class="stat-label">单个冰箱贴成本约 5 元</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="collage">
+        <figure><img src="assets/sketch-portrait.webp" alt="手绘草稿人像风格示例"><figcaption>手绘草稿人像</figcaption></figure>
+        <figure><img src="assets/money.webp" alt="搞钱上瘾风格示例"><figcaption>搞钱上瘾</figcaption></figure>
+        <figure><img src="assets/retro-comic.webp" alt="复古手绘漫画报风格示例"><figcaption>复古手绘漫画报</figcaption></figure>
+        <figure><img src="assets/korean-flat.webp" alt="韩式平面插画风格示例"><figcaption>韩式平面插画</figcaption></figure>
+        <figure><img src="assets/banwei-dog.webp" alt="班味过浓风格示例"><figcaption>班味过浓</figcaption></figure>
+        <figure><img src="assets/stamp-doodle.webp" alt="涂鸦邮票风格示例"><figcaption>涂鸦邮票</figcaption></figure>
+      </div>
+      <div class="collage-note">以上均为 AI 风格效果示例</div>
+    </div>
+  </section>
+
+  <section class="usage">
+    <div class="usage-head"><h2>门店怎么用</h2><span>顾客自助操作，店员只需推荐与交付</span></div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>扫码选风格</h3>
+        <p>顾客扫门店专属二维码，挑喜欢的风格，上传照片。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>挑选并下单</h3>
+        <p>AI 一次生成多款效果，顾客选中最像、最喜欢的版本。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>确认收款，交付原图</h3>
+        <p>顾客到店付款，门店确认收款后获得原图；如需打印，可选配自动打印服务，设备自动出片。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2 class="section">门店能得到什么</h2>
+      <div class="benefits">
+        <div class="benefit">
+          <strong>利润 70%+</strong>
+          <span>单个冰箱贴成本约 5 元（含 5 币订单佣金约 1.5 元、相纸与磁吸耗材），建议售价 19 元起；装饰画、卡套、钥匙扣等还能拉高客单价。</span>
+        </div>
+        <div class="benefit">
+          <strong>易传播的广告位</strong>
+          <span>成品正面可印门店名称、二维码与活动信息，顾客愿意带回家、愿意分享，持续带来新客。</span>
+        </div>
+        <div class="benefit">
+          <strong>趣味互动，提高用户粘性</strong>
+          <span>顾客等待的几分钟，先免费试生成，喜欢再下单。</span>
+        </div>
+        <div class="benefit">
+          <strong>自动打印，可选加配</strong>
+          <span>选配自动打印后，顾客自助下单，设备自动出片，门店只需装框交付。</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="section">能卖什么</h2>
+      <div class="products">
+        <div class="product">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>
+          <strong>艺术装饰画</strong>
+          <span>相纸打印，装框即卖，适合挂在玄关与宠物角。</span>
+        </div>
+        <div class="product">
+          <svg viewBox="0 0 24 24"><path d="M6 4h12l2 5v11H4V9l2-5Z"/><path d="M4 9h16M9 4v5M15 4v5"/></svg>
+          <strong>照片冰箱贴</strong>
+          <span>低客单、高复购，生日与送礼场景都好卖。</span>
+        </div>
+        <div class="product">
+          <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8"/><circle cx="12" cy="16" r="2"/></svg>
+          <strong>卡套</strong>
+          <span>画像做成随身卡套，证件、门禁卡都能装，实用又好看。</span>
+        </div>
+        <div class="product">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4"/><path d="m12 12 7 7M16 16l2-2M18 18l2-2"/></svg>
+          <strong>钥匙扣</strong>
+          <span>轻便耐挂的随身小物，适合当伴手礼和回头客小单。</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="deal">
+    <h2>合作方式</h2>
+    <div class="deal-grid">
+      <div class="deal-item">
+        <strong>购币开通生图权限</strong>
+        <span>100 币起充，0.3 元/币；300 币 8 折（0.24 元/币），500 币及以上 6 折（0.18 元/币）。</span>
+      </div>
+      <div class="deal-item">
+        <strong>确认收款，扣 5 币/图</strong>
+        <span>顾客到店付款，门店确认收款后获得原图；按实际收款订单的图片数量扣 5 币/图订单佣金。</span>
+      </div>
+      <div class="deal-item">
+        <strong>免费开通商户账号</strong>
+        <span>专属二维码与邀请码，订单自动归属门店；新客扫码首试由门店代付 5 币，24 小时内未下单，剩余币自动退回。不收年费与流水抽成。</span>
+      </div>
+    </div>
+    <p class="deal-note">
+      每一张成品，正反面都是门店广告位。可印门店名称、微信二维码与活动信息；顾客摆在工位、贴在家里，就是持续曝光的流动广告。自动打印为可选增值服务，按需开通。
+    </p>
+  </section>
+
+  <footer>
+    <div class="footer-copy">
+      <div class="script">让有意义的照片更精美。</div>
+      <p>AI 小画家 · 宠物店 / 文创 · 咖啡店影像合作方案 · 一页纸介绍</p>
+    </div>
+    <div class="qr">
+      <img src="assets/style-qr-korean-flat.png" alt="韩式平面插画风格码">
+      <div><strong>扫码免费体验「韩式平面插画」</strong>微信：PetPaint · 领取合作资料</div>
+    </div>
+  </footer>
+</div>
+</body>
+</html>
