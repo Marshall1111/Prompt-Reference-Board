@@ -8,7 +8,7 @@ import "./styles.css";
 import CustomPrintEditor from "./CustomPrintEditor.jsx";
 import AdminVideoWorkshopPage from "./AdminVideoWorkshopPage.jsx";
 import PrintConfigDialog from "./PrintConfigDialog.jsx";
-import { derivePieceSizeForTarget } from "../shared/print-2up-layout.js";
+import { derivePieceSizeForTarget, layoutCapacity } from "../shared/print-2up-layout.js";
 
 const DEFAULT_CONTACT_WECHAT_ID = "PetPaint";
 const DEFAULT_ORDER_ADDRESS = {
@@ -820,6 +820,8 @@ function MerchantDashboardPage() {
   const [printSizeSaving, setPrintSizeSaving] = useState(false);
   const [printSizeError, setPrintSizeError] = useState("");
   const [printSizeMessage, setPrintSizeMessage] = useState("");
+  const [printPresets, setPrintPresets] = useState([]);
+  const [printPresetId, setPrintPresetId] = useState("");
 
   useEffect(() => {
     const size = payload?.settings?.printSize;
@@ -827,9 +829,25 @@ function MerchantDashboardPage() {
       widthMm: size?.widthMm ? String(size.widthMm) : "",
       heightMm: size?.heightMm ? String(size.heightMm) : ""
     });
-  }, [payload?.settings?.printSize?.widthMm, payload?.settings?.printSize?.heightMm]);
+    setPrintPresetId(String(payload?.settings?.printPresetId || ""));
+  }, [payload?.settings?.printSize?.widthMm, payload?.settings?.printSize?.heightMm, payload?.settings?.printPresetId]);
 
-  async function savePrintSize(next) {
+  useEffect(() => {
+    if (payload?.role !== "owner") return undefined;
+    let active = true;
+    readJsonResponse(fetch("/api/merchant/print-presets"))
+      .then((next) => {
+        if (active) setPrintPresets(Array.isArray(next.presets) ? next.presets : []);
+      })
+      .catch(() => {
+        // 预设读取失败不影响尺寸设置，保存时服务端仍会校验。
+      });
+    return () => {
+      active = false;
+    };
+  }, [payload?.role]);
+
+  async function savePrintSettings(next, presetId) {
     setPrintSizeSaving(true);
     setPrintSizeError("");
     setPrintSizeMessage("");
@@ -837,10 +855,10 @@ function MerchantDashboardPage() {
       const response = await readJsonResponse(fetch("/api/merchant/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ printSize: next })
+        body: JSON.stringify({ printSize: next, printPresetId: presetId || null })
       }));
       setPayload((prev) => (prev ? { ...prev, settings: { ...(prev.settings || {}), ...response } } : prev));
-      setPrintSizeMessage(next ? "打印尺寸已保存。" : "已恢复设备默认尺寸。");
+      setPrintSizeMessage(next ? "打印尺寸与预设已保存。" : "已恢复设备默认纸张和尺寸。");
     } catch (nextError) {
       setPrintSizeError(nextError.message || "保存失败，请稍后再试。");
     } finally {
@@ -848,14 +866,27 @@ function MerchantDashboardPage() {
     }
   }
 
+  const selectedPrintPreset = printPresets.find((preset) => preset.id === printPresetId) || null;
   const printSizePreview = useMemo(() => {
     const width = Number(printSizeForm.widthMm);
     const height = Number(printSizeForm.heightMm);
     // 以常见的 2:3 竖版图片给出直观示例，真实打印按任务图片的实际比例计算。
     const piece = derivePieceSizeForTarget(width, height, 2 / 3);
     if (!piece) return "";
-    return `以 2:3 图片为例：实际打印 ${piece.width}×${piece.height}mm，裁切至 ${Math.round(width * 10) / 10}×${Math.round(height * 10) / 10}mm。`;
-  }, [printSizeForm.widthMm, printSizeForm.heightMm]);
+    const base = `以 2:3 图片为例：实际打印 ${piece.width}×${piece.height}mm，裁切至 ${Math.round(width * 10) / 10}×${Math.round(height * 10) / 10}mm。`;
+    const profile = selectedPrintPreset?.config?.profile;
+    const sheetWidth = Number(profile?.sheet_width_mm);
+    const sheetHeight = Number(profile?.sheet_height_mm);
+    if (!(sheetWidth > 0) || !(sheetHeight > 0)) return base;
+    const capacity = layoutCapacity({
+      ...profile,
+      piece_width_mm: piece.width,
+      piece_height_mm: piece.height,
+      piece_orientation: "auto"
+    });
+    const sheetText = `${Math.round(sheetWidth * 10) / 10}×${Math.round(sheetHeight * 10) / 10}mm`;
+    return `${base} 按「${selectedPrintPreset.name}」的 ${sheetText} 纸张，每页最多 ${capacity.capacity} 张。`;
+  }, [printSizeForm.widthMm, printSizeForm.heightMm, selectedPrintPreset]);
 
   useEffect(() => {
     let active = true;
@@ -1343,10 +1374,28 @@ function MerchantDashboardPage() {
           {payload?.role === "owner" ? (
             <section className="merchant-card">
               <div className="merchant-card-head">
-                <h2>打印尺寸</h2>
+                <h2>打印纸张与尺寸</h2>
               </div>
               <div className="merchant-follow-copy">
-                <p className="storage-note">填写最终裁切后的目标尺寸。系统会按图片原始比例放大成品，保证无白边、不拉伸，并自动加上内缩裁切线；不设置时继续使用设备默认尺寸。</p>
+                <p className="storage-note">先选择打印预设（纸张大小与打印参数），再填写最终裁切后的目标尺寸。系统会按图片原始比例放大成品、自动加内缩裁切线，并按预设纸张计算每页最多排几张；不设置尺寸时继续使用设备默认尺寸。切换预设后请确认打印机已装入对应纸张。</p>
+                <label className="field-label">打印预设
+                  <select
+                    className="merchant-print-preset-select"
+                    onChange={(event) => setPrintPresetId(event.target.value)}
+                    value={printPresetId}
+                  >
+                    <option value="">设备默认纸张</option>
+                    {printPresets.map((preset) => {
+                      const profile = preset.config?.profile || {};
+                      const sheetWidth = Number(profile.sheet_width_mm);
+                      const sheetHeight = Number(profile.sheet_height_mm);
+                      const sheetText = sheetWidth > 0 && sheetHeight > 0
+                        ? `（${Math.round(sheetWidth * 10) / 10}×${Math.round(sheetHeight * 10) / 10}mm）`
+                        : "";
+                      return <option key={preset.id} value={preset.id}>{preset.name}{sheetText}</option>;
+                    })}
+                  </select>
+                </label>
                 <div className="merchant-print-size-fields">
                   <label className="field-label">目标宽度 (mm)
                     <input
@@ -1379,16 +1428,17 @@ function MerchantDashboardPage() {
                         setPrintSizeError("请填写目标宽度和目标高度。");
                         return;
                       }
-                      savePrintSize({ widthMm, heightMm }).catch(() => {});
+                      savePrintSettings({ widthMm, heightMm }, printPresetId).catch(() => {});
                     }}
                     type="button"
-                  >保存尺寸</button>
+                  >保存设置</button>
                   <button
                     className="merchant-settings-button"
                     disabled={printSizeSaving}
                     onClick={() => {
                       setPrintSizeForm({ widthMm: "", heightMm: "" });
-                      savePrintSize(null).catch(() => {});
+                      setPrintPresetId("");
+                      savePrintSettings(null, "").catch(() => {});
                     }}
                     type="button"
                   >恢复设备默认</button>

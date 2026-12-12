@@ -1,11 +1,11 @@
 // 2up 自动排版几何：与 print-agent/print_agent.py 的 build_layout 保持一致，
-// 服务端据此把一页成品（最多 4 张）直接渲染成整页，交给盒子原样打印。
+// 服务端据此把一页成品直接渲染成整页，交给盒子原样打印。
 export const PRINT_DPI = 300;
 export const SERVER_SHEET_MODE = "server-sheet-v1";
 export const GUIDE_COLOR = "#BEBEBE";
 export const GUIDE_WIDTH_PX = 2;
 
-export const mmToPixels = (mm) => Math.round(mm / 25.4 * PRINT_DPI);
+export const mmToPixels = (mm, dpi = PRINT_DPI) => Math.round(mm / 25.4 * dpi);
 
 // 成品方向：auto 会在竖放容量不足时自动旋转 90° 横放，裁切后把卡片转回来即可。
 const PIECE_ORIENTATIONS = new Set(["auto", "portrait", "landscape"]);
@@ -19,7 +19,7 @@ function orientationBox(profile, orientation) {
   return { orientation: "portrait", width, height, rotate: false };
 }
 
-// 统计当前纸张与成品尺寸在每个方向下最多能放几张（上限 4 张）。
+// 统计当前纸张与成品尺寸在每个方向下最多能放几张。
 export function layoutCapacity(profile) {
   const gap = Math.max(0, Number(profile.gap_mm) || 0);
   const areaWidth = profile.print_x1_mm - profile.print_x0_mm;
@@ -29,7 +29,7 @@ export function layoutCapacity(profile) {
     const box = orientationBox(profile, orientation);
     const cols = Math.max(0, Math.floor((areaWidth + gap) / (box.width + gap)));
     const rows = Math.max(0, Math.floor((areaHeight + gap) / (box.height + gap)));
-    return { ...box, cols, rows, capacity: Math.max(1, Math.min(4, cols * rows)) };
+    return { ...box, cols, rows, capacity: Math.max(1, cols * rows) };
   });
   // 容量相同时保留先出现的竖放，保证原有布局不变。
   return candidates.reduce((best, candidate) => (candidate.capacity > best.capacity ? candidate : best), candidates[0]);
@@ -55,7 +55,7 @@ export function derivePieceSizeForTarget(targetWidthMm, targetHeightMm, aspectRa
 
 // 按原图比例缩放：长边不超过成品高、短边不超过成品宽，且不超出单元格。
 // rotate 为 true 时成品横放，宽高互换，实际渲染后再旋转 90°。
-export function fitPieceSize(width, height, cellWidthMm, cellHeightMm, profile, rotate = false) {
+export function fitPieceSize(width, height, cellWidthMm, cellHeightMm, profile, rotate = false, dpi = PRINT_DPI) {
   if (rotate) {
     // 横图会先被转成竖图再排版，所以先按旋转后的尺寸计算，最后整体再转 90°。
     const sourceWidth = width > height ? height : width;
@@ -67,8 +67,8 @@ export function fitPieceSize(width, height, cellWidthMm, cellHeightMm, profile, 
       cellWidthMm / sourceHeight
     );
     return {
-      width: Math.max(1, Math.round(sourceHeight * scale * PRINT_DPI / 25.4)),
-      height: Math.max(1, Math.round(sourceWidth * scale * PRINT_DPI / 25.4))
+      width: Math.max(1, Math.round(sourceHeight * scale * dpi / 25.4)),
+      height: Math.max(1, Math.round(sourceWidth * scale * dpi / 25.4))
     };
   }
   const scale = Math.min(
@@ -78,8 +78,8 @@ export function fitPieceSize(width, height, cellWidthMm, cellHeightMm, profile, 
     cellHeightMm / height
   );
   return {
-    width: Math.max(1, Math.round(width * scale * PRINT_DPI / 25.4)),
-    height: Math.max(1, Math.round(height * scale * PRINT_DPI / 25.4))
+    width: Math.max(1, Math.round(width * scale * dpi / 25.4)),
+    height: Math.max(1, Math.round(height * scale * dpi / 25.4))
   };
 }
 
@@ -102,9 +102,9 @@ function portraitGrid(count, layout, areaWidth, areaHeight, gap) {
 }
 
 // sourceSizes 为已经按 EXIF 与横图旋转处理后的像素尺寸。
-export function planLayoutPage(sourceSizes, profile) {
-  const pageWidth = mmToPixels(profile.sheet_width_mm);
-  const pageHeight = mmToPixels(profile.sheet_height_mm);
+export function planLayoutPage(sourceSizes, profile, dpi = PRINT_DPI) {
+  const pageWidth = mmToPixels(profile.sheet_width_mm, dpi);
+  const pageHeight = mmToPixels(profile.sheet_height_mm, dpi);
   const layout = layoutCapacity(profile);
   const items = sourceSizes.slice(0, layout.capacity);
   if (!items.length) return { pageWidth, pageHeight, placements: [] };
@@ -128,12 +128,12 @@ export function planLayoutPage(sourceSizes, profile) {
       const row = Math.floor(index / cols);
       const cellX = startX + col * (cellWidth + gap);
       const cellY = startY + row * (cellHeight + gap);
-      const piece = fitPieceSize(size.width, size.height, cellWidth, cellHeight, profile, true);
-      const pieceWidthMm = piece.width * 25.4 / PRINT_DPI;
-      const pieceHeightMm = piece.height * 25.4 / PRINT_DPI;
+      const piece = fitPieceSize(size.width, size.height, cellWidth, cellHeight, profile, true, dpi);
+      const pieceWidthMm = piece.width * 25.4 / dpi;
+      const pieceHeightMm = piece.height * 25.4 / dpi;
       return {
-        x: mmToPixels(cellX + (cellWidth - pieceWidthMm) / 2),
-        y: mmToPixels(cellY + (cellHeight - pieceHeightMm) / 2),
+        x: mmToPixels(cellX + (cellWidth - pieceWidthMm) / 2, dpi),
+        y: mmToPixels(cellY + (cellHeight - pieceHeightMm) / 2, dpi),
         width: piece.width,
         height: piece.height,
         rotate: true
@@ -155,12 +155,12 @@ export function planLayoutPage(sourceSizes, profile) {
     const row = Math.floor(index / cols);
     const cellX = startX + col * (cellWidth + gap);
     const cellY = startY + row * (cellHeight + gap);
-    const piece = fitPieceSize(size.width, size.height, cellWidth, cellHeight, profile);
-    const pieceWidthMm = piece.width * 25.4 / PRINT_DPI;
-    const pieceHeightMm = piece.height * 25.4 / PRINT_DPI;
+    const piece = fitPieceSize(size.width, size.height, cellWidth, cellHeight, profile, false, dpi);
+    const pieceWidthMm = piece.width * 25.4 / dpi;
+    const pieceHeightMm = piece.height * 25.4 / dpi;
     return {
-      x: mmToPixels(cellX + (cellWidth - pieceWidthMm) / 2),
-      y: mmToPixels(cellY + (cellHeight - pieceHeightMm) / 2),
+      x: mmToPixels(cellX + (cellWidth - pieceWidthMm) / 2, dpi),
+      y: mmToPixels(cellY + (cellHeight - pieceHeightMm) / 2, dpi),
       width: piece.width,
       height: piece.height
     };
@@ -186,7 +186,7 @@ export function guidePositions(placements, pageWidth, pageHeight) {
 
 // 成品内缩裁切线：以每张照片为中心，按最终成品尺寸计算裁切矩形。
 // 横放的照片在纸面上旋转了 90°，所以成品的宽高要互换后再内缩。
-export function insetGuideRects(placements, guide) {
+export function insetGuideRects(placements, guide, dpi = PRINT_DPI) {
   const enabled = Boolean(guide?.inset_enabled);
   const cutWidthMm = Number(guide?.inset_width_mm) || 0;
   const cutHeightMm = Number(guide?.inset_height_mm) || 0;
@@ -194,8 +194,8 @@ export function insetGuideRects(placements, guide) {
   return placements.map((placement) => {
     const targetWidth = placement.rotate ? cutHeightMm : cutWidthMm;
     const targetHeight = placement.rotate ? cutWidthMm : cutHeightMm;
-    const width = Math.min(placement.width, Math.max(1, mmToPixels(targetWidth)));
-    const height = Math.min(placement.height, Math.max(1, mmToPixels(targetHeight)));
+    const width = Math.min(placement.width, Math.max(1, mmToPixels(targetWidth, dpi)));
+    const height = Math.min(placement.height, Math.max(1, mmToPixels(targetHeight, dpi)));
     return {
       ...placement,
       x: Math.round(placement.x + (placement.width - width) / 2),

@@ -3,7 +3,7 @@
 用法：
     python print_agent.py calibrate            # 生成并打印校准页
     python print_agent.py calibrate --save a.jpg   # 只生成不打印
-    python print_agent.py layout a.jpg b.jpg   # 一页最多排 4 张成品并打印
+    python print_agent.py layout a.jpg b.jpg   # 按纸张自动排满一页并打印
     python print_agent.py layout a.jpg --save out.jpg
 
 纸张尺寸、成品尺寸、可打印区域都在同目录 config.json 的 profile 段配置，
@@ -229,7 +229,7 @@ def orientation_box(p: dict, orientation: str) -> dict:
 
 
 def layout_capacity(p: dict) -> dict:
-    """统计当前纸张与成品尺寸在每个方向下最多能放几张（上限 4 张）。
+    """统计当前纸张与成品尺寸在每个方向下最多能放几张。
 
     auto 会选容量更大的方向；容量相同时保留竖放，保证原有布局不变。
     """
@@ -249,7 +249,7 @@ def layout_capacity(p: dict) -> dict:
             **box,
             "cols": cols,
             "rows": rows,
-            "capacity": max(1, min(4, cols * rows)),
+            "capacity": max(1, cols * rows),
         })
     best = candidates[0]
     for candidate in candidates[1:]:
@@ -601,7 +601,7 @@ def main() -> None:
     p_cal = sub.add_parser("calibrate", help="打印校准页")
     p_cal.add_argument("--save", help="只保存不打印")
 
-    p_layout = sub.add_parser("layout", help="排版成品并打印（一页最多 4 张）")
+    p_layout = sub.add_parser("layout", help="按纸张自动排版成品并打印")
     p_layout.add_argument("images", nargs="+", help="原图路径（1~4 张）")
     p_layout.add_argument("--save", help="只保存不打印")
 

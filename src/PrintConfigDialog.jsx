@@ -249,6 +249,13 @@ function toForm(config) {
   form.guide_inset_height_mm = guide.inset_height_mm ?? GUIDE_DEFAULTS.inset_height_mm;
   form.piece_orientation = profile.piece_orientation || "auto";
   form.media = config?.media || "";
+  // 预设可携带目标 CUPS 队列与参数，任务级下发给盒子，切换预设即可换打印机。
+  form.printer_name = config?.printer_name || "";
+  form.lp_options = Array.isArray(config?.lp_options) ? config.lp_options.join(" ") : "";
+  // 整页渲染 DPI：预设级参数，CP1500 保持 300，HP 可设 600。
+  form.dpi = Number(config?.dpi) === 600 ? 600 : 300;
+  // 单页超时：0 表示沿用 Agent 默认（180 秒 + 每张出纸耗时）。
+  form.print_timeout_seconds = Number(config?.print_timeout_seconds) || 0;
   return form;
 }
 
@@ -358,7 +365,11 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
         inset_width_mm: Number(form.guide_inset_width_mm) || 0,
         inset_height_mm: Number(form.guide_inset_height_mm) || 0
       },
-      media: form.media
+      media: form.media,
+      printer_name: String(form.printer_name || "").trim(),
+      lp_options: String(form.lp_options || "").split(/\s+/).filter(Boolean),
+      dpi: Number(form.dpi) === 600 ? 600 : 300,
+      print_timeout_seconds: Math.max(0, Number(form.print_timeout_seconds) || 0)
     };
     for (const field of CALIBRATION_FIELDS) config[field.key] = form[field.key];
     return config;
@@ -373,9 +384,17 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
   function loadPreset() {
     const preset = presets.find((item) => item.id === presetId);
     if (!preset) return;
-    setForm(toForm(preset.config));
+    setForm((current) => {
+      if (!current) return current;
+      // 预设只覆盖纸张/可打印区/介质/色彩；成品尺寸由商户在工作台设置，保留当前值。
+      const next = toForm(preset.config);
+      next.piece_width_mm = current.piece_width_mm;
+      next.piece_height_mm = current.piece_height_mm;
+      next.piece_orientation = current.piece_orientation;
+      return next;
+    });
     setError("");
-    setNotice(`已载入预设「${preset.name}」，确认参数后点“保存并下发”应用到当前设备。`);
+    setNotice(`已载入预设「${preset.name}」，确认纸张参数后点“保存并下发”应用到当前设备；成品尺寸请在商户工作台设置。`);
   }
 
   async function savePreset(overwrite) {
@@ -386,6 +405,10 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
     }
     const config = buildConfig();
     if (!config) return;
+    // 预设不保存成品尺寸，避免换纸张后沿用上一款产品的尺寸。
+    delete config.profile.piece_width_mm;
+    delete config.profile.piece_height_mm;
+    delete config.profile.piece_orientation;
     setPresetBusy(true);
     setError("");
     setNotice("");
@@ -481,7 +504,7 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
       {form ? <>
         <p className="storage-note">当前版本 rev {meta.rev} · {applied ? "设备已生效" : "等待设备应用"}{meta.appliedRev ? `（设备已应用 rev ${meta.appliedRev}）` : ""}</p>
         <p className="storage-note">当前排版：{layoutModeText}。服务端整页会把排版、调色、裁切辅助线、校准补偿和锐化一次完成，盒子只负责下载整页并提交打印机。</p>
-        <p className="storage-note">打印预设只保存打印参数，不包含设备 IP、CUPS 队列和 token；载入后仍需点“保存并下发”才会应用到当前设备。</p>
+        <p className="storage-note">打印预设保存纸张、可打印区、介质、色彩、出纸参数以及目标 CUPS 队列；不包含成品尺寸、设备 IP 和 token。成品尺寸由商户在工作台设置，系统会按预设纸张自动计算每页张数。切换预设即可切换打印机，无需重启盒子 Agent。</p>
         <div className="print-preset-bar">
           <label className="field-label">打印预设
             <select className="field-inline-input" onChange={(event) => selectPreset(event.target.value)} value={presetId}>
@@ -559,7 +582,7 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
 
             <section className="print-config-section">
               <h4>出纸与介质</h4>
-              <p className="storage-note">每张出纸耗时用于判断印刷完成；介质名称需要与打印机 CUPS 队列的纸张设置一致。</p>
+              <p className="storage-note">每张出纸耗时用于判断印刷完成；CUPS 队列名决定任务交给哪台打印机，参数按空格分隔（如 <code>-o media=A4 -o MediaType=CoatedMatte -o OutputMode=Photo -o print-scaling=none</code>）。切换预设即可换打印机，无需重启盒子。整页渲染 DPI 只影响当前预设：CP1500 用 300，HP 等可设 600。</p>
               <div className="print-config-grid">
                 {DEVICE_FIELDS.map((field) => <label className="field-label" key={field.key}>{field.label}
                   <input className="field-inline-input" onChange={(event) => updateField(field.key, event.target.value)} step={field.step} type="number" value={form[field.key]} />
@@ -567,7 +590,22 @@ export default function PrintConfigDialog({ device, onClose, onSaved }) {
                 <label className="field-label">介质名称
                   <input className="field-inline-input" onChange={(event) => updateField("media", event.target.value)} value={form.media} />
                 </label>
+                <label className="field-label">整页渲染 DPI
+                  <select className="field-inline-input" onChange={(event) => updateField("dpi", event.target.value)} value={form.dpi}>
+                    <option value="300">300 DPI</option>
+                    <option value="600">600 DPI</option>
+                  </select>
+                </label>
+                <label className="field-label">单页超时（秒，0=自动）
+                  <input className="field-inline-input" onChange={(event) => updateField("print_timeout_seconds", event.target.value)} value={form.print_timeout_seconds} />
+                </label>
+                <label className="field-label">CUPS 队列名
+                  <input className="field-inline-input" maxLength={64} onChange={(event) => updateField("printer_name", event.target.value)} placeholder="例如 hp518" value={form.printer_name} />
+                </label>
               </div>
+              <label className="field-label">CUPS 参数（空格分隔，留空表示用队列默认值）
+                <textarea className="field-inline-input" onChange={(event) => updateField("lp_options", event.target.value)} placeholder="-o media=A4 -o MediaType=Plain -o print-scaling=none" rows={2} value={form.lp_options} />
+              </label>
             </section>
 
             <section className="print-config-section">

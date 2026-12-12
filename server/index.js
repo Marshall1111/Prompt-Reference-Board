@@ -15,7 +15,9 @@ import { createPrintStore } from "./print-store.js";
 import {
   DEFAULT_PRINT_CONFIG,
   applyMerchantPrintSize,
+  applyPresetConfig,
   normalizeMerchantPrintSize,
+  normalizePresetConfig,
   normalizePrintConfig,
   normalizePrintColor,
   validateMerchantPrintSize
@@ -57,9 +59,24 @@ async function readMerchantPrintSize(device) {
   return normalizeMerchantPrintSize(settingsMap[ownerId]?.printSize);
 }
 
+// 商户选择的打印预设：只覆盖纸张、可打印区、介质与色彩，成品尺寸仍由商户设置或设备默认值决定。
+async function readMerchantPrintPreset(device) {
+  const ownerId = String(device?.storeOwnerAccountId || "");
+  if (!ownerId) return null;
+  const settingsMap = await readMerchantSettingsMap();
+  const presetId = String(settingsMap[ownerId]?.printPresetId || "");
+  return presetId ? printStore.readPrintPreset(presetId) : null;
+}
+
+async function resolveMerchantDevicePrintConfig(device) {
+  const config = resolveDevicePrintConfig(device);
+  const preset = await readMerchantPrintPreset(device);
+  return preset ? applyPresetConfig(config, preset.config) : config;
+}
+
 // printSizeProblem 非空表示按图片真实比例也放不下，不能用来排版。
 async function resolveJobPrintConfig(device, job) {
-  const config = resolveDevicePrintConfig(device);
+  const config = await resolveMerchantDevicePrintConfig(device);
   if (!job || job.layoutMode !== "2up") return { config, printSizeProblem: "" };
   const printSize = await readMerchantPrintSize(device);
   if (!printSize) return { config, printSizeProblem: "" };
@@ -73,7 +90,7 @@ async function resolveJobPrintConfig(device, job) {
 async function merchantPrintSizeProblem(device, imageUrls) {
   const printSize = await readMerchantPrintSize(device);
   if (!printSize) return "";
-  const config = resolveDevicePrintConfig(device);
+  const config = await resolveMerchantDevicePrintConfig(device);
   const ratio = await printSheetService.sourceRatioForUrls(imageUrls);
   return validateMerchantPrintSize(printSize, config.profile, ratio);
 }
@@ -1688,7 +1705,8 @@ app.get("/api/merchant/me", async (req, res, next) => {
             phone: String(settingsMap[merchantAccount.id]?.phone || ""),
             coinPurchaseUnitPriceCents: merchantCoinPurchaseUnitPriceCents,
             wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false,
-            printSize: normalizeMerchantPrintSize(settingsMap[merchantAccount.id]?.printSize)
+            printSize: normalizeMerchantPrintSize(settingsMap[merchantAccount.id]?.printSize),
+            printPresetId: String(settingsMap[merchantAccount.id]?.printPresetId || "")
           }
         : null
     });
@@ -1709,6 +1727,8 @@ app.get("/api/merchant/overview", async (req, res, next) => {
     const reasonText = deviceReasons.map((reason) => PRINT_DEVICE_REASON_TEXT[reason]).filter(Boolean).join("、");
     const jobCounts = device ? printStore.countActiveJobs(device.deviceId) : { printing: 0, queued: 0 };
     const wechatFollow = await readWechatFollowState(account.openId);
+    // 自定义打印的画布纸张跟随商户当前预设，切换预设后工作台自动适配。
+    const effectivePrintConfig = device ? await resolveMerchantDevicePrintConfig(device) : DEFAULT_PRINT_CONFIG;
     res.json({
       merchant: {
         accountId: account.id,
@@ -1729,6 +1749,11 @@ app.get("/api/merchant/overview", async (req, res, next) => {
       // 打印机状态取该店家绑定的设备；未绑定设备时 connected 为 false。
       printer: {
         customPrintSupported: Boolean(device?.supportedLayoutModes.includes(CUSTOM_LAYOUT_MODE)),
+        customPrintPaper: {
+          widthMm: Number(effectivePrintConfig.profile?.sheet_width_mm) || 100,
+          heightMm: Number(effectivePrintConfig.profile?.sheet_height_mm) || 148,
+          dpi: Number(effectivePrintConfig.dpi) === 600 ? 600 : 300
+        },
         connected: Boolean(device),
         online: deviceHealth.healthy,
         offline: deviceHealth.code === "offline",
@@ -2169,7 +2194,17 @@ app.get("/api/merchant/jobs/:jobId/original", async (req, res, next) => {
   }
 });
 
-const customPrintService = createCustomPrintService({ root: customPrintRoot, printStore, resolveMerchantAccess, resolveDeviceHealth });
+const customPrintService = createCustomPrintService({
+  root: customPrintRoot,
+  printStore,
+  resolveMerchantAccess,
+  resolveDeviceHealth,
+  // 自定义打印的画布纸张与调色跟随商户当前预设，切换预设后自动适配。
+  resolveOwnerPrintConfig: async (ownerId) => {
+    const device = printStore.findPrintDeviceByStoreOwner(ownerId);
+    return device ? await resolveMerchantDevicePrintConfig(device) : DEFAULT_PRINT_CONFIG;
+  }
+});
 customPrintService.register(app, upload);
 
 // 服务端整页排版：开关默认 legacy，保持旧链路；设为 server 且盒子支持 server-sheet-v1 时启用。
@@ -2189,7 +2224,8 @@ app.get("/api/merchant/settings", async (req, res, next) => {
     res.json({
       phone: String(settingsMap[account.id]?.phone || ""),
       wechatAlertEnabled: settingsMap[account.id]?.wechatAlertEnabled !== false,
-      printSize: normalizeMerchantPrintSize(settingsMap[account.id]?.printSize)
+      printSize: normalizeMerchantPrintSize(settingsMap[account.id]?.printSize),
+      printPresetId: String(settingsMap[account.id]?.printPresetId || "")
     });
   } catch (error) {
     next(error);
@@ -2212,18 +2248,34 @@ app.post("/api/merchant/settings", async (req, res, next) => {
     if (typeof req.body?.wechatAlertEnabled === "boolean") {
       nextSettings.wechatAlertEnabled = req.body.wechatAlertEnabled;
     }
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, "printPresetId")) {
+      const presetId = String(req.body.printPresetId || "").trim();
+      if (!presetId) {
+        delete nextSettings.printPresetId;
+      } else {
+        const preset = printStore.readPrintPreset(presetId);
+        if (!preset) throw createHttpError(400, "打印预设不存在，请刷新后重试。");
+        nextSettings.printPresetId = preset.id;
+      }
+    }
     if (req.body && Object.prototype.hasOwnProperty.call(req.body, "printSize")) {
       if (req.body.printSize === null) {
         delete nextSettings.printSize;
       } else {
-        const device = printStore.findPrintDeviceByStoreOwner(account.id);
-        const profile = device ? resolveDevicePrintConfig(device).profile : null;
-        const problem = validateMerchantPrintSize(req.body.printSize, profile);
-        if (problem) {
-          throw createHttpError(400, problem, problem);
-        }
         nextSettings.printSize = normalizeMerchantPrintSize(req.body.printSize);
+        if (!nextSettings.printSize) {
+          throw createHttpError(400, "目标尺寸需在 10 到 200 毫米之间。");
+        }
       }
+    }
+    // 尺寸和预设一起校验：预设决定纸张与可打印区，尺寸必须放得下。
+    const device = printStore.findPrintDeviceByStoreOwner(account.id);
+    if (device && nextSettings.printSize) {
+      const preset = nextSettings.printPresetId ? printStore.readPrintPreset(nextSettings.printPresetId) : null;
+      const baseConfig = resolveDevicePrintConfig(device);
+      const config = preset ? applyPresetConfig(baseConfig, preset.config) : baseConfig;
+      const problem = validateMerchantPrintSize(nextSettings.printSize, config.profile);
+      if (problem) throw createHttpError(400, problem, problem);
     }
     nextSettings.updatedAt = new Date().toISOString();
     settingsMap[account.id] = nextSettings;
@@ -2231,7 +2283,25 @@ app.post("/api/merchant/settings", async (req, res, next) => {
     res.json({
       phone: String(nextSettings.phone || ""),
       wechatAlertEnabled: nextSettings.wechatAlertEnabled !== false,
-      printSize: normalizeMerchantPrintSize(nextSettings.printSize)
+      printSize: normalizeMerchantPrintSize(nextSettings.printSize),
+      printPresetId: String(nextSettings.printPresetId || "")
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 商户可选打印预设：只返回纸张、可打印区等排版参数，不含设备连接信息。
+app.get("/api/merchant/print-presets", async (req, res, next) => {
+  try {
+    await requireMerchantAccount(req);
+    res.json({
+      presets: printStore.listPrintPresets().map((preset) => ({
+        id: preset.id,
+        name: preset.name,
+        config: preset.config,
+        updatedAt: preset.updatedAt
+      }))
     });
   } catch (error) {
     next(error);
@@ -6507,7 +6577,7 @@ app.post("/api/admin/print-presets", requireAdmin, (req, res, next) => {
     }
     let config;
     try {
-      config = normalizePrintConfig(req.body?.config ?? req.body);
+      config = normalizePresetConfig(req.body?.config ?? req.body);
     } catch (error) {
       throw createHttpError(400, error?.message || "打印参数不合法。");
     }
@@ -6531,7 +6601,7 @@ app.put("/api/admin/print-presets/:presetId", requireAdmin, (req, res, next) => 
     let config;
     if (req.body?.config !== undefined) {
       try {
-        config = normalizePrintConfig(req.body.config);
+        config = normalizePresetConfig(req.body.config);
       } catch (error) {
         throw createHttpError(400, error?.message || "打印参数不合法。");
       }
@@ -6626,39 +6696,46 @@ app.get("/api/public/store-owner/device-status", async (req, res, next) => {
   }
 });
 
-app.post("/api/print-agent/heartbeat", requirePrintDevice, (req, res) => {
-  // 老版本 agent 不上报 printConfigRev，此时传 -1 表示“未上报”，避免把已应用版本重置为 0。
-  const hasPrintConfigRev = Object.prototype.hasOwnProperty.call(req.body || {}, "printConfigRev");
-  const reportedPrintConfigRev = Math.max(0, Math.trunc(Number(req.body?.printConfigRev) || 0));
-  const device = printStore.touchPrintDevice(req.printDevice.deviceId, {
-    printerState: String(req.body?.printerState || "unknown"),
-    reasons: Array.isArray(req.body?.reasons) ? req.body.reasons : [],
-    hardwareModel: String(req.body?.hardwareModel || req.body?.model || ""),
-    firmwareVersion: String(req.body?.firmwareVersion || req.body?.version || ""),
-    agentVersion: String(req.body?.agentVersion || ""),
-    agentReleaseId: String(req.body?.agentReleaseId || ""),
-    agentPreviousVersion: String(req.body?.agentPreviousVersion || ""),
-    agentPreviousReleaseId: String(req.body?.agentPreviousReleaseId || ""),
-    supportedLayoutModes: req.body?.supportedLayoutModes,
-    printConfigAppliedRev: hasPrintConfigRev ? reportedPrintConfigRev : -1
-  });
-  printStore.confirmAgentUpdateFromHeartbeat(device.deviceId, {
-    agentVersion: String(req.body?.agentVersion || ""),
-    agentReleaseId: String(req.body?.agentReleaseId || "")
-  });
-  markPrintDeviceSeen(device.deviceId);
-  handlePrintDeviceReasons(device, device.reasons);
-  // 只在设备上报的版本落后时才下发，避免每 8 秒重复传输同一份参数。
-  const printConfig = Number(device.printConfigRev || 0) > reportedPrintConfigRev
-    ? { rev: Number(device.printConfigRev || 0), config: device.printConfig || DEFAULT_PRINT_CONFIG }
-    : null;
-  res.json({
-    ok: true,
-    deviceId: device.deviceId,
-    pendingJobs: printStore.countPendingJobs(device.deviceId),
-    update: printStore.takeAgentUpdate(device.deviceId),
-    printConfig
-  });
+app.post("/api/print-agent/heartbeat", requirePrintDevice, async (req, res, next) => {
+  try {
+    // 老版本 agent 不上报 printConfigRev，此时传 -1 表示“未上报”，避免把已应用版本重置为 0。
+    const hasPrintConfigRev = Object.prototype.hasOwnProperty.call(req.body || {}, "printConfigRev");
+    const reportedPrintConfigRev = Math.max(0, Math.trunc(Number(req.body?.printConfigRev) || 0));
+    const device = printStore.touchPrintDevice(req.printDevice.deviceId, {
+      printerState: String(req.body?.printerState || "unknown"),
+      reasons: Array.isArray(req.body?.reasons) ? req.body.reasons : [],
+      hardwareModel: String(req.body?.hardwareModel || req.body?.model || ""),
+      firmwareVersion: String(req.body?.firmwareVersion || req.body?.version || ""),
+      agentVersion: String(req.body?.agentVersion || ""),
+      agentReleaseId: String(req.body?.agentReleaseId || ""),
+      agentPreviousVersion: String(req.body?.agentPreviousVersion || ""),
+      agentPreviousReleaseId: String(req.body?.agentPreviousReleaseId || ""),
+      supportedLayoutModes: req.body?.supportedLayoutModes,
+      printConfigAppliedRev: hasPrintConfigRev ? reportedPrintConfigRev : -1
+    });
+    printStore.confirmAgentUpdateFromHeartbeat(device.deviceId, {
+      agentVersion: String(req.body?.agentVersion || ""),
+      agentReleaseId: String(req.body?.agentReleaseId || "")
+    });
+    markPrintDeviceSeen(device.deviceId);
+    handlePrintDeviceReasons(device, device.reasons);
+    // 只在设备上报的版本落后时才下发，避免每 8 秒重复传输同一份参数。
+    const printConfig = Number(device.printConfigRev || 0) > reportedPrintConfigRev
+      ? { rev: Number(device.printConfigRev || 0), config: device.printConfig || DEFAULT_PRINT_CONFIG }
+      : null;
+    // 当前生效的 CUPS 队列（含商户预设）随心跳下发，盒子据此上报对应打印机的状态。
+    const effectiveConfig = await resolveMerchantDevicePrintConfig(device);
+    res.json({
+      ok: true,
+      deviceId: device.deviceId,
+      printerName: effectiveConfig.printer_name || "",
+      pendingJobs: printStore.countPendingJobs(device.deviceId),
+      update: printStore.takeAgentUpdate(device.deviceId),
+      printConfig
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get("/api/print-agent/updates/:releaseId/file", requirePrintDevice, (req, res, next) => {
@@ -6766,6 +6843,10 @@ app.get("/api/print-agent/jobs/next", requirePrintDevice, async (req, res, next)
           orderNo: job.orderId,
           layoutMode: job.layoutMode,
           sheetMode: SERVER_SHEET_MODE,
+          // 预设携带的 CUPS 队列与参数：盒子按任务切换打印机，无需重启。
+          printerName: config.printer_name || "",
+          lpOptions: Array.isArray(config.lp_options) ? config.lp_options : [],
+          printTimeoutSeconds: Number(config.print_timeout_seconds) || 0,
           copies: job.copies,
           completedCopies: job.completedCopies,
           attempt: job.attempt,

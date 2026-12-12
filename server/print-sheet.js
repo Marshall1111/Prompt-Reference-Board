@@ -5,7 +5,6 @@ import { applyPrintColor } from "./print-color.js";
 import {
   PRINT_DPI,
   SERVER_SHEET_MODE,
-  customPaperOrigin,
   guidePositions,
   insetGuideRects,
   layoutCapacity,
@@ -51,8 +50,12 @@ async function renderPiece(source, color, width, height, rotate = false) {
 // 内缩裁切线固定用橙色虚线，与后台排版预览保持一致。
 const INSET_GUIDE_COLOR = "#E4A11B";
 
-function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
-  const width = Math.max(1, Math.round(Number(guide?.width_px) || 2));
+// 预设可指定整页渲染 DPI；仅支持 300/600，避免与设备默认值冲突。
+const dpiOf = (config) => (Number(config?.dpi) === 600 ? 600 : PRINT_DPI);
+
+function buildGuideSvg(pageWidth, pageHeight, placements, guide, dpi = PRINT_DPI) {
+  // width_px 以 300DPI 为基准，按实际渲染 DPI 等比放大线宽。
+  const width = Math.max(1, Math.round((Number(guide?.width_px) || 2) * dpi / PRINT_DPI));
   const color = String(guide?.color || "#BEBEBE");
   // 照片边缘的延长线：使用设备配置的颜色和线宽，始终保留。
   const { xs, ys } = guidePositions(placements, pageWidth, pageHeight);
@@ -67,7 +70,7 @@ function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
   const insetXs = new Set();
   const insetYs = new Set();
   if (insetEnabled) {
-    const rects = insetGuideRects(placements, guide);
+    const rects = insetGuideRects(placements, guide, dpi);
     rects.forEach((rect, index) => {
       const placement = placements[index];
       if (rect.x !== placement.x) insetXs.add(rect.x);
@@ -97,9 +100,9 @@ function buildGuideSvg(pageWidth, pageHeight, placements, guide) {
   </svg>`;
 }
 
-async function composeLayoutPage(files, profile, color, guide) {
+async function composeLayoutPage(files, profile, color, guide, dpi = PRINT_DPI) {
   const sources = await Promise.all(files.map(describeSource));
-  const plan = planLayoutPage(sources.map((source) => ({ width: source.width, height: source.height })), profile);
+  const plan = planLayoutPage(sources.map((source) => ({ width: source.width, height: source.height })), profile, dpi);
   if (!plan.placements.length) throw new Error("打印任务没有可排版的图片");
   const pieces = await Promise.all(
     plan.placements.map((placement, index) => renderPiece(sources[index], color, placement.width, placement.height, placement.rotate))
@@ -115,31 +118,26 @@ async function composeLayoutPage(files, profile, color, guide) {
     .png()
     .toBuffer();
   if (guide?.enabled === false) return base;
-  const overlay = await sharp(Buffer.from(buildGuideSvg(plan.pageWidth, plan.pageHeight, plan.placements, guide)))
+  const overlay = await sharp(Buffer.from(buildGuideSvg(plan.pageWidth, plan.pageHeight, plan.placements, guide, dpi)))
     .png()
     .toBuffer();
   return sharp(base).composite([{ input: overlay, left: 0, top: 0 }]).png().toBuffer();
 }
 
-async function composeCustomPage(sheetPath, profile) {
-  const pageWidth = mmToPixels(profile.sheet_width_mm);
-  const pageHeight = mmToPixels(profile.sheet_height_mm);
-  const { x, y } = customPaperOrigin(profile);
+async function composeCustomPage(sheetPath, profile, dpi = PRINT_DPI) {
+  const pageWidth = mmToPixels(profile.sheet_width_mm, dpi);
+  const pageHeight = mmToPixels(profile.sheet_height_mm, dpi);
   const sheet = await sharp(sheetPath, SHARP_OPTIONS).toColourspace("srgb").png().toBuffer();
   const meta = await sharp(sheet).metadata();
-  if (meta.width !== mmToPixels(100) || meta.height !== mmToPixels(148)) {
-    throw new Error("自定义版面必须为300DPI的100×148毫米整页图片");
+  // 自定义版面整页尺寸与当前预设纸张一致，直接使用，不再居中拼接。
+  if (meta.width !== pageWidth || meta.height !== pageHeight) {
+    throw new Error(`自定义版面必须为${profile.sheet_width_mm}×${profile.sheet_height_mm}毫米整页图片，请重新生成预览`);
   }
-  return sharp({
-    create: { width: pageWidth, height: pageHeight, channels: 3, background: "#ffffff" }
-  })
-    .composite([{ input: sheet, left: mmToPixels(x), top: mmToPixels(y) }])
-    .png()
-    .toBuffer();
+  return sheet;
 }
 
 // 复刻 print_agent.apply_compensation：实际 = offset + scale × 设计。
-async function applyCompensation(pageBuffer, config) {
+async function applyCompensation(pageBuffer, config, dpi = PRINT_DPI) {
   const scaleX = Number(config?.scale_x ?? 1);
   const scaleY = Number(config?.scale_y ?? 1);
   const offsetX = Number(config?.offset_x_mm ?? 0);
@@ -156,8 +154,8 @@ async function applyCompensation(pageBuffer, config) {
     .resize(scaledWidth, scaledHeight, { kernel: "lanczos3" })
     .toBuffer({ resolveWithObject: true });
 
-  const left = Math.round(-mmToPixels(offsetX) / scaleX);
-  const top = Math.round(-mmToPixels(offsetY) / scaleY);
+  const left = Math.round(-mmToPixels(offsetX, dpi) / scaleX);
+  const top = Math.round(-mmToPixels(offsetY, dpi) / scaleY);
   const sourceLeft = Math.max(0, -left);
   const sourceTop = Math.max(0, -top);
   const destLeft = Math.max(0, left);
@@ -182,10 +180,11 @@ async function applyCompensation(pageBuffer, config) {
 }
 
 async function finalizePage(pageBuffer, config, filePath) {
-  const compensated = await applyCompensation(pageBuffer, config);
+  const dpi = dpiOf(config);
+  const compensated = await applyCompensation(pageBuffer, config, dpi);
   await sharp(compensated)
     .sharpen({ sigma: SHARPEN_SIGMA })
-    .withMetadata({ density: PRINT_DPI })
+    .withMetadata({ density: dpi })
     .jpeg({ quality: 96, chromaSubsampling: "4:4:4" })
     .toFile(filePath);
   return filePath;
@@ -240,7 +239,7 @@ export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
     const layoutKey = `${config.profile.piece_width_mm}x${config.profile.piece_height_mm}`
       + `-${config.guide?.inset_enabled ? `${config.guide.inset_width_mm}x${config.guide.inset_height_mm}` : "noinset"}`
       + "-g2";
-    const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}-${layoutKey}.jpg`);
+    const filePath = path.join(directory, `page-${pageIndex}-rev-${configRev}-${layoutKey}-dpi${dpiOf(config)}.jpg`);
     if (await cached(filePath)) return filePath;
     const capacity = layoutCapacity(config.profile).capacity;
     const start = pageIndex * capacity;
@@ -249,15 +248,15 @@ export function createPrintSheetService({ cacheRoot, resolveAssetFilePath }) {
       .map((url) => resolveAssetFilePath(url))
       .filter(Boolean);
     if (!files.length) throw new Error("打印任务没有可用的图片");
-    const page = await composeLayoutPage(files, config.profile, color, config.guide);
+    const page = await composeLayoutPage(files, config.profile, color, config.guide, dpiOf(config));
     return finalizePage(page, config, filePath);
   }
 
   async function renderCustom({ job, config, color, configRev, sheetPath }) {
     const directory = await jobDirectory(job.id);
-    const filePath = path.join(directory, `custom-rev-${configRev}.jpg`);
+    const filePath = path.join(directory, `custom-rev-${configRev}-dpi${dpiOf(config)}.jpg`);
     if (await cached(filePath)) return filePath;
-    const page = await composeCustomPage(sheetPath, config.profile);
+    const page = await composeCustomPage(sheetPath, config.profile, dpiOf(config));
     return finalizePage(page, config, filePath);
   }
 

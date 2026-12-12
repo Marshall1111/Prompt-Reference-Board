@@ -13755,6 +13755,10 @@ textarea {
 }
 
 /* 商户工作台：默认打印尺寸 */
+.merchant-print-preset-select {
+  width: 100%;
+}
+
 .merchant-print-size-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

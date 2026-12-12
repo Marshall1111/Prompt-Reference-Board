@@ -2,7 +2,7 @@ export const PAPER = Object.freeze({ widthMm: 100, heightMm: 148, dpi: 300 });
 export const CUSTOM_LAYOUT_MODE = "custom-sheet-v1";
 export const GUIDE_COLOR = "#BEBEBE";
 export const GUIDE_WIDTH_MM = 2 * 25.4 / PAPER.dpi;
-export const mmToPixels = (mm) => Math.round(mm / 25.4 * PAPER.dpi);
+export const mmToPixels = (mm, dpi = PAPER.dpi) => Math.round(mm / 25.4 * dpi);
 export const normalizeAngle = (angle) => ((angle % 360) + 360) % 360;
 
 export function corners(item) {
@@ -29,19 +29,19 @@ export function overlaps(a, b) {
   return true;
 }
 
-export function placementError(item, items) {
-  if (corners(item).some((p) => p.x < -1e-7 || p.y < -1e-7 || p.x > PAPER.widthMm + 1e-7 || p.y > PAPER.heightMm + 1e-7)) return "图片超出相纸边缘";
+export function placementError(item, items, paper = PAPER) {
+  if (corners(item).some((p) => p.x < -1e-7 || p.y < -1e-7 || p.x > paper.widthMm + 1e-7 || p.y > paper.heightMm + 1e-7)) return "图片超出相纸边缘";
   if (items.some((other) => other.id !== item.id && overlaps(item, other))) return "图片不能重叠";
   return "";
 }
 
 // Intersect an infinite edge line with the physical paper rectangle.
-export function edgeGuides(item) {
+export function edgeGuides(item, paper = PAPER) {
   const points = corners(item);
   return points.map((p, i) => {
     const q = points[(i + 1) % 4], dx = q.x - p.x, dy = q.y - p.y;
     let lo = -Infinity, hi = Infinity;
-    for (const [origin, delta, max] of [[p.x, dx, PAPER.widthMm], [p.y, dy, PAPER.heightMm]]) {
+    for (const [origin, delta, max] of [[p.x, dx, paper.widthMm], [p.y, dy, paper.heightMm]]) {
       if (Math.abs(delta) < 1e-10) {
         if (origin < -1e-7 || origin > max + 1e-7) return null;
       } else {
@@ -53,7 +53,7 @@ export function edgeGuides(item) {
   }).filter(Boolean);
 }
 
-export function validateLayout(input, assets) {
+export function validateLayout(input, assets, paper = PAPER) {
   if (!Array.isArray(input?.items) || !input.items.length || input.items.length > 24) throw new Error("每页需要1～24张图片");
   const ids = new Set(), sourceIds = new Set();
   const items = input.items.map((value) => {
@@ -66,7 +66,10 @@ export function validateLayout(input, assets) {
       if (typeof value[key] !== "number" || !Number.isFinite(value[key])) throw new Error("尺寸、位置和角度必须是有效数字");
       item[key] = value[key];
     }
-    if (item.widthMm < 0.1 || item.heightMm < 0.1 || item.widthMm > 180 || item.heightMm > 180) throw new Error("图片尺寸不适合当前相纸");
+    // 图片可以旋转 90° 放置，所以横竖任一方向能放进纸张即可。
+    const fitsPaper = (item.widthMm <= paper.widthMm + 1e-7 && item.heightMm <= paper.heightMm + 1e-7)
+      || (item.widthMm <= paper.heightMm + 1e-7 && item.heightMm <= paper.widthMm + 1e-7);
+    if (item.widthMm < 0.1 || item.heightMm < 0.1 || !fitsPaper) throw new Error("图片尺寸不适合当前纸张");
     item.rotationDeg = normalizeAngle(item.rotationDeg);
     const crop = value.crop;
     if (!crop || ["x", "y", "width", "height"].some((key) => typeof crop[key] !== "number" || !Number.isFinite(crop[key])) || crop.x < 0 || crop.y < 0 || crop.width <= 0 || crop.height <= 0 || crop.x + crop.width > 1 + 1e-7 || crop.y + crop.height > 1 + 1e-7) throw new Error("裁切区域无效");
@@ -76,20 +79,20 @@ export function validateLayout(input, assets) {
     return item;
   });
   if (sourceIds.size > 10) throw new Error("每页最多10张源图");
-  for (const item of items) { const error = placementError(item, items); if (error) throw new Error(error); }
-  return { paper: PAPER, items };
+  for (const item of items) { const error = placementError(item, items, paper); if (error) throw new Error(error); }
+  return { paper, items };
 }
 
-export function findPlacement(item, others) {
+export function findPlacement(item, others, paper = PAPER) {
   for (const rotationDeg of [item.rotationDeg, normalizeAngle(item.rotationDeg + 90)]) {
-    const candidate = { ...item, rotationDeg, centerXmm: 50, centerYmm: 74 };
-    if (!placementError(candidate, others)) return candidate;
+    const candidate = { ...item, rotationDeg, centerXmm: paper.widthMm / 2, centerYmm: paper.heightMm / 2 };
+    if (!placementError(candidate, others, paper)) return candidate;
     const pts = corners({ ...candidate, centerXmm: 0, centerYmm: 0 });
     const halfW = Math.max(...pts.map((p) => Math.abs(p.x))), halfH = Math.max(...pts.map((p) => Math.abs(p.y)));
-    for (let y = halfH; y <= 148 - halfH + 1e-7; y += 1) {
-      for (let x = halfW; x <= 100 - halfW + 1e-7; x += 1) {
+    for (let y = halfH; y <= paper.heightMm - halfH + 1e-7; y += 1) {
+      for (let x = halfW; x <= paper.widthMm - halfW + 1e-7; x += 1) {
         const placed = { ...candidate, centerXmm: x, centerYmm: y };
-        if (!placementError(placed, others)) return placed;
+        if (!placementError(placed, others, paper)) return placed;
       }
     }
   }

@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { createPrintStore } from "../server/print-store.js";
-import { DEFAULT_PRINT_CONFIG, DEFAULT_PRINT_COLOR, DEFAULT_PRINT_GUIDE, applyMerchantPrintSize, normalizeMerchantPrintSize, normalizePrintConfig, validateMerchantPrintSize } from "../server/print-config.js";
+import { DEFAULT_PRINT_CONFIG, DEFAULT_PRINT_COLOR, DEFAULT_PRINT_GUIDE, applyMerchantPrintSize, applyPresetConfig, normalizeMerchantPrintSize, normalizePresetConfig, normalizePrintConfig, validateMerchantPrintSize } from "../server/print-config.js";
 import { applyPrintColor } from "../server/print-color.js";
-import { derivePieceSizeForTarget } from "../shared/print-2up-layout.js";
+import { derivePieceSizeForTarget, layoutCapacity } from "../shared/print-2up-layout.js";
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), "print-config-test-"));
@@ -117,6 +117,78 @@ test("updatePrintConfig bumps revision and heartbeat can report applied revision
     printConfigAppliedRev: 2
   });
   assert.equal(touched.printConfigAppliedRev, 2);
+});
+
+test("print presets keep paper settings but drop piece size", () => {
+  const preset = normalizePresetConfig({
+    profile: {
+      sheet_width_mm: 210,
+      sheet_height_mm: 297,
+      piece_width_mm: 96,
+      piece_height_mm: 144,
+      print_x0_mm: 3,
+      print_x1_mm: 207,
+      print_y0_mm: 3,
+      print_y1_mm: 294
+    },
+    media: "iso_a4_210x297mm",
+    printer_name: "hp518",
+    lp_options: ["-o", "media=A4"]
+  });
+  assert.equal(preset.profile.sheet_width_mm, 210);
+  assert.equal(preset.profile.sheet_height_mm, 297);
+  assert.equal(preset.profile.piece_width_mm, undefined);
+  assert.equal(preset.profile.piece_height_mm, undefined);
+  assert.equal(preset.profile.piece_orientation, undefined);
+  assert.equal(preset.media, "iso_a4_210x297mm");
+  assert.equal(preset.printer_name, "hp518");
+  assert.deepEqual(preset.lp_options, ["-o", "media=A4"]);
+});
+
+test("applyPresetConfig applies paper settings and keeps the caller piece size", () => {
+  const base = normalizePrintConfig({ profile: { piece_width_mm: 54, piece_height_mm: 86 } });
+  const preset = normalizePresetConfig({
+    profile: {
+      sheet_width_mm: 210,
+      sheet_height_mm: 297,
+      piece_width_mm: 96,
+      piece_height_mm: 144,
+      print_x0_mm: 3,
+      print_x1_mm: 207,
+      print_y0_mm: 3,
+      print_y1_mm: 294
+    },
+    media: "iso_a4_210x297mm",
+    print_seconds_per_sheet: 20,
+    printer_name: "hp518",
+    lp_options: ["-o", "media=A4", "-o print-scaling=none"]
+  });
+  const merged = applyPresetConfig(base, preset);
+  assert.equal(merged.profile.sheet_width_mm, 210);
+  assert.equal(merged.profile.print_x1_mm, 207);
+  assert.equal(merged.profile.piece_width_mm, 54);
+  assert.equal(merged.profile.piece_height_mm, 86);
+  assert.equal(merged.media, "iso_a4_210x297mm");
+  assert.equal(merged.print_seconds_per_sheet, 20);
+  assert.equal(merged.printer_name, "hp518");
+  assert.deepEqual(merged.lp_options, ["-o", "media=A4", "-o", "print-scaling=none"]);
+});
+
+test("layoutCapacity fills the sheet without the old 4-up cap", () => {
+  const capacity = layoutCapacity({
+    sheet_width_mm: 210,
+    sheet_height_mm: 297,
+    piece_width_mm: 54,
+    piece_height_mm: 86,
+    gap_mm: 0,
+    print_x0_mm: 3,
+    print_x1_mm: 207,
+    print_y0_mm: 3,
+    print_y1_mm: 294,
+    piece_orientation: "auto"
+  });
+  // 横放 2 列 × 5 行，A4 一页最多 10 张。
+  assert.equal(capacity.capacity, 10);
 });
 
 test("derivePieceSizeForTarget covers the cut box without stretching", () => {

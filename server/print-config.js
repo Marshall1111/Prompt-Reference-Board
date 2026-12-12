@@ -47,7 +47,13 @@ export const DEFAULT_PRINT_CONFIG = {
   offset_x_mm: 0,
   offset_y_mm: 0,
   media: "na_index-4x6_4x6in",
-  print_seconds_per_sheet: 50
+  print_seconds_per_sheet: 50,
+  // 预设可指定整页渲染 DPI；CP1500 保持 300，HP 等可设 600。
+  dpi: 300,
+  // 单页打印超时（秒）；0 表示沿用 Agent 默认（180 秒 + 每张出纸耗时）。
+  print_timeout_seconds: 0,
+  printer_name: "",
+  lp_options: []
 };
 
 const MERCHANT_PRINT_SIZE_MIN_MM = 10;
@@ -181,6 +187,71 @@ function toNumber(value, { label, min, max }) {
   return number;
 }
 
+// 预设只描述纸张、可打印区、出纸、介质与色彩；成品尺寸由商户在工作台单独设置。
+const PRESET_PROFILE_KEYS = [
+  "sheet_width_mm",
+  "sheet_height_mm",
+  "gap_mm",
+  "print_x0_mm",
+  "print_x1_mm",
+  "print_y0_mm",
+  "print_y1_mm"
+];
+
+export function normalizePresetConfig(raw) {
+  const config = normalizePrintConfig(raw);
+  delete config.profile.piece_width_mm;
+  delete config.profile.piece_height_mm;
+  delete config.profile.piece_orientation;
+  return config;
+}
+
+// 把预设的纸张/打印参数合并到设备配置上；成品尺寸始终保留调用方（设备或商户）的值。
+export function applyPresetConfig(baseConfig, presetConfig) {
+  const base = baseConfig || DEFAULT_PRINT_CONFIG;
+  const preset = presetConfig && typeof presetConfig === "object" ? presetConfig : {};
+  const presetProfile = preset.profile && typeof preset.profile === "object" ? preset.profile : {};
+  const profile = { ...(base.profile || DEFAULT_PRINT_CONFIG.profile) };
+  for (const key of PRESET_PROFILE_KEYS) {
+    const value = Number(presetProfile[key]);
+    if (Number.isFinite(value)) profile[key] = value;
+  }
+  let color = base.color;
+  let guide = base.guide;
+  try {
+    if (preset.color) color = normalizePrintColor(preset.color);
+  } catch {
+    // 旧预设里的异常色彩值不影响设备原配置。
+  }
+  try {
+    if (preset.guide) guide = normalizePrintGuide(preset.guide);
+  } catch {
+    // 旧预设里的异常辅助线值不影响设备原配置。
+  }
+  const merged = {
+    ...base,
+    profile,
+    color,
+    guide,
+    media: typeof preset.media === "string" && preset.media ? preset.media : base.media
+  };
+  if (typeof preset.printer_name === "string" && preset.printer_name.trim()) {
+    merged.printer_name = preset.printer_name.trim();
+    merged.lp_options = Array.isArray(preset.lp_options)
+      ? preset.lp_options.map((item) => String(item).trim()).filter(Boolean)
+      : [];
+  }
+  for (const key of ["scale_x", "scale_y", "offset_x_mm", "offset_y_mm", "print_seconds_per_sheet"]) {
+    const value = Number(preset[key]);
+    if (Number.isFinite(value)) merged[key] = value;
+  }
+  // dpi 只接受 300/600，旧预设没写时沿用设备配置。
+  if (preset.dpi === 300 || preset.dpi === 600) merged.dpi = preset.dpi;
+  const presetTimeout = Number(preset.print_timeout_seconds);
+  if (Number.isFinite(presetTimeout) && presetTimeout >= 0) merged.print_timeout_seconds = presetTimeout;
+  return merged;
+}
+
 export function normalizePrintConfig(raw) {
   if (!raw || typeof raw !== "object") throw new Error("打印参数格式不正确。");
   const profileInput = raw.profile && typeof raw.profile === "object" ? raw.profile : {};
@@ -208,6 +279,26 @@ export function normalizePrintConfig(raw) {
     throw new Error("介质名称只能包含字母、数字和 _ . , - /。");
   }
 
+  const printerName = String(raw.printer_name ?? "").trim();
+  if (printerName.length > 64 || /[^A-Za-z0-9_.-]/.test(printerName)) {
+    throw new Error("CUPS 队列名只能包含字母、数字和 _ . -。");
+  }
+  const lpOptions = (Array.isArray(raw.lp_options) ? raw.lp_options : [])
+    .flatMap((item) => String(item ?? "").split(/\s+/))
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (lpOptions.length > 60 || lpOptions.some((item) => item.length > 200)) {
+    throw new Error("CUPS 参数过多或单项过长。");
+  }
+  const dpi = Number(raw.dpi ?? DEFAULT_PRINT_CONFIG.dpi);
+  if (dpi !== 300 && dpi !== 600) {
+    throw new Error("整页渲染 DPI 仅支持 300 或 600。");
+  }
+  const printTimeoutSeconds = Number(raw.print_timeout_seconds ?? DEFAULT_PRINT_CONFIG.print_timeout_seconds);
+  if (!Number.isFinite(printTimeoutSeconds) || printTimeoutSeconds < 0 || printTimeoutSeconds > 3600) {
+    throw new Error("单页打印超时需要在 0 到 3600 秒之间。");
+  }
+
   return {
     profile,
     color: normalizePrintColor(raw.color),
@@ -221,6 +312,10 @@ export function normalizePrintConfig(raw) {
       label: "每张打印耗时",
       min: 1,
       max: 300
-    }))
+    })),
+    printer_name: printerName,
+    lp_options: lpOptions,
+    dpi,
+    print_timeout_seconds: printTimeoutSeconds
   };
 }

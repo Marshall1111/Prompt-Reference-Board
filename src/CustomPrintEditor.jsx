@@ -24,14 +24,17 @@ function useElementWidth(ref) {
   return width;
 }
 
-function CropEditor({ asset, item, onCancel, onConfirm }) {
+function CropEditor({ asset, item, paper = PAPER, onCancel, onConfirm }) {
   const stage = useRef(null), pointers = useRef(new Map()), gesture = useRef(null), current = useRef(null);
   const previousFrame = useRef(null);
   const stageWidth = useElementWidth(stage);
   const [width, setWidth] = useState(item?.widthMm || 50), [height, setHeight] = useState(item?.heightMm || 74);
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [ready, setReady] = useState(false);
-  const validSize = Number.isFinite(width) && Number.isFinite(height) && width >= 0.1 && height >= 0.1 && width <= 180 && height <= 180;
+  // 允许横竖两个方向：133×100 在 100×148 相纸上旋转后也能放下。
+  const fitsPaper = (w, h) => (w <= paper.widthMm && h <= paper.heightMm) || (w <= paper.heightMm && h <= paper.widthMm);
+  const maxSideMm = Math.max(paper.widthMm, paper.heightMm);
+  const validSize = Number.isFinite(width) && Number.isFinite(height) && width >= 0.1 && height >= 0.1 && fitsPaper(width, height);
   const ratio = validSize ? width / height : 50 / 74;
   const box = Math.max(60, Math.min(stageWidth - 40, 300));
   const frame = { width: Math.min(box, box * ratio), height: Math.min(box, box / ratio) };
@@ -83,10 +86,10 @@ function CropEditor({ asset, item, onCancel, onConfirm }) {
   return <div className="custom-crop-panel">
     <div className="custom-print-section-head"><h2>裁切图片</h2><button className="custom-button" onClick={onCancel}><X size={18} />取消</button></div>
     <div className="custom-size-fields">
-      <label>宽度（毫米）<input aria-label="打印宽度" type="number" min="0.1" max="180" step="0.1" value={width} onChange={(e) => setWidth(e.target.value === "" ? "" : Number(e.target.value))} /></label>
-      <span>×</span><label>高度（毫米）<input aria-label="打印高度" type="number" min="0.1" max="180" step="0.1" value={height} onChange={(e) => setHeight(e.target.value === "" ? "" : Number(e.target.value))} /></label>
+      <label>宽度（毫米）<input aria-label="打印宽度" type="number" min="0.1" max={maxSideMm} step="0.1" value={width} onChange={(e) => setWidth(e.target.value === "" ? "" : Number(e.target.value))} /></label>
+      <span>×</span><label>高度（毫米）<input aria-label="打印高度" type="number" min="0.1" max={maxSideMm} step="0.1" value={height} onChange={(e) => setHeight(e.target.value === "" ? "" : Number(e.target.value))} /></label>
     </div>
-    <div className="custom-presets">{[[50, 74], [74, 50], [50, 50], [100, 148]].map(([w, h]) => <button key={`${w}-${h}`} className="custom-button" onClick={() => { setWidth(w); setHeight(h); }}>{w}×{h}</button>)}</div>
+    <div className="custom-presets">{[[50, 74], [74, 50], [50, 50], [100, 148]].filter(([w, h]) => fitsPaper(w, h)).map(([w, h]) => <button key={`${w}-${h}`} className="custom-button" onClick={() => { setWidth(w); setHeight(h); }}>{w}×{h}</button>)}</div>
     <div ref={stage} className="custom-crop-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e) => e.preventDefault()}>
       <img alt="待裁切照片" draggable="false" src={asset.previewUrl} onLoad={() => setReady(true)} onError={() => setReady(false)} style={{ width: asset.width * transform.scale, height: asset.height * transform.scale, transform: `translate(-50%, -50%) translate(${transform.x}px, ${transform.y}px)` }} />
       <div className="custom-crop-window" style={{ width: frame.width, height: frame.height }}><div className="custom-crop-grid" /></div>
@@ -98,12 +101,12 @@ function CropEditor({ asset, item, onCancel, onConfirm }) {
   </div>;
 }
 
-function Sheet({ items, assets, selectedId, onSelect, onChange }) {
+function Sheet({ paper = PAPER, items, assets, selectedId, onSelect, onChange }) {
   const stage = useRef(null), pointers = useRef(new Map()), base = useRef(null), lastValid = useRef(null), live = useRef(items);
   const maskId = `custom-guides-${useId().replace(/[^a-z0-9]/gi, "")}`;
   const [error, setError] = useState("");
   live.current = items;
-  const point = (event) => { const r = stage.current.getBoundingClientRect(); return { x: (event.clientX - r.left) / r.width * 100, y: (event.clientY - r.top) / r.height * 148 }; };
+  const point = (event) => { const r = stage.current.getBoundingClientRect(); return { x: (event.clientX - r.left) / r.width * paper.widthMm, y: (event.clientY - r.top) / r.height * paper.heightMm }; };
   function begin(id) {
     const item = live.current.find((v) => v.id === id);
     if (item) base.current = { item: { ...item }, points: [...pointers.current.values()] };
@@ -126,7 +129,7 @@ function Sheet({ items, assets, selectedId, onSelect, onChange }) {
       next = { ...start.item, centerXmm: start.item.centerXmm + newMid.x - oldMid.x, centerYmm: start.item.centerYmm + newMid.y - oldMid.y,
         rotationDeg: normalizeAngle(start.item.rotationDeg + (angle(now) - angle(start.points)) * 180 / Math.PI) };
     } else next = { ...start.item, centerXmm: start.item.centerXmm + now[0].x - start.points[0].x, centerYmm: start.item.centerYmm + now[0].y - start.points[0].y };
-    const message = placementError(next, live.current); setError(message);
+    const message = placementError(next, live.current, paper); setError(message);
     if (!message) lastValid.current = next;
     live.current = live.current.map((v) => v.id === next.id ? next : v); onChange(live.current);
   }
@@ -140,11 +143,11 @@ function Sheet({ items, assets, selectedId, onSelect, onChange }) {
     if (pointers.current.size) begin(base.current.item.id); else base.current = null;
   }
   return <div className="custom-paper-wrap">
-    <div className="custom-paper-label">100 × 148 毫米 · 300 DPI</div>
-    <svg ref={stage} aria-label="相纸排版" className="custom-paper" viewBox="0 0 100 148" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e) => e.preventDefault()}>
-      <defs><mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="148"><rect width="100" height="148" fill="white" />{items.map((item) => <polygon key={item.id} points={corners(item).map((p) => `${p.x},${p.y}`).join(" ")} fill="black" />)}</mask></defs>
-      <rect width="100" height="148" fill="white" />
-      <g stroke={GUIDE_COLOR} strokeWidth={GUIDE_WIDTH_MM} mask={`url(#${maskId})`} pointerEvents="none">{items.flatMap((item) => edgeGuides(item).map((line, i) => <line key={`${item.id}-${i}`} {...line} />))}</g>
+    <div className="custom-paper-label">{paper.widthMm} × {paper.heightMm} 毫米 · {paper.dpi} DPI</div>
+    <svg ref={stage} aria-label="相纸排版" className="custom-paper" style={{ aspectRatio: `${paper.widthMm} / ${paper.heightMm}` }} viewBox={`0 0 ${paper.widthMm} ${paper.heightMm}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e) => e.preventDefault()}>
+      <defs><mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={paper.widthMm} height={paper.heightMm}><rect width={paper.widthMm} height={paper.heightMm} fill="white" />{items.map((item) => <polygon key={item.id} points={corners(item).map((p) => `${p.x},${p.y}`).join(" ")} fill="black" />)}</mask></defs>
+      <rect width={paper.widthMm} height={paper.heightMm} fill="white" />
+      <g stroke={GUIDE_COLOR} strokeWidth={GUIDE_WIDTH_MM} mask={`url(#${maskId})`} pointerEvents="none">{items.flatMap((item) => edgeGuides(item, paper).map((line, i) => <line key={`${item.id}-${i}`} {...line} />))}</g>
       {items.map((item) => {
         const asset = assets.find((v) => v.assetId === item.assetId);
         if (!asset) return null;
@@ -172,6 +175,12 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
   const input = useRef(null), requestId = useRef(uid());
   const selected = [...items, ...pending].find((item) => item.id === selectedId);
   const available = printer?.online && printer?.customPrintSupported;
+  // 画布纸张跟随商户当前预设；切换预设后自定义打印自动适配。
+  const paper = {
+    widthMm: Number(printer?.customPrintPaper?.widthMm) || PAPER.widthMm,
+    heightMm: Number(printer?.customPrintPaper?.heightMm) || PAPER.heightMm,
+    dpi: Number(printer?.customPrintPaper?.dpi) || PAPER.dpi
+  };
   function changeItems(next) { setItems(next); setPreview(null); requestId.current = uid(); }
   async function uploadFiles(event) {
     const files = [...event.target.files]; event.target.value = "";
@@ -191,23 +200,23 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
   }
   function cropped(value) {
     if (!cropping.item && items.length + pending.length >= 24) { setError("每页最多24个图片实例"); return; }
-    const item = { id: cropping.item?.id || uid(), assetId: cropping.asset.assetId, centerXmm: 50, centerYmm: 74, rotationDeg: 0, ...cropping.item, ...value };
+    const item = { id: cropping.item?.id || uid(), assetId: cropping.asset.assetId, centerXmm: paper.widthMm / 2, centerYmm: paper.heightMm / 2, rotationDeg: 0, ...cropping.item, ...value };
     const others = items.filter((v) => v.id !== item.id);
-    const placed = !placementError(item, others) ? item : findPlacement(item, others);
+    const placed = !placementError(item, others, paper) ? item : findPlacement(item, others, paper);
     changeItems(placed ? [...others, placed] : others);
     setPending((current) => [...current.filter((v) => v.id !== item.id), ...(placed ? [] : [item])]);
     setSelectedId(item.id); setCropping(null); setError(placed ? "" : "相纸放不下这张图片，已保留在待排列表。可移动其他图片后再加入。");
   }
   function duplicate() {
     if (!selected || items.length + pending.length >= 24) { setError("每页最多24个图片实例"); return; }
-    const item = { ...selected, id: uid() }, placed = findPlacement(item, items);
+    const item = { ...selected, id: uid() }, placed = findPlacement(item, items, paper);
     if (placed) changeItems([...items, placed]); else setPending([...pending, item]);
     setSelectedId(item.id); setError(placed ? "" : "已复制到待排列表，请先腾出相纸空间。");
   }
   function remove() { changeItems(items.filter((v) => v.id !== selectedId)); setPending(pending.filter((v) => v.id !== selectedId)); setSelectedId(""); }
   function rotate(rotationDeg) {
     if (!selected || pending.some((v) => v.id === selected.id)) return;
-    const next = { ...selected, rotationDeg: normalizeAngle(rotationDeg) }, message = placementError(next, items);
+    const next = { ...selected, rotationDeg: normalizeAngle(rotationDeg) }, message = placementError(next, items, paper);
     if (message) { setError(message); return; }
     changeItems(items.map((v) => v.id === next.id ? next : v)); setError("");
   }
@@ -228,14 +237,14 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
     <main className="custom-print-main">
       {busy ? <div className="custom-print-busy" role="status"><LoaderCircle size={18} className="spin" />{busy}</div> : null}
       {error ? <p className="custom-error" role="alert">{error}</p> : null}
-      {cropping ? <CropEditor {...cropping} onCancel={() => setCropping(null)} onConfirm={cropped} /> : preview ? <section className="custom-final-preview">
+      {cropping ? <CropEditor {...cropping} paper={paper} onCancel={() => setCropping(null)} onConfirm={cropped} /> : preview ? <section className="custom-final-preview">
         <h2>确认打印版面</h2><p className="custom-help">下图包含实际打印的裁切辅助线。{pending.length ? `${pending.length}张待排图片不在此版面中。` : ""}</p>
         <img src={preview.previewUrl} alt="最终打印版面" />
         <label className="custom-copies">打印份数<input aria-label="打印份数" type="number" min="1" max="20" value={copies} disabled={!!busy} onChange={(e) => { setCopies(e.target.value === "" ? "" : Number(e.target.value)); requestId.current = uid(); }} /></label>
-        {!available ? <p className="custom-error">{!printer?.customPrintSupported ? "请升级打印代理并配置100×148毫米相纸后再打印。" : "打印设备离线或异常，请检查设备。"}</p> : null}
+        {!available ? <p className="custom-error">{!printer?.customPrintSupported ? "请升级打印代理后再打印。" : "打印设备离线或异常，请检查设备。"}</p> : null}
         <div className="custom-action-row"><button className="custom-button" disabled={!!busy} onClick={() => setPreview(null)}>返回排版</button><button className="custom-button is-primary" disabled={!!busy || !available || !Number.isInteger(copies) || copies < 1 || copies > 20} onClick={submit}><Printer size={18} />提交打印{Number.isInteger(copies) ? ` · ${copies}份` : ""}</button></div>
       </section> : <div className="custom-print-layout">
-        <section className="custom-print-paper-panel"><Sheet items={items} assets={assets} selectedId={selectedId} onSelect={setSelectedId} onChange={changeItems} /></section>
+        <section className="custom-print-paper-panel"><Sheet paper={paper} items={items} assets={assets} selectedId={selectedId} onSelect={setSelectedId} onChange={changeItems} /></section>
         <section className="custom-print-controls">
           <div className="custom-print-section-head"><h2>照片与尺寸</h2><button className="custom-button" disabled={!!busy || assets.length >= 10} onClick={() => input.current.click()}><ImagePlus size={18} />上传图片</button></div>
           <input ref={input} className="custom-hidden-input" type="file" aria-label="上传打印图片" accept="image/jpeg,image/png,image/webp" multiple onChange={uploadFiles} />
@@ -244,9 +253,9 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
             <button className="custom-button" onClick={() => setCropping({ asset: assets.find((v) => v.assetId === selected.assetId), item: selected })}><Scissors size={16} />重新裁切</button><button className="custom-button" onClick={duplicate}><Copy size={16} />复制</button><button className="custom-button" onClick={remove}><Trash2 size={16} />删除</button>
           </div>{!pending.some((v) => v.id === selected.id) ? <div className="custom-angle"><button className="custom-button" onClick={() => rotate(selected.rotationDeg + 90)}><RotateCw size={16} />旋转90°</button><label>角度<input aria-label="排版旋转角度" type="number" step="1" value={Number(selected.rotationDeg.toFixed(1))} onChange={(e) => { if (e.target.value !== "") rotate(Number(e.target.value)); }} />°</label></div> : null}</div> : <p className="custom-help"><Move size={15} />点击相纸上的图片，可以移动、旋转或重新裁切。</p>}
           {items.length ? <div className="custom-item-list">{items.map((item, index) => <button key={item.id} className={`custom-button ${item.id === selectedId ? "is-selected" : ""}`} onClick={() => setSelectedId(item.id)}>图片{index + 1} · {item.widthMm}×{item.heightMm}</button>)}</div> : null}
-          {pending.length ? <div className="custom-pending"><h3>待排图片（不会打印）</h3>{pending.map((item) => <div key={item.id}><button className="custom-button" onClick={() => setSelectedId(item.id)}>{item.widthMm}×{item.heightMm}毫米</button><button className="custom-button" onClick={() => { const placed = findPlacement(item, items); if (placed) { changeItems([...items, placed]); setPending(pending.filter((v) => v.id !== item.id)); setError(""); } else setError("当前版面空间不足，请移动或删除其他图片。"); }}>加入相纸</button></div>)}</div> : null}
+          {pending.length ? <div className="custom-pending"><h3>待排图片（不会打印）</h3>{pending.map((item) => <div key={item.id}><button className="custom-button" onClick={() => setSelectedId(item.id)}>{item.widthMm}×{item.heightMm}毫米</button><button className="custom-button" onClick={() => { const placed = findPlacement(item, items, paper); if (placed) { changeItems([...items, placed]); setPending(pending.filter((v) => v.id !== item.id)); setError(""); } else setError("当前版面空间不足，请移动或删除其他图片。"); }}>加入相纸</button></div>)}</div> : null}
           <p className="custom-help">裁切细线延伸到纸边，并隐藏在所有图片下方。</p>
-          <button className="custom-button is-primary" disabled={!!busy || !items.length || items.some((item) => placementError(item, items))} onClick={renderPreview}>查看打印预览 · {items.length}张图</button>
+          <button className="custom-button is-primary" disabled={!!busy || !items.length || items.some((item) => placementError(item, items, paper))} onClick={renderPreview}>查看打印预览 · {items.length}张图</button>
         </section>
       </div>}
     </main>

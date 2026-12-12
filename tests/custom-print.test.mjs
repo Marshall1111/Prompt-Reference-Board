@@ -54,6 +54,24 @@ test("layout validation rejects duplicate, missing, malformed and overlapping in
   }
 });
 
+test("custom sheet follows preset paper size", () => {
+  const assets = new Map([["a", { width: 100, height: 100 }]]);
+  const paper = { widthMm: 210, heightMm: 297, dpi: 300 };
+  const layout = validateLayout({ items: [image("a", 50, 74)] }, assets, paper);
+  assert.equal(layout.paper.widthMm, 210);
+  assert.equal(layout.paper.heightMm, 297);
+  assert.equal(mmToPixels(paper.widthMm, paper.dpi), 2480);
+  assert.throws(() => validateLayout({ items: [image("a", 50, 74, 230, 310)] }, assets, paper), /纸张/);
+});
+
+test("rotated image may exceed sheet width but still fit after 90 degree rotation", () => {
+  const assets = new Map([["a", { width: 133, height: 100 }]]);
+  const paper = { widthMm: 100, heightMm: 148, dpi: 300 };
+  const rotated = validateLayout({ items: [image("a", 50, 74, 133, 100, 90)] }, assets, paper);
+  assert.equal(rotated.items[0].widthMm, 133);
+  assert.throws(() => validateLayout({ items: [image("a", 50, 74, 133, 100, 0)] }, assets, paper), /相纸/);
+});
+
 test("300DPI sheet prints edge extensions beneath opaque and transparent photos", async (t) => {
   const root = await fixture(t);
   t.after(() => rm(root, { recursive: true, force: true }));

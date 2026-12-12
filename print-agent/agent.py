@@ -421,8 +421,10 @@ def run(cmd: list[str], timeout: float = 30) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 
-def printer_connected(cfg: dict) -> bool:
+def printer_connected(cfg: dict, check_usb: bool = True) -> bool:
     """拔线后 CUPS 队列仍显示 idle，且普通用户执行 lpinfo 会 Forbidden，改为直接查 sysfs。"""
+    if not check_usb:
+        return True
     expected = str(cfg.get("usb_id") or "").strip().lower()
     devices_dir = Path("/sys/bus/usb/devices")
     if not expected or not devices_dir.is_dir():
@@ -508,18 +510,39 @@ def cups_printer_status(cfg: dict) -> tuple[str, list[str]] | None:
     return state, reasons
 
 
-def query_printer(cfg: dict) -> tuple[str, list[str]]:
+def query_printer(cfg: dict, check_usb: bool = True) -> tuple[str, list[str]]:
     result = cups_printer_status(cfg)
     state, reasons = result if result else lpstat_printer_status(cfg)
-    if not printer_connected(cfg):
+    if not printer_connected(cfg, check_usb):
         reasons.append("printer-disconnected")
     return state, list(dict.fromkeys(reasons))
 
 
 _queue_recovery_at = 0.0
 
+# 服务端心跳下发的当前生效队列（含商户预设）；空表示沿用 agent.json。
+_active_printer_name = ""
+# agent.json 里配置的本地队列，用于判断是否需要做 USB 在位检查。
+_local_printer_name = ""
 
-def maybe_recover_queue(cfg: dict, state: str) -> bool:
+
+def remember_active_printer(name) -> None:
+    global _active_printer_name
+    _active_printer_name = str(name or "").strip()
+
+
+def status_printer_config(cfg: dict) -> tuple[dict, bool]:
+    """按服务端告知的生效队列查询状态；返回 (查询配置, 是否需要检查本机 USB)。"""
+    queue = _active_printer_name
+    if not queue or queue == _local_printer_name:
+        return cfg, True
+    status_cfg = dict(cfg)
+    status_cfg["printer_name"] = queue
+    # usb_id 只对应 agent.json 里配置的队列，查别的队列时不做这项判断。
+    return status_cfg, False
+
+
+def maybe_recover_queue(cfg: dict, state: str, check_usb: bool = True) -> bool:
     """CUPS 因报错停队列后不会自动恢复，故障排除后由代理重新启用。"""
     global _queue_recovery_at
     if not cfg.get("auto_recover_queue", True):
@@ -527,7 +550,7 @@ def maybe_recover_queue(cfg: dict, state: str) -> bool:
     if state != "stopped":
         _queue_recovery_at = 0.0
         return False
-    if not printer_connected(cfg):
+    if not printer_connected(cfg, check_usb):
         return False
     interval = float(cfg.get("queue_recover_interval_sec") or 180)
     if time.time() - _queue_recovery_at < interval:
@@ -541,6 +564,23 @@ def maybe_recover_queue(cfg: dict, state: str) -> bool:
         return True
     log(f"打印机队列 {queue} 自动恢复失败：{(enable.stderr or enable.stdout).strip()}")
     return False
+
+
+def job_print_config(cfg: dict, job: dict) -> dict:
+    """任务级打印机覆盖：预设下发的 CUPS 队列、参数与超时优先，切换预设无需改 agent.json 或重启。"""
+    job_cfg = dict(cfg)
+    queue = str(job.get("printerName") or "").strip()
+    if queue:
+        # 任务用的队列也作为之后心跳上报状态的依据，直到服务端心跳更新它。
+        remember_active_printer(queue)
+        job_cfg["printer_name"] = queue
+        options = job.get("lpOptions")
+        if isinstance(options, list):
+            job_cfg["lp_options"] = [str(item) for item in options if str(item).strip()]
+    timeout = job.get("printTimeoutSeconds")
+    if isinstance(timeout, (int, float)) and timeout > 0:
+        job_cfg["print_timeout_seconds"] = float(timeout)
+    return job_cfg
 
 
 def submit_to_cups(cfg: dict, jpeg: Path) -> str:
@@ -567,7 +607,9 @@ def wait_cups_job(cfg: dict, job_id: str, timeout: float | None = None) -> None:
     # 所以队列清空后再按配置补一段等待，期间持续心跳，避免页面提前显示“已打印”。
     tail = float(cfg.get("print_seconds_per_sheet") or 0)
     if timeout is None:
-        timeout = 180.0 + tail
+        # 预设可下发单页超时（Photo 档 A4 很慢）；未指定时沿用旧规则。
+        configured = float(cfg.get("print_timeout_seconds") or 0)
+        timeout = configured if configured > 0 else 180.0 + tail
     deadline = time.time() + timeout
     last_beat = 0.0
     while time.time() < deadline:
@@ -665,6 +707,8 @@ def handle_job(cfg: dict, job: dict) -> None:
 
     workdir = Path(tempfile.mkdtemp(prefix=f"print-job-{job_id}-"))
     try:
+        # 预设可指定本次任务的 CUPS 队列与参数；未指定时沿用本地 agent.json。
+        job_cfg = job_print_config(cfg, job)
         local_files = []
         for index, item in enumerate(files):
             target = workdir / f"src-{index}.jpg"
@@ -673,17 +717,17 @@ def handle_job(cfg: dict, job: dict) -> None:
 
         composed_count = 0
         if job.get("sheetMode") == SERVER_SHEET_MODE:
-            composed_count = print_server_sheet_job(cfg, job, local_files)
+            composed_count = print_server_sheet_job(job_cfg, job, local_files)
         elif job.get("layoutMode") == CUSTOM_LAYOUT_MODE:
-            composed_count = print_custom_job(cfg, job, local_files, workdir)
+            composed_count = print_custom_job(job_cfg, job, local_files, workdir)
         elif job.get("layoutMode", "2up") == "2up":
             page_capacity = layout_capacity(load_print_config().get("profile") or {})["capacity"]
             for page_start in range(0, len(local_files), page_capacity):
                 page_files = local_files[page_start:page_start + page_capacity]
                 composed = workdir / f"layout-{composed_count + 1}.jpg"
-                compose_layout(cfg, page_files, composed)
-                cups_job = submit_to_cups(cfg, composed)
-                wait_cups_job(cfg, cups_job)
+                compose_layout(job_cfg, page_files, composed)
+                cups_job = submit_to_cups(job_cfg, composed)
+                wait_cups_job(job_cfg, cups_job)
                 composed_count += 1
         else:
             raise RuntimeError("不支持的打印版面模式")
@@ -702,9 +746,11 @@ def handle_job(cfg: dict, job: dict) -> None:
 
 
 def heartbeat(cfg: dict, allow_recovery: bool = True) -> dict:
-    state, reasons = query_printer(cfg)
-    if allow_recovery and maybe_recover_queue(cfg, state):
-        state, reasons = query_printer(cfg)
+    # 状态按当前生效队列上报（可能是预设指定的另一台打印机）。
+    status_cfg, check_usb = status_printer_config(cfg)
+    state, reasons = query_printer(status_cfg, check_usb)
+    if allow_recovery and maybe_recover_queue(status_cfg, state, check_usb):
+        state, reasons = query_printer(status_cfg, check_usb)
     payload = request(cfg, "POST", "/api/print-agent/heartbeat", {
         "printerState": state,
         "reasons": reasons,
@@ -712,6 +758,9 @@ def heartbeat(cfg: dict, allow_recovery: bool = True) -> dict:
         "firmwareVersion": "custom-sheet-v1",
         **agent_identity(),
     })
+    # 服务端返回当前生效队列，后续心跳据此查询对应的 CUPS 队列。
+    if isinstance(payload, dict) and "printerName" in payload:
+        remember_active_printer(payload.get("printerName"))
     # 心跳成功说明新版本已能正常运行，此时才确认更新完成。
     confirm_applied_update(cfg)
     return payload
@@ -740,6 +789,9 @@ def main() -> None:
     cfg = load_config()
     if cfg["device_token"] in ("", "replace_me"):
         sys.exit("请先在 agent.json 里填入后台创建的 device_id 和 device_token。")
+    # 记录本机队列，供 USB 在位检查判断状态查询对象是否为本机配置的打印机。
+    global _local_printer_name
+    _local_printer_name = str(cfg.get("printer_name") or "").strip()
 
     if args.once:
         run_once(cfg)
