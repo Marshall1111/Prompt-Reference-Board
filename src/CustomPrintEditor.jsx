@@ -89,7 +89,7 @@ function CropEditor({ asset, item, paper = PAPER, onCancel, onConfirm }) {
       <label>宽度（毫米）<input aria-label="打印宽度" type="number" min="0.1" max={maxSideMm} step="0.1" value={width} onChange={(e) => setWidth(e.target.value === "" ? "" : Number(e.target.value))} /></label>
       <span>×</span><label>高度（毫米）<input aria-label="打印高度" type="number" min="0.1" max={maxSideMm} step="0.1" value={height} onChange={(e) => setHeight(e.target.value === "" ? "" : Number(e.target.value))} /></label>
     </div>
-    <div className="custom-presets">{[[50, 74], [74, 50], [50, 50], [100, 148]].filter(([w, h]) => fitsPaper(w, h)).map(([w, h]) => <button key={`${w}-${h}`} className="custom-button" onClick={() => { setWidth(w); setHeight(h); }}>{w}×{h}</button>)}</div>
+    <div className="custom-presets">{[[50, 74], [74, 50], [50, 50], [100, 148], [55, 86], [50, 60], [86, 55], [133, 100]].filter(([w, h]) => fitsPaper(w, h)).map(([w, h]) => <button key={`${w}-${h}`} className="custom-button" onClick={() => { setWidth(w); setHeight(h); }}>{w}×{h}</button>)}</div>
     <div ref={stage} className="custom-crop-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e) => e.preventDefault()}>
       <img alt="待裁切照片" draggable="false" src={asset.previewUrl} onLoad={() => setReady(true)} onError={() => setReady(false)} style={{ width: asset.width * transform.scale, height: asset.height * transform.scale, transform: `translate(-50%, -50%) translate(${transform.x}px, ${transform.y}px)` }} />
       <div className="custom-crop-window" style={{ width: frame.width, height: frame.height }}><div className="custom-crop-grid" /></div>

@@ -1666,7 +1666,8 @@ function toMerchantTask(order, confirmPrintCoinCostPerImage = 0, printServiceEna
     isOfflinePending,
     originalLocked: !originalUnlocked,
     printCoinCost: originalUnlocked ? 0 : imageCount * Number(confirmPrintCoinCostPerImage || 0),
-    canPrint: printServiceEnabled && !cancelled && !printJob && fulfillmentMode === "onsite",
+    canConfirm: !cancelled && fulfillmentMode === "onsite" && isOfflinePending,
+    canPrint: printServiceEnabled && !cancelled && !printJob && fulfillmentMode === "onsite" && paymentStatus === "paid",
     canDelete: !cancelled && !printJob && fulfillmentMode === "onsite",
     printJobId: printJob ? Number(printJob.id) : null,
     canRetry: printJob?.status === "failed",
@@ -2065,8 +2066,8 @@ app.post("/api/merchant/tasks/:taskNo/reprint", async (req, res, next) => {
   }
 });
 
-// 店家确认线下收款并开始打印：标记已收款后立即创建打印任务（设备离线则排队）。
-app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
+// 店家确认线下收款：扣币并解锁原图，不创建打印任务，打印由单独按钮触发。
+app.post("/api/merchant/tasks/:taskNo/confirm", async (req, res, next) => {
   try {
     const account = await requireMerchantAccount(req);
     const order = orderStore.readOrderByNo(String(req.params.taskNo || "").trim());
@@ -2079,71 +2080,46 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
       throw createHttpError(400, "只有到店订单可以确认收款。");
     }
     if (String(order.fulfillmentStatus || "") === "cancelled") throw createHttpError(409, "订单已取消，不能确认收款。");
-    const settingsMap = await readMerchantSettingsMap();
-    const printServiceEnabled = resolveMerchantPrintServiceEnabled(settingsMap[account.id]);
-    const existingJob = printStore.findPrintJobByOrder(order.id);
-    if (existingJob) return res.json({ job: existingJob, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
-
-    const device = printServiceEnabled ? printStore.findPrintDeviceByStoreOwner(account.id) : null;
-    let imageUrls = [];
-    if (printServiceEnabled) {
-      if (!device) throw createHttpError(409, "请先绑定打印设备。");
-      const originals = collectOrderOriginalImages(order);
-      imageUrls = originals.length ? originals : collectOrderGeneratedImages(order);
-      if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
-
-      const printSizeProblem = await merchantPrintSizeProblem(device, imageUrls);
-      if (printSizeProblem) throw createHttpError(400, printSizeProblem, printSizeProblem);
+    if (order.paymentStatus === "paid") {
+      return res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
     }
 
-    // 确认线下收款时按「图片张数 × 每张扣币数」从商户账户扣币；是否打印服务都要扣。
+    const settingsMap = await readMerchantSettingsMap();
+    const costPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
+    const imageCount = orderStore.readOrderItems(order.id).length || Number(order.itemCount || 0);
+    const totalCost = costPerImage * imageCount;
     let chargedAmount = 0;
     let chargedCreated = false;
-    if (order.paymentStatus !== "paid") {
-      const costPerImage = resolveMerchantConfirmPrintCoinCost(settingsMap[account.id]);
-      const imageCount = orderStore.readOrderItems(order.id).length || Number(order.itemCount || 0) || imageUrls.length;
-      const totalCost = costPerImage * imageCount;
-      if (totalCost > 0) {
-        const charge = commerceStore.chargeCreditsFromAccount({
-          accountId: account.id,
-          amount: totalCost,
-          reason: "merchant_confirm_print_charge",
-          referenceType: "merchant_confirm_print_charge",
-          referenceId: order.id,
-          note: `确认收款：${imageCount} 张 × ${costPerImage} 币`
-        });
-        if (!charge.ok) throw createHttpError(409, "币余额不足，请先购买币后再确认收款。");
-        chargedAmount = totalCost;
-        chargedCreated = charge.created === true;
-      }
+    if (totalCost > 0) {
+      const charge = commerceStore.chargeCreditsFromAccount({
+        accountId: account.id,
+        amount: totalCost,
+        reason: "merchant_confirm_print_charge",
+        referenceType: "merchant_confirm_print_charge",
+        referenceId: order.id,
+        note: `确认收款：${imageCount} 张 × ${costPerImage} 币`
+      });
+      if (!charge.ok) throw createHttpError(409, "币余额不足，请先购买币后再确认收款。");
+      chargedAmount = totalCost;
+      chargedCreated = charge.created === true;
     }
 
     try {
-      let printableOrder = order;
-      if (order.paymentStatus !== "paid") {
-        const paidAt = new Date().toISOString();
-        printableOrder = orderStore.updateOrderAndAppendEvent(order.id, {
-          paymentStatus: "paid",
-          fulfillmentStatus: "new",
-          lastPaymentChannel: "offline_merchant",
-          lastPaymentError: "",
-          paidAt
-        }, {
-          eventType: "merchant_offline_collection",
-          eventId: `${order.id}:merchant_offline_collection`,
-          success: true,
-          payload: { mode: "offline", confirmedBy: "merchant", storeOwnerAccountId: account.id }
-        });
-        queueOrderOriginalImageBundle(printableOrder);
-      }
-
-      if (!printServiceEnabled) {
-        res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
-        return;
-      }
-
-      const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
-      res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+      const paidAt = new Date().toISOString();
+      const paidOrder = orderStore.updateOrderAndAppendEvent(order.id, {
+        paymentStatus: "paid",
+        fulfillmentStatus: "new",
+        lastPaymentChannel: "offline_merchant",
+        lastPaymentError: "",
+        paidAt
+      }, {
+        eventType: "merchant_offline_collection",
+        eventId: `${order.id}:merchant_offline_collection`,
+        success: true,
+        payload: { mode: "offline", confirmedBy: "merchant", storeOwnerAccountId: account.id }
+      });
+      queueOrderOriginalImageBundle(paidOrder);
+      res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
     } catch (error) {
       if (chargedAmount > 0 && chargedCreated) {
         try {
@@ -2161,6 +2137,42 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
       }
       throw error;
     }
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 店家点击打印：必须已确认收款，只创建打印任务，不再扣币。
+app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const order = orderStore.readOrderByNo(String(req.params.taskNo || "").trim());
+    if (!order) throw createHttpError(404, "任务不存在。");
+    const visitorIds = await listStoreOwnerVisitorIds(account.id);
+    const owned = visitorIds.includes(String(order.visitorId || "")) ||
+      String(order.storeOwnerAccountId || "") === account.id;
+    if (!owned) throw createHttpError(403, "该任务不属于你的店铺。");
+    if (normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") {
+      throw createHttpError(400, "只有到店订单可以打印。");
+    }
+    if (String(order.fulfillmentStatus || "") === "cancelled") throw createHttpError(409, "订单已取消，不能打印。");
+    const settingsMap = await readMerchantSettingsMap();
+    const printServiceEnabled = resolveMerchantPrintServiceEnabled(settingsMap[account.id]);
+    if (!printServiceEnabled) throw createHttpError(400, "未开通打印服务。");
+    if (order.paymentStatus !== "paid") throw createHttpError(409, "请先确认收款，再开始打印。");
+    const existingJob = printStore.findPrintJobByOrder(order.id);
+    if (existingJob) return res.json({ job: existingJob, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+
+    const device = printStore.findPrintDeviceByStoreOwner(account.id);
+    if (!device) throw createHttpError(409, "请先绑定打印设备。");
+    const originals = collectOrderOriginalImages(order);
+    const imageUrls = originals.length ? originals : collectOrderGeneratedImages(order);
+    if (!imageUrls.length) throw createHttpError(409, "订单没有可打印的图片。");
+    const printSizeProblem = await merchantPrintSizeProblem(device, imageUrls);
+    if (printSizeProblem) throw createHttpError(400, printSizeProblem, printSizeProblem);
+
+    const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
+    res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
   } catch (error) {
     next(error);
   }

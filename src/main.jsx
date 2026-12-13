@@ -1136,15 +1136,31 @@ function MerchantDashboardPage() {
     }
   }
 
+  async function confirmMerchantTask(task) {
+    if (!task?.taskNo) return;
+    const coinCost = Number(task.printCoinCost || 0);
+    const actionText = `确认已收到顾客付款吗？本任务共 ${task.imageCount} 张图`;
+    const confirmMessage = coinCost > 0
+      ? `${actionText}，将扣除 ${coinCost} 币。`
+      : `${actionText}。`;
+    if (!window.confirm(confirmMessage)) return;
+    const taskNo = task.taskNo;
+    setTaskActionNo(taskNo);
+    setTaskError("");
+    try {
+      await readJsonResponse(fetch(`/api/merchant/tasks/${encodeURIComponent(taskNo)}/confirm`, { method: "POST" }));
+      await loadOverview().catch(() => {});
+      await loadTasks(taskList.page, { silent: true });
+    } catch (nextError) {
+      setTaskError(nextError.message || "确认收款失败，请稍后再试。");
+    } finally {
+      setTaskActionNo("");
+    }
+  }
+
   async function printMerchantTask(task) {
     if (!task?.taskNo) return;
-    const printEnabled = payload?.settings?.printServiceEnabled !== false;
-    const coinCost = Number(task.printCoinCost || 0);
-    const actionText = printEnabled ? "确认已收到顾客付款并开始打印吗？" : "确认已收到顾客付款并加载原图吗？";
-    const confirmMessage = coinCost > 0
-      ? `${actionText}本任务共 ${task.imageCount} 张图，将扣除 ${coinCost} 币。`
-      : actionText;
-    if (!window.confirm(confirmMessage)) return;
+    if (!window.confirm(`开始打印本任务的 ${task.imageCount} 张图片吗？`)) return;
     const taskNo = task.taskNo;
     setTaskActionNo(taskNo);
     setTaskError("");
@@ -1153,7 +1169,7 @@ function MerchantDashboardPage() {
       await loadOverview().catch(() => {});
       await loadTasks(taskList.page, { silent: true });
     } catch (nextError) {
-      setTaskError(nextError.message || "确认收款失败，请稍后再试。");
+      setTaskError(nextError.message || "打印失败，请稍后再试。");
     } finally {
       setTaskActionNo("");
     }
@@ -1526,14 +1542,14 @@ function MerchantDashboardPage() {
                         ))}
                       </div>
                     ) : null}
-                    {task.isOfflinePending ? (
+                    {task.canConfirm ? (
                       <div className="merchant-task-actions">
-                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
-                          {taskActionNo === task.taskNo ? "处理中" : printServiceEnabled ? "确认收款并打印" : "确认收款并加载原图"}
+                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => confirmMerchantTask(task)} type="button">
+                          {taskActionNo === task.taskNo ? "处理中" : "确认收款"}
                         </button>
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>
-                    ) : task.canPrint && printServiceEnabled ? (
+                    ) : task.canPrint ? (
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
                           {taskActionNo === task.taskNo ? "处理中" : "开始打印"}
@@ -1541,7 +1557,7 @@ function MerchantDashboardPage() {
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>
                     ) : null}
-                    {printServiceEnabled && task.images?.length && task.taskType !== "custom" && !task.isOfflinePending ? (
+                    {printServiceEnabled && task.printJobId && task.images?.length && task.taskType !== "custom" && !task.isOfflinePending ? (
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" onClick={() => openReprint(task)} type="button">再次打印</button>
                       </div>
@@ -15135,7 +15151,7 @@ function StoreOwnerAdminPage() {
             <label className="field-label">通知手机号<input className="field-inline-input" placeholder="接收订单通知的 11 位手机号" value={profileForm.phone} onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))} /></label>
             <label className="field-label">冰箱贴单价（元）<input className="field-inline-input" min="0.01" step="0.01" type="number" value={profileForm.onsiteYuan} onChange={(event) => setProfileForm((current) => ({ ...current, onsiteYuan: event.target.value }))} /></label>
             <label className="field-label">到店自取收款方式<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, onsitePaymentMode: event.target.value }))} value={profileForm.onsitePaymentMode}><option value="offline">线下收款（店家工作台确认）</option><option value="wechat">线上微信支付</option></select></label>
-            <label className="field-label">是否打印服务<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, printServiceEnabled: event.target.value === "true" }))} value={profileForm.printServiceEnabled ? "true" : "false"}><option value="true">是（工作台显示打印功能）</option><option value="false">否（仅确认收款并加载原图）</option></select></label>
+            <label className="field-label">是否打印服务<select className="field-inline-input" onChange={(event) => setProfileForm((current) => ({ ...current, printServiceEnabled: event.target.value === "true" }))} value={profileForm.printServiceEnabled ? "true" : "false"}><option value="true">是（工作台显示打印功能）</option><option value="false">否（仅确认收款，不显示打印功能）</option></select></label>
             <label className="field-label">确认收款扣币（币/张）<input className="field-inline-input" min="0" step="1" type="number" value={profileForm.printCoinCost} onChange={(event) => setProfileForm((current) => ({ ...current, printCoinCost: event.target.value }))} /></label>
           </div>
           <div className="store-logo-panel">
