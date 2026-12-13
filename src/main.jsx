@@ -1590,7 +1590,9 @@ function MerchantDashboardPage() {
         </>
       ) : null}
 
-      {customPrintOpen && printServiceEnabled ? <CustomPrintEditor printer={printer} onClose={() => setCustomPrintOpen(false)} onSubmitted={() => {
+      {customPrintOpen && printServiceEnabled ? <CustomPrintEditor printer={printer} presets={payload?.settings?.customPrintPresets} onPresetsSaved={() => {
+        readJsonResponse(fetch("/api/merchant/me")).then(setPayload).catch(() => {});
+      }} onClose={() => setCustomPrintOpen(false)} onSubmitted={() => {
         setCustomPrintOpen(false); setReprintMessage("自定义打印任务已提交，可在任务列表查看进度。");
         loadTasks(1); loadOverview().catch(() => {});
       }} /> : null}

@@ -1524,6 +1524,44 @@ function resolveMerchantPrintServiceEnabled(settings) {
   return settings?.printServiceEnabled !== false;
 }
 
+// 自定义打印尺寸预设：商户可在裁切界面自行增删，未配置时给一组常用默认值。
+const DEFAULT_CUSTOM_PRINT_PRESETS = [
+  { widthMm: 50, heightMm: 74 },
+  { widthMm: 74, heightMm: 50 },
+  { widthMm: 50, heightMm: 50 },
+  { widthMm: 100, heightMm: 148 },
+  { widthMm: 55, heightMm: 86 },
+  { widthMm: 50, heightMm: 60 },
+  { widthMm: 86, heightMm: 55 },
+  { widthMm: 133, heightMm: 100 }
+];
+const MAX_CUSTOM_PRINT_PRESETS = 20;
+
+function normalizeCustomPrintPreset(entry) {
+  const widthMm = Math.round(Number(entry?.widthMm ?? entry?.[0]) * 10) / 10;
+  const heightMm = Math.round(Number(entry?.heightMm ?? entry?.[1]) * 10) / 10;
+  if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm)) return null;
+  if (widthMm < 0.1 || heightMm < 0.1 || widthMm > 300 || heightMm > 300) return null;
+  return { widthMm, heightMm };
+}
+
+function resolveMerchantCustomPrintPresets(settings) {
+  const raw = settings?.customPrintPresets;
+  if (!Array.isArray(raw)) return DEFAULT_CUSTOM_PRINT_PRESETS;
+  const presets = [];
+  const seen = new Set();
+  for (const entry of raw) {
+    const preset = normalizeCustomPrintPreset(entry);
+    if (!preset) continue;
+    const key = `${preset.widthMm}x${preset.heightMm}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    presets.push(preset);
+    if (presets.length >= MAX_CUSTOM_PRINT_PRESETS) break;
+  }
+  return presets;
+}
+
 const MERCHANT_SETTINGS_PATH = path.join(rootDir, "data", "merchant-settings.json");
 
 async function readMerchantSettingsMap() {
@@ -1723,7 +1761,8 @@ app.get("/api/merchant/me", async (req, res, next) => {
             wechatAlertEnabled: settingsMap[merchantAccount.id]?.wechatAlertEnabled !== false,
             printServiceEnabled: resolveMerchantPrintServiceEnabled(settingsMap[merchantAccount.id]),
             printSize: normalizeMerchantPrintSize(settingsMap[merchantAccount.id]?.printSize),
-            printPresetId: String(settingsMap[merchantAccount.id]?.printPresetId || "")
+            printPresetId: String(settingsMap[merchantAccount.id]?.printPresetId || ""),
+            customPrintPresets: resolveMerchantCustomPrintPresets(settingsMap[merchantAccount.id])
           }
         : null
     });
@@ -1750,6 +1789,7 @@ app.get("/api/merchant/overview", async (req, res, next) => {
     const effectivePrintConfig = device ? await resolveMerchantDevicePrintConfig(device) : DEFAULT_PRINT_CONFIG;
     res.json({
       printServiceEnabled,
+      customPrintPresets: resolveMerchantCustomPrintPresets(settingsMap[account.id]),
       merchant: {
         accountId: account.id,
         name: account.username || account.wechatNickname || account.email || `商户 ${account.id.slice(-6)}`,
@@ -2270,7 +2310,8 @@ app.get("/api/merchant/settings", async (req, res, next) => {
       wechatAlertEnabled: settingsMap[account.id]?.wechatAlertEnabled !== false,
       printServiceEnabled: resolveMerchantPrintServiceEnabled(settingsMap[account.id]),
       printSize: normalizeMerchantPrintSize(settingsMap[account.id]?.printSize),
-      printPresetId: String(settingsMap[account.id]?.printPresetId || "")
+      printPresetId: String(settingsMap[account.id]?.printPresetId || ""),
+      customPrintPresets: resolveMerchantCustomPrintPresets(settingsMap[account.id])
     });
   } catch (error) {
     next(error);
@@ -2313,6 +2354,27 @@ app.post("/api/merchant/settings", async (req, res, next) => {
         }
       }
     }
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, "customPrintPresets")) {
+      if (req.body.customPrintPresets === null) {
+        delete nextSettings.customPrintPresets;
+      } else if (!Array.isArray(req.body.customPrintPresets)) {
+        throw createHttpError(400, "尺寸预设格式不正确。");
+      } else if (req.body.customPrintPresets.length > MAX_CUSTOM_PRINT_PRESETS) {
+        throw createHttpError(400, `最多保存 ${MAX_CUSTOM_PRINT_PRESETS} 个尺寸预设。`);
+      } else {
+        const presets = [];
+        const seen = new Set();
+        for (const entry of req.body.customPrintPresets) {
+          const preset = normalizeCustomPrintPreset(entry);
+          if (!preset) throw createHttpError(400, "尺寸预设需在 0.1 到 300 毫米之间。");
+          const key = `${preset.widthMm}x${preset.heightMm}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          presets.push(preset);
+        }
+        nextSettings.customPrintPresets = presets;
+      }
+    }
     // 尺寸和预设一起校验：预设决定纸张与可打印区，尺寸必须放得下。
     const device = printStore.findPrintDeviceByStoreOwner(account.id);
     if (device && nextSettings.printSize) {
@@ -2329,7 +2391,8 @@ app.post("/api/merchant/settings", async (req, res, next) => {
       phone: String(nextSettings.phone || ""),
       wechatAlertEnabled: nextSettings.wechatAlertEnabled !== false,
       printSize: normalizeMerchantPrintSize(nextSettings.printSize),
-      printPresetId: String(nextSettings.printPresetId || "")
+      printPresetId: String(nextSettings.printPresetId || ""),
+      customPrintPresets: resolveMerchantCustomPrintPresets(nextSettings)
     });
   } catch (error) {
     next(error);

@@ -44,6 +44,10 @@
 .custom-size-fields input { display: block; width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #dae0e8; border-radius: 9px; margin-top: 7px; font: inherit; font-size: 16px; color: #202733; background: white; }
 .custom-size-fields > span { padding-bottom: 12px; }
 .custom-presets { margin-bottom: 18px; }
+.custom-preset-chip { display: inline-flex; align-items: stretch; }
+.custom-preset-chip .custom-button { border-radius: 10px 0 0 10px; border-right: 0; }
+.custom-preset-remove { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; border: 1px solid #dae0e8; border-radius: 0 10px 10px 0; background: white; color: #7a8594; font: inherit; font-size: 14px; cursor: pointer; }
+.custom-preset-remove:hover { background: #fff0f0; color: #b62b2b; }
 .custom-crop-stage { position: relative; height: 340px; overflow: hidden; border-radius: 12px; background: #1c2531; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .custom-crop-stage > img { position: absolute; left: 50%; top: 50%; max-width: none; max-height: none; pointer-events: none; }
 .custom-crop-window { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; border: 1px solid white; box-shadow: 0 0 0 2000px #0009; pointer-events: none; }

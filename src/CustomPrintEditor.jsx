@@ -7,6 +7,17 @@ const uid = () => crypto.randomUUID();
 const midpoint = (points) => ({ x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 });
 const distance = (points) => Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
 const angle = (points) => Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
+const MAX_PRESETS = 20;
+const FALLBACK_PRESETS = [
+  { widthMm: 50, heightMm: 74 }, { widthMm: 74, heightMm: 50 }, { widthMm: 50, heightMm: 50 }, { widthMm: 100, heightMm: 148 },
+  { widthMm: 55, heightMm: 86 }, { widthMm: 50, heightMm: 60 }, { widthMm: 86, heightMm: 55 }, { widthMm: 133, heightMm: 100 }
+];
+function normalizePresetList(list) {
+  if (!Array.isArray(list)) return FALLBACK_PRESETS;
+  return list
+    .map((entry) => ({ widthMm: Number(entry?.widthMm), heightMm: Number(entry?.heightMm) }))
+    .filter((entry) => Number.isFinite(entry.widthMm) && Number.isFinite(entry.heightMm) && entry.widthMm > 0 && entry.heightMm > 0);
+}
 async function api(url, body) {
   const response = await fetch(url, { method: "POST", ...(body instanceof FormData ? { body } : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
   const value = await response.json().catch(() => ({}));
@@ -24,11 +35,12 @@ function useElementWidth(ref) {
   return width;
 }
 
-function CropEditor({ asset, item, paper = PAPER, onCancel, onConfirm }) {
+function CropEditor({ asset, item, paper = PAPER, presets = FALLBACK_PRESETS, onAddPreset, onRemovePreset, onCancel, onConfirm }) {
   const stage = useRef(null), pointers = useRef(new Map()), gesture = useRef(null), current = useRef(null);
   const previousFrame = useRef(null);
   const stageWidth = useElementWidth(stage);
   const [width, setWidth] = useState(item?.widthMm || 50), [height, setHeight] = useState(item?.heightMm || 74);
+  const [presetMessage, setPresetMessage] = useState("");
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [ready, setReady] = useState(false);
   // 允许横竖两个方向：133×100 在 100×148 相纸上旋转后也能放下。
@@ -89,7 +101,14 @@ function CropEditor({ asset, item, paper = PAPER, onCancel, onConfirm }) {
       <label>宽度（毫米）<input aria-label="打印宽度" type="number" min="0.1" max={maxSideMm} step="0.1" value={width} onChange={(e) => setWidth(e.target.value === "" ? "" : Number(e.target.value))} /></label>
       <span>×</span><label>高度（毫米）<input aria-label="打印高度" type="number" min="0.1" max={maxSideMm} step="0.1" value={height} onChange={(e) => setHeight(e.target.value === "" ? "" : Number(e.target.value))} /></label>
     </div>
-    <div className="custom-presets">{[[50, 74], [74, 50], [50, 50], [100, 148], [55, 86], [50, 60], [86, 55], [133, 100]].filter(([w, h]) => fitsPaper(w, h)).map(([w, h]) => <button key={`${w}-${h}`} className="custom-button" onClick={() => { setWidth(w); setHeight(h); }}>{w}×{h}</button>)}</div>
+    <div className="custom-presets">
+      {presets.filter((preset) => fitsPaper(preset.widthMm, preset.heightMm)).map((preset) => <span key={`${preset.widthMm}-${preset.heightMm}`} className="custom-preset-chip">
+        <button className="custom-button" type="button" onClick={() => { setWidth(preset.widthMm); setHeight(preset.heightMm); }}>{preset.widthMm}×{preset.heightMm}</button>
+        <button className="custom-preset-remove" type="button" aria-label={`删除预设 ${preset.widthMm}×${preset.heightMm}`} onClick={() => { setPresetMessage(""); onRemovePreset?.(preset.widthMm, preset.heightMm); }}>×</button>
+      </span>)}
+      <button className="custom-button" type="button" disabled={!validSize} onClick={() => { setPresetMessage(onAddPreset?.(width, height) || ""); }}>＋ 保存当前尺寸</button>
+    </div>
+    {presetMessage ? <p className="custom-error">{presetMessage}</p> : null}
     <div ref={stage} className="custom-crop-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onContextMenu={(e) => e.preventDefault()}>
       <img alt="待裁切照片" draggable="false" src={asset.previewUrl} onLoad={() => setReady(true)} onError={() => setReady(false)} style={{ width: asset.width * transform.scale, height: asset.height * transform.scale, transform: `translate(-50%, -50%) translate(${transform.x}px, ${transform.y}px)` }} />
       <div className="custom-crop-window" style={{ width: frame.width, height: frame.height }}><div className="custom-crop-grid" /></div>
@@ -163,7 +182,7 @@ function Sheet({ paper = PAPER, items, assets, selectedId, onSelect, onChange })
   </div>;
 }
 
-export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
+export default function CustomPrintEditor({ printer, presets: initialPresets, onPresetsSaved, onClose, onSubmitted }) {
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -172,6 +191,7 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
   const [assets, setAssets] = useState([]), [items, setItems] = useState([]), [pending, setPending] = useState([]);
   const [selectedId, setSelectedId] = useState(""), [cropping, setCropping] = useState(null);
   const [busy, setBusy] = useState(""), [error, setError] = useState(""), [preview, setPreview] = useState(null), [copies, setCopies] = useState(1);
+  const [presets, setPresets] = useState(() => normalizePresetList(initialPresets));
   const input = useRef(null), requestId = useRef(uid());
   const selected = [...items, ...pending].find((item) => item.id === selectedId);
   const available = printer?.online && printer?.customPrintSupported;
@@ -182,6 +202,26 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
     dpi: Number(printer?.customPrintPaper?.dpi) || PAPER.dpi
   };
   function changeItems(next) { setItems(next); setPreview(null); requestId.current = uid(); }
+  async function savePresets(next) {
+    const previous = presets;
+    setPresets(next);
+    try {
+      await api("/api/merchant/settings", { customPrintPresets: next });
+      onPresetsSaved?.();
+    } catch (nextError) {
+      setPresets(previous);
+      setError(nextError.message || "尺寸预设保存失败，请重试。");
+    }
+  }
+  function addPreset(widthMm, heightMm) {
+    if (presets.some((preset) => preset.widthMm === widthMm && preset.heightMm === heightMm)) return "该尺寸已在预设中。";
+    if (presets.length >= MAX_PRESETS) return `最多保存 ${MAX_PRESETS} 个尺寸预设。`;
+    savePresets([...presets, { widthMm, heightMm }]);
+    return "";
+  }
+  function removePreset(widthMm, heightMm) {
+    savePresets(presets.filter((preset) => !(preset.widthMm === widthMm && preset.heightMm === heightMm)));
+  }
   async function uploadFiles(event) {
     const files = [...event.target.files]; event.target.value = "";
     if (files.length + assets.length > 10) { setError("最多上传10张源图"); return; }
@@ -237,7 +277,7 @@ export default function CustomPrintEditor({ printer, onClose, onSubmitted }) {
     <main className="custom-print-main">
       {busy ? <div className="custom-print-busy" role="status"><LoaderCircle size={18} className="spin" />{busy}</div> : null}
       {error ? <p className="custom-error" role="alert">{error}</p> : null}
-      {cropping ? <CropEditor {...cropping} paper={paper} onCancel={() => setCropping(null)} onConfirm={cropped} /> : preview ? <section className="custom-final-preview">
+      {cropping ? <CropEditor {...cropping} paper={paper} presets={presets} onAddPreset={addPreset} onRemovePreset={removePreset} onCancel={() => setCropping(null)} onConfirm={cropped} /> : preview ? <section className="custom-final-preview">
         <h2>确认打印版面</h2><p className="custom-help">下图包含实际打印的裁切辅助线。{pending.length ? `${pending.length}张待排图片不在此版面中。` : ""}</p>
         <img src={preview.previewUrl} alt="最终打印版面" />
         <label className="custom-copies">打印份数<input aria-label="打印份数" type="number" min="1" max="20" value={copies} disabled={!!busy} onChange={(e) => { setCopies(e.target.value === "" ? "" : Number(e.target.value)); requestId.current = uid(); }} /></label>
