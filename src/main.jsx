@@ -1175,6 +1175,23 @@ function MerchantDashboardPage() {
     }
   }
 
+  async function completeMerchantTask(task) {
+    if (!task?.taskNo) return;
+    if (!window.confirm("确认本任务已通过自行打印完成吗？标记后任务将变为已完成，不能再开始打印。")) return;
+    const taskNo = task.taskNo;
+    setTaskActionNo(taskNo);
+    setTaskError("");
+    try {
+      await readJsonResponse(fetch(`/api/merchant/tasks/${encodeURIComponent(taskNo)}/complete`, { method: "POST" }));
+      await loadOverview().catch(() => {});
+      await loadTasks(taskList.page, { silent: true });
+    } catch (nextError) {
+      setTaskError(nextError.message || "标记已打印失败，请稍后再试。");
+    } finally {
+      setTaskActionNo("");
+    }
+  }
+
   async function deleteMerchantTask(taskNo) {
     if (!taskNo) return;
     if (!window.confirm("删除后订单将取消且无法恢复，确认删除吗？")) return;
@@ -1553,6 +1570,9 @@ function MerchantDashboardPage() {
                       <div className="merchant-task-actions">
                         <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
                           {taskActionNo === task.taskNo ? "处理中" : "开始打印"}
+                        </button>
+                        <button className="secondary-button" disabled={taskActionNo === task.taskNo} onClick={() => completeMerchantTask(task)} type="button">
+                          {taskActionNo === task.taskNo ? "处理中" : "已打印"}
                         </button>
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>

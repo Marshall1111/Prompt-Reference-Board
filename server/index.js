@@ -1643,7 +1643,8 @@ function getShanghaiDayStartIso() {
 }
 
 function merchantTaskStatus(status) {
-  if (status === "completed" || status === "shipped") return { label: "打印成功", tone: "is-online" };
+  if (status === "completed") return { label: "已完成", tone: "is-online" };
+  if (status === "shipped") return { label: "打印成功", tone: "is-online" };
   if (status === "in_production") return { label: "打印中", tone: "is-processing" };
   if (status === "cancelled" || status === "refunded" || status === "failed") return { label: "打印失败", tone: "is-offline" };
   return { label: "待打印", tone: "is-pending" };
@@ -1705,7 +1706,7 @@ function toMerchantTask(order, confirmPrintCoinCostPerImage = 0, printServiceEna
     originalLocked: !originalUnlocked,
     printCoinCost: originalUnlocked ? 0 : imageCount * Number(confirmPrintCoinCostPerImage || 0),
     canConfirm: !cancelled && fulfillmentMode === "onsite" && isOfflinePending,
-    canPrint: printServiceEnabled && !cancelled && !printJob && fulfillmentMode === "onsite" && paymentStatus === "paid",
+    canPrint: printServiceEnabled && !cancelled && !printJob && String(order?.fulfillmentStatus || "") !== "completed" && fulfillmentMode === "onsite" && paymentStatus === "paid",
     canDelete: !cancelled && !printJob && fulfillmentMode === "onsite",
     printJobId: printJob ? Number(printJob.id) : null,
     canRetry: printJob?.status === "failed",
@@ -2213,6 +2214,44 @@ app.post("/api/merchant/tasks/:taskNo/print", async (req, res, next) => {
 
     const job = printStore.createPrintJob({ orderId: order.id, deviceId: device.deviceId, imageUrls });
     res.json({ job, order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 店家确认收款后自行下载原图、用自定义打印出片：允许手动把到店任务置为已完成。
+app.post("/api/merchant/tasks/:taskNo/complete", async (req, res, next) => {
+  try {
+    const account = await requireMerchantAccount(req);
+    const order = orderStore.readOrderByNo(String(req.params.taskNo || "").trim());
+    if (!order) throw createHttpError(404, "任务不存在。");
+    const visitorIds = await listStoreOwnerVisitorIds(account.id);
+    const owned = visitorIds.includes(String(order.visitorId || "")) ||
+      String(order.storeOwnerAccountId || "") === account.id;
+    if (!owned) throw createHttpError(403, "该任务不属于你的店铺。");
+    if (normalizeOrderFulfillmentMode(order.fulfillmentMode) !== "onsite") {
+      throw createHttpError(400, "只有到店订单可以标记已打印。");
+    }
+    if (String(order.fulfillmentStatus || "") === "cancelled") {
+      throw createHttpError(409, "订单已取消，不能标记已打印。");
+    }
+    if (order.paymentStatus !== "paid") throw createHttpError(409, "请先确认收款，再标记已打印。");
+    if (printStore.findPrintJobByOrder(order.id)) {
+      throw createHttpError(409, "已提交打印任务，不能手动标记已打印。");
+    }
+    if (String(order.fulfillmentStatus || "") === "completed") {
+      return res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
+    }
+    orderStore.updateOrderAndAppendEvent(order.id, {
+      fulfillmentStatus: "completed",
+      completedAt: new Date().toISOString()
+    }, {
+      eventType: "merchant_order_completed",
+      eventId: `${order.id}:merchant_order_completed`,
+      success: true,
+      payload: { completedBy: "merchant", storeOwnerAccountId: account.id }
+    });
+    res.json({ order: toPublicOrder(orderStore.readOrderWithRelations(order.id)) });
   } catch (error) {
     next(error);
   }
