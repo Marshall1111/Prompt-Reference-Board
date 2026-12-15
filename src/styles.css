@@ -4491,6 +4491,33 @@ button.draw-card-utility-link {
   background: rgba(43, 70, 67, 0.06);
 }
 
+.auth-modal .auth-single-action {
+  justify-content: stretch;
+}
+
+.auth-modal .auth-single-action .draw-card-primary {
+  flex: 1;
+}
+
+.auth-modal .auth-text-link {
+  justify-self: center;
+  margin-top: 2px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: #60706d;
+  font-family: inherit;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-modal .auth-text-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .body-book-page .body-book-balance-insufficient-panel {
   width: min(420px, 100%);
   border-color: rgba(30, 51, 50, 0.14);

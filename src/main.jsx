@@ -1873,8 +1873,80 @@ function AppDialogHost() {
   );
 }
 
-function AuthModal({ onAuthenticated, onClose, reloadOnLogin = true, description = "" }) {
-  const [mode, setMode] = useState("login");
+const PENDING_DRAW_AUTH_DB_NAME = "petpaint-pending-draw-auth";
+const PENDING_DRAW_AUTH_STORE_NAME = "pending";
+const PENDING_DRAW_AUTH_KEY = "draw-card";
+// 与微信 OAuth state 的 10 分钟有效期保持一致，避免恢复过期现场。
+const PENDING_DRAW_AUTH_TTL_MS = 10 * 60 * 1000;
+
+function openPendingDrawAuthDb() {
+  return new Promise((resolve, reject) => {
+    const request = window.indexedDB.open(PENDING_DRAW_AUTH_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(PENDING_DRAW_AUTH_STORE_NAME)) {
+        db.createObjectStore(PENDING_DRAW_AUTH_STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("打开本地缓存失败。"));
+  });
+}
+
+async function savePendingDrawAuth(payload) {
+  const db = await openPendingDrawAuthDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(PENDING_DRAW_AUTH_STORE_NAME, "readwrite");
+      tx.objectStore(PENDING_DRAW_AUTH_STORE_NAME).put(payload, PENDING_DRAW_AUTH_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("保存登录前状态失败。"));
+      tx.onabort = () => reject(tx.error || new Error("保存登录前状态失败。"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function readPendingDrawAuth() {
+  const db = await openPendingDrawAuthDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(PENDING_DRAW_AUTH_STORE_NAME, "readonly");
+      const request = tx.objectStore(PENDING_DRAW_AUTH_STORE_NAME).get(PENDING_DRAW_AUTH_KEY);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("读取登录前状态失败。"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function clearPendingDrawAuth() {
+  const db = await openPendingDrawAuthDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(PENDING_DRAW_AUTH_STORE_NAME, "readwrite");
+      tx.objectStore(PENDING_DRAW_AUTH_STORE_NAME).delete(PENDING_DRAW_AUTH_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error("清理登录前状态失败。"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function AuthModal({
+  onAuthenticated,
+  onClose,
+  reloadOnLogin = true,
+  description = "",
+  wechatFirst = false,
+  wechatFirstDescription = "",
+  onBeforeWechatRedirect
+}) {
+  const canUseWechatLogin = /MicroMessenger/i.test(window.navigator.userAgent);
+  const [mode, setMode] = useState(() => (wechatFirst && canUseWechatLogin ? "wechat" : "login"));
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -1887,7 +1959,6 @@ function AuthModal({ onAuthenticated, onClose, reloadOnLogin = true, description
   const [pendingAccount, setPendingAccount] = useState(null);
   const [mergeClip, setMergeClip] = useState(true);
   const [mergeBodyBooks, setMergeBodyBooks] = useState(true);
-  const canUseWechatLogin = /MicroMessenger/i.test(window.navigator.userAgent);
 
   useEffect(() => {
     if (!resendSeconds) return undefined;
@@ -1975,8 +2046,19 @@ function AuthModal({ onAuthenticated, onClose, reloadOnLogin = true, description
     onClose();
   }
 
-  function startWechatLogin() {
+  async function startWechatLogin() {
+    if (busy) return;
     const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    setBusy(true);
+    setError("");
+    try {
+      // 微信授权会整页跳转，跳转前先把照片/风格/待续参数落到本地，回跳后恢复。
+      if (onBeforeWechatRedirect) await onBeforeWechatRedirect();
+    } catch (nextError) {
+      setBusy(false);
+      setError(nextError.message || "保存本次制作失败，请重试。");
+      return;
+    }
     window.location.assign(`/api/auth/wechat/authorize?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
@@ -1985,15 +2067,21 @@ function AuthModal({ onAuthenticated, onClose, reloadOnLogin = true, description
       <section className="draw-card-confirm-panel auth-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="账户登录与注册">
         <button className="icon-button" onClick={closeModal} type="button" aria-label="关闭账户弹窗"><X size={18} /></button>
         <p className="draw-card-kicker">Account</p>
-        <h2>{mode === "merge" ? "继承访客内容" : mode === "login" ? "登录" : mode === "register" ? "注册账户" : "找回密码"}</h2>
-        <p className="storage-note">{mode === "merge" ? "请选择要转入当前账户的访客内容。币和豆豆不会合并或重置。" : description || (canUseWechatLogin ? "在微信内可使用微信一键登录或注册；也可继续使用邮箱账户。" : "访客可继续生图和加入卡夹；提交定制订单前需要完成注册。")}</p>
+        <h2>{mode === "merge" ? "继承访客内容" : mode === "login" || mode === "wechat" ? "登录" : mode === "register" ? "注册账户" : "找回密码"}</h2>
+        <p className="storage-note">{mode === "merge" ? "请选择要转入当前账户的访客内容。币和豆豆不会合并或重置。" : mode === "wechat" ? (wechatFirstDescription || "生成图片需要登录，点击下方按钮使用微信完成注册并登录。") : description || (canUseWechatLogin ? "在微信内可使用微信一键登录或注册；也可继续使用邮箱账户。" : "访客可继续生图和加入卡夹；提交定制订单前需要完成注册。")}</p>
         {mode === "merge" ? <div className="draw-card-order-form auth-asset-merge">
           {Number(mergeableAssets?.clipCount || 0) > 0 ? <label className="toggle-field"><input checked={mergeClip} onChange={(event) => setMergeClip(event.target.checked)} type="checkbox" /><span>继承卡夹内的 {mergeableAssets.clipCount} 张图片</span></label> : null}
           {Number(mergeableAssets?.projectCount ?? mergeableAssets?.savedBookCount ?? 0) > 0 ? <label className="toggle-field"><input checked={mergeBodyBooks} onChange={(event) => setMergeBodyBooks(event.target.checked)} type="checkbox" /><span>继承“我的认知书”中的 {mergeableAssets.projectCount ?? mergeableAssets.savedBookCount} 个工程</span></label> : null}
           {error ? <p className="error-note">{error}</p> : null}
           <div className="draw-card-confirm-actions"><button className="draw-card-secondary" disabled={busy} onClick={closeModal} type="button">暂不继承</button><button className="draw-card-primary" disabled={busy} onClick={finishAssetMerge} type="button">{busy ? "转移中" : "确认继承"}</button></div>
+        </div> : mode === "wechat" ? <div className="draw-card-order-form">
+          {error ? <p className="error-note">{error}</p> : null}
+          <div className="draw-card-confirm-actions auth-single-action">
+            <button className="draw-card-primary" disabled={busy} onClick={startWechatLogin} type="button">{busy ? "正在前往微信授权" : "确定"}</button>
+          </div>
+          <button className="auth-text-link" disabled={busy} onClick={() => { setMode("login"); setError(""); setMessage(""); }} type="button">使用邮箱</button>
         </div> : <form className="draw-card-order-form" onSubmit={submit}>
-          {canUseWechatLogin && mode !== "reset" ? <button className="draw-card-primary" disabled={busy} onClick={startWechatLogin} type="button">微信登录 / 注册</button> : null}
+          {canUseWechatLogin && !wechatFirst && mode !== "reset" ? <button className="draw-card-primary" disabled={busy} onClick={startWechatLogin} type="button">微信登录 / 注册</button> : null}
           <label className="field-label">邮箱<input autoComplete="email" onChange={(event) => setEmail(event.target.value)} type="email" value={email} /></label>
           {mode === "register" ? <label className="field-label">用户名<input autoComplete="username" maxLength="32" onChange={(event) => setUsername(event.target.value)} type="text" value={username} /></label> : null}
           <label className="field-label">{mode === "reset" ? "新密码" : "密码"}<input autoComplete={mode === "login" ? "current-password" : "new-password"} minLength="8" onChange={(event) => setPassword(event.target.value)} type="password" value={password} /></label>
@@ -6612,6 +6700,8 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const [isRestoringSessionReference, setIsRestoringSessionReference] = useState(false);
   const [showPhotoChangeConfirm, setShowPhotoChangeConfirm] = useState(false);
   const pendingDrawOptionsRef = useRef(null);
+  const pendingDrawAuthRestoreOptionsRef = useRef(null);
+  const pendingDrawAuthRestoreStartedRef = useRef(false);
   const [waitingLineIndex, setWaitingLineIndex] = useState(0);
   const [waitingStage, setWaitingStage] = useState("offering");
   const [activeResultIndex, setActiveResultIndex] = useState(-1);
@@ -6648,6 +6738,8 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const [showContactModal, setShowContactModal] = useState(false);
   const [showPhotoRequiredModal, setShowPhotoRequiredModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  // 只有「开始生成」被登录拦截时，弹窗才默认展示微信一键登录；其他登录入口保持原样。
+  const [authModalWechatFirst, setAuthModalWechatFirst] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [balanceAlert, setBalanceAlert] = useState("");
@@ -6884,6 +6976,31 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     return true;
   }
 
+  // 微信授权是整页跳转：跳转前把本次「开始生成」的现场（照片、风格、参数）存到 IndexedDB，
+  // 授权回跳后由下面两个 effect 恢复并自动续做。
+  async function persistPendingDrawAuthForWechatLogin() {
+    if (!isDrawCardExperience) return;
+    const options = pendingDrawOptionsRef.current;
+    if (!options || !referenceFile) return;
+    try {
+      const fileBuffer = await referenceFile.arrayBuffer();
+      await savePendingDrawAuth({
+        createdAt: Date.now(),
+        fileBuffer,
+        fileName: referenceFile.name,
+        fileType: referenceFile.type,
+        fileLastModified: referenceFile.lastModified,
+        sameStyleId,
+        selectedStyleIds,
+        blindBoxMode,
+        blindBoxPreference,
+        options
+      });
+    } catch {
+      // 本地缓存不可用时仍允许继续微信登录，只是回跳后无法自动续做。
+    }
+  }
+
   async function showReferralDialog() {
     setReferralError("");
     setReferralNotice("");
@@ -6907,6 +7024,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   function openReferral() {
     if (!visitorState?.account?.isRegistered) {
       pendingReferralRef.current = true;
+      setAuthModalWechatFirst(false);
       setShowAuthModal(true);
       return;
     }
@@ -6916,6 +7034,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   function openCoinPurchase() {
     if (!visitorState?.account?.isRegistered) {
       pendingCoinPurchaseRef.current = true;
+      setAuthModalWechatFirst(false);
       setShowAuthModal(true);
       return;
     }
@@ -7656,6 +7775,51 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const currentSessionStatus = String(session?.status || "");
   const isGenerationInProgress = currentSessionStatus === "running" || currentSessionStatus === "queued";
 
+  // 微信授权回跳后恢复扫码现场：照片、锁定风格、抽卡参数。
+  useEffect(() => {
+    if (!isDrawCardExperience || pendingDrawAuthRestoreStartedRef.current) return;
+    pendingDrawAuthRestoreStartedRef.current = true;
+    void (async () => {
+      let pending = null;
+      try {
+        pending = await readPendingDrawAuth();
+      } catch {
+        return;
+      }
+      if (!pending) return;
+      try {
+        await clearPendingDrawAuth();
+      } catch {}
+      if (Date.now() - Number(pending.createdAt || 0) > PENDING_DRAW_AUTH_TTL_MS) return;
+      const restoredFile = pending.fileBuffer instanceof ArrayBuffer
+        ? new File([pending.fileBuffer], pending.fileName || "draw-card-reference", {
+          type: pending.fileType || "image/jpeg",
+          lastModified: Number(pending.fileLastModified) || Date.now()
+        })
+        : null;
+      if (!restoredFile) return;
+      if (pending.sameStyleId) setSameStyleId(String(pending.sameStyleId));
+      if (Array.isArray(pending.selectedStyleIds)) {
+        setSelectedStyleIds(pending.selectedStyleIds.map((item) => String(item)).filter(Boolean).slice(0, MAX_PUBLIC_STYLE_SELECTION));
+      }
+      setBlindBoxMode(Boolean(pending.blindBoxMode));
+      setBlindBoxPreference(String(pending.blindBoxPreference || ""));
+      setReferenceFile(restoredFile);
+      setPhase("ready");
+      pendingDrawAuthRestoreOptionsRef.current = pending.options || {};
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDrawCardExperience]);
+
+  // 照片恢复完成后再自动续做本次生成；未完成登录时会重新弹出登录弹窗。
+  useEffect(() => {
+    if (!referenceFile || !pendingDrawAuthRestoreOptionsRef.current) return;
+    const options = pendingDrawAuthRestoreOptionsRef.current;
+    pendingDrawAuthRestoreOptionsRef.current = null;
+    void startDrawCard(options);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [referenceFile]);
+
   const resultsHeading = currentSessionStatus === "running" || currentSessionStatus === "queued"
     ? `已生成 ${succeededCount} / ${totalCount || "--"} 张结果`
     : currentSessionStatus === "partial"
@@ -7902,6 +8066,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       // 生图必须登录：未注册的访客先弹登录/注册窗口，登录成功后自动继续本次制作。
       if (!latestVisitorState?.account?.isRegistered) {
         pendingDrawOptionsRef.current = options;
+        setAuthModalWechatFirst(true);
         setShowAuthModal(true);
         return;
       }
@@ -8139,6 +8304,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
 
     if (!latestVisitorState?.authenticated || !latestVisitorState?.account?.isRegistered) {
       pendingOriginalDownloadRef.current = item;
+      setAuthModalWechatFirst(false);
       setShowAuthModal(true);
       return;
     }
@@ -8277,6 +8443,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     // 登录状态用页面已加载的 visitorState 判断，省掉一次接口往返。
     if (visitorState && !visitorState.account?.isRegistered) {
       pendingDrawShareRef.current = item;
+      setAuthModalWechatFirst(false);
       setShowAuthModal(true);
       return;
     }
@@ -8298,6 +8465,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       if (nextError?.status === 401) {
         pendingDrawShareRef.current = item;
         setDrawShareTarget(null);
+        setAuthModalWechatFirst(false);
         setShowAuthModal(true);
         return;
       }
@@ -8312,6 +8480,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     if (!safeStyleId || styleQrBusy) return;
     // 登录状态用页面已加载的 visitorState 判断，省掉一次接口往返。
     if (visitorState && !visitorState.account?.isRegistered) {
+      setAuthModalWechatFirst(false);
       setShowAuthModal(true);
       return;
     }
@@ -8333,6 +8502,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       });
     } catch (nextError) {
       if (nextError?.status === 401) {
+        setAuthModalWechatFirst(false);
         setShowAuthModal(true);
         return;
       }
@@ -8386,7 +8556,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
           <button
             aria-label={isRegistered ? `账户：${accountName}` : "登录或注册"}
             className={`draw-card-utility-link draw-card-account-button${isRegistered ? " is-signed-in" : " is-guest"}`}
-            onClick={() => isRegistered ? setShowUserMenu((value) => !value) : setShowAuthModal(true)}
+            onClick={() => isRegistered ? setShowUserMenu((value) => !value) : (setAuthModalWechatFirst(false), setShowAuthModal(true))}
             title={isRegistered ? accountName : "登录 / 注册"}
             type="button"
           >
@@ -9154,8 +9324,13 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       {showAuthModal ? (
         <AuthModal
           description="登录后即可开始制作，首次登录赠送体验币。"
+          wechatFirst={isDrawCardExperience && authModalWechatFirst}
+          wechatFirstDescription="生成图片需要登录，点击「确定」后使用微信完成注册并登录，首次注册赠送体验币。"
+          onBeforeWechatRedirect={persistPendingDrawAuthForWechatLogin}
+          reloadOnLogin={false}
           onAuthenticated={async (account) => {
             setShowAuthModal(false);
+            setAuthModalWechatFirst(false);
             const nextVisitorState = await fetchVisitorState().catch(() => null);
             setVisitorState(nextVisitorState || ((current) => current ? { ...current, authenticated: true, account } : current));
             setOrderForm((current) => fillOrderAddressFromSaved(current, account));
@@ -9181,7 +9356,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
             pendingOriginalDownloadRef.current = null;
             if (pendingOriginalDownload) await handleDownloadClipOriginal(pendingOriginalDownload);
           }}
-          onClose={() => { pendingReferralRef.current = false; pendingCoinPurchaseRef.current = false; pendingDrawShareRef.current = null; pendingOriginalDownloadRef.current = null; pendingDrawOptionsRef.current = null; setShowAuthModal(false); }}
+          onClose={() => { pendingReferralRef.current = false; pendingCoinPurchaseRef.current = false; pendingDrawShareRef.current = null; pendingOriginalDownloadRef.current = null; pendingDrawOptionsRef.current = null; setAuthModalWechatFirst(false); setShowAuthModal(false); }}
         />
       ) : null}
 
