@@ -1571,8 +1571,8 @@ function MerchantDashboardPage() {
                         <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => printMerchantTask(task)} type="button">
                           {taskActionNo === task.taskNo ? "处理中" : "开始打印"}
                         </button>
-                        <button className="secondary-button" disabled={taskActionNo === task.taskNo} onClick={() => completeMerchantTask(task)} type="button">
-                          {taskActionNo === task.taskNo ? "处理中" : "已打印"}
+                        <button className="merchant-settings-button" disabled={taskActionNo === task.taskNo} onClick={() => completeMerchantTask(task)} type="button">
+                          {taskActionNo === task.taskNo ? "处理中" : "手动完成"}
                         </button>
                         <button className="danger-button" disabled={taskActionNo === task.taskNo} onClick={() => deleteMerchantTask(task.taskNo)} type="button">删除订单</button>
                       </div>
