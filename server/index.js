@@ -9795,10 +9795,8 @@ async function claimStoreOwnerForVisitor(req, inviteToken) {
   if (!owner?.isRegistered || !owner.isStoreOwner || !owner.storeWechatId) {
     throw createHttpError(404, "该邀请对应的用户不是小画店家。");
   }
-  if (req.webAccount?.isRegistered && String(req.webAccount.id) === String(owner.id)) {
-    throw createHttpError(400, "不能锁定自己生成的店家风格码。");
-  }
 
+  // 到店归属不等于邀请关系；店主可扫本店码，自我邀请仍由邀请逻辑单独拒绝。
   const visitor = await getVisitorState(req);
   // 到店归属按“最近一次扫码”为准：允许重新绑定到本次扫码的店家，
   // 否则用户扫了另一家店的码后会显示上一家店的横幅、并把订单派给上一家店。
@@ -9813,6 +9811,11 @@ async function claimStoreOwnerForVisitor(req, inviteToken) {
     storeOwnerExpiresAt,
     updatedAt: now.toISOString()
   });
+  if (visitor.storeOwnerAccountId !== owner.id) {
+    // 工作台可能在扫码前已缓存访客列表；到店归属变化后，原图鉴权应立即读到新归属。
+    storeOwnerVisitorIdsCache.delete(owner.id);
+    if (visitor.storeOwnerAccountId) storeOwnerVisitorIdsCache.delete(visitor.storeOwnerAccountId);
+  }
 
   return {
     visitor: nextVisitor,
