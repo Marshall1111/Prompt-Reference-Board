@@ -3,7 +3,7 @@ import multer from "multer";
 import path from "node:path";
 import { createReadStream, existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createHash, createHmac, createPrivateKey, createPublicKey, createSign, createVerify, randomInt, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, createPrivateKey, createPublicKey, createSign, createVerify, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { access, appendFile, copyFile, mkdir, open, readFile, readdir, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import os from "node:os";
@@ -2502,6 +2502,181 @@ app.get("/api/auth/wechat/callback", async (req, res, next) => {
     clearWebAccountCookie(req, res);
     setUserSessionCookie(req, res, session.id);
     res.redirect(302, state.returnTo);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 微信外浏览器扫码登录：手机微信打开确认页并确认后，桌面端轮询换取登录态。
+const WECHAT_QR_LOGIN_TTL_MS = 5 * 60 * 1000;
+const WECHAT_QR_LOGIN_RATE_LIMIT = 30;
+const WECHAT_QR_LOGIN_RATE_WINDOW_MS = 10 * 60 * 1000;
+const wechatQrLoginSessions = new Map();
+const wechatQrLoginCreateLog = new Map();
+
+function normalizeWechatQrLoginToken(value) {
+  const token = String(value || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(token)) return "";
+  return token;
+}
+
+function pruneWechatQrLoginSessions(now = Date.now()) {
+  for (const [scanToken, session] of wechatQrLoginSessions) {
+    if (session.expiresAt <= now) wechatQrLoginSessions.delete(scanToken);
+  }
+}
+
+function readWechatQrLoginSession(scanToken, now = Date.now()) {
+  const token = normalizeWechatQrLoginToken(scanToken);
+  if (!token) return null;
+  const session = wechatQrLoginSessions.get(token);
+  if (!session) return null;
+  if (session.expiresAt <= now) {
+    wechatQrLoginSessions.delete(token);
+    return null;
+  }
+  return session;
+}
+
+function findWechatQrLoginSessionByPollToken(pollToken, now = Date.now()) {
+  const token = normalizeWechatQrLoginToken(pollToken);
+  if (!token) return null;
+  for (const session of wechatQrLoginSessions.values()) {
+    if (session.pollToken === token) {
+      if (session.expiresAt <= now) {
+        wechatQrLoginSessions.delete(session.scanToken);
+        return null;
+      }
+      return session;
+    }
+  }
+  return null;
+}
+
+app.post("/api/auth/qr-login/create", (req, res, next) => {
+  try {
+    const now = Date.now();
+    pruneWechatQrLoginSessions(now);
+    const rateKey = getClientIp(req) || String(req.visitorId || "unknown");
+    const recent = pruneTimestamps(wechatQrLoginCreateLog, rateKey, WECHAT_QR_LOGIN_RATE_WINDOW_MS, now);
+    if (recent.length >= WECHAT_QR_LOGIN_RATE_LIMIT) {
+      throw createHttpError(429, "登录二维码生成过于频繁，请稍后再试。");
+    }
+    recent.push(now);
+    wechatQrLoginCreateLog.set(rateKey, recent);
+    const scanToken = randomBytes(24).toString("base64url");
+    const pollToken = randomBytes(24).toString("base64url");
+    const expiresAt = now + WECHAT_QR_LOGIN_TTL_MS;
+    wechatQrLoginSessions.set(scanToken, {
+      scanToken,
+      pollToken,
+      status: "pending",
+      createdAt: now,
+      scannedAt: 0,
+      confirmedAt: 0,
+      expiresAt,
+      accountId: "",
+      visitorId: String(req.visitorId || ""),
+      guestAccountId: req.webAccount && !req.webAccount.isRegistered ? req.webAccount.id : ""
+    });
+    const qrUrl = `${getRequestOrigin(req)}/qr-login?token=${encodeURIComponent(scanToken)}`;
+    res.status(201).json({
+      pollToken,
+      qrUrl,
+      expiresAt: new Date(expiresAt).toISOString(),
+      expiresInSeconds: Math.round(WECHAT_QR_LOGIN_TTL_MS / 1000)
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/auth/qr-login/scan", (req, res, next) => {
+  try {
+    if (!isWechatBrowser(req)) throw createHttpError(400, "请在微信中打开登录确认页。");
+    const now = Date.now();
+    pruneWechatQrLoginSessions(now);
+    const session = readWechatQrLoginSession(req.body?.token, now);
+    if (!session) throw createHttpError(410, "二维码已失效，请在电脑上刷新二维码后重试。");
+    if (session.status === "pending") {
+      session.status = "scanned";
+      session.scannedAt = now;
+    }
+    res.json({ status: session.status, expiresAt: new Date(session.expiresAt).toISOString() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/auth/qr-login/confirm", (req, res, next) => {
+  try {
+    if (!isWechatBrowser(req)) throw createHttpError(400, "请在微信中打开登录确认页。");
+    if (!req.userSession || !req.webAccount?.isRegistered) throw createHttpError(401, "请先完成微信登录后再确认。");
+    if (req.webAccount.accountStatus === "disabled") throw createHttpError(403, "该账户已被禁用，请联系管理员。");
+    const now = Date.now();
+    pruneWechatQrLoginSessions(now);
+    const session = readWechatQrLoginSession(req.body?.token, now);
+    if (!session) throw createHttpError(410, "二维码已失效，请在电脑上刷新二维码后重试。");
+    if (session.status === "confirmed") throw createHttpError(409, "该二维码已确认使用，请在电脑上刷新二维码后重试。");
+    session.status = "confirmed";
+    session.confirmedAt = now;
+    session.accountId = req.webAccount.id;
+    res.json({ status: "confirmed" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/auth/qr-login/status", async (req, res, next) => {
+  try {
+    const now = Date.now();
+    pruneWechatQrLoginSessions(now);
+    const session = findWechatQrLoginSessionByPollToken(req.query?.pollToken, now);
+    if (!session) {
+      res.json({ status: "expired" });
+      return;
+    }
+    if (session.status !== "confirmed" || !session.accountId) {
+      res.json({
+        status: session.status === "scanned" ? "scanned" : "pending",
+        expiresAt: new Date(session.expiresAt).toISOString()
+      });
+      return;
+    }
+    const account = commerceStore.readAccount(session.accountId);
+    if (!account?.isRegistered) {
+      wechatQrLoginSessions.delete(session.scanToken);
+      throw createHttpError(410, "登录账户不存在，请在电脑上刷新二维码后重试。");
+    }
+    if (account.accountStatus === "disabled") {
+      wechatQrLoginSessions.delete(session.scanToken);
+      throw createHttpError(403, "该账户已被禁用，请联系管理员。");
+    }
+    const guestAccount = req.webAccount && !req.webAccount.isRegistered && req.webAccount.id === session.guestAccountId ? req.webAccount : null;
+    const linkedVisitorId = String(session.visitorId || req.visitorId || "");
+    if (linkedVisitorId) commerceStore.linkVisitor(account.id, linkedVisitorId);
+    const loggedInAccount = commerceStore.recordAccountLogin(account.id);
+    if (linkedVisitorId) {
+      await mergeGuestAssetsIntoAccount({
+        account: loggedInAccount,
+        visitorId: linkedVisitorId,
+        mergeClip: false,
+        mergeBodyBooks: true
+      });
+    }
+    const mergeableAssets = await getMergeableGuestAssets({ guestAccount, visitorId: linkedVisitorId });
+    const sessionRecord = commerceStore.createUserSession(account.id, { ttlMs: USER_SESSION_TTL_MS });
+    req.webAccount = loggedInAccount;
+    req.userSession = { ...sessionRecord, account: loggedInAccount };
+    clearWebAccountCookie(req, res);
+    setUserSessionCookie(req, res, sessionRecord.id);
+    wechatQrLoginSessions.delete(session.scanToken);
+    res.json({
+      status: "confirmed",
+      authenticated: true,
+      account: toPublicCommerceAccount(loggedInAccount),
+      mergeableAssets
+    });
   } catch (error) {
     next(error);
   }

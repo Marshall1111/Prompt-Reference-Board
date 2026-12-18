@@ -8,6 +8,7 @@ import "./styles.css";
 import CustomPrintEditor from "./CustomPrintEditor.jsx";
 import AdminVideoWorkshopPage from "./AdminVideoWorkshopPage.jsx";
 import PrintConfigDialog from "./PrintConfigDialog.jsx";
+import WechatQrLoginPage from "./WechatQrLoginPage.jsx";
 import { derivePieceSizeForTarget, layoutCapacity } from "../shared/print-2up-layout.js";
 
 const DEFAULT_CONTACT_WECHAT_ID = "PetPaint";
@@ -304,6 +305,7 @@ function createClientTraceId() {
 
 function readRoute() {
   const pathname = window.location.pathname;
+  if (pathname === "/qr-login") return "wechat-qr-login";
   if (pathname === "/draw/order") return "public-draw-checkout";
   if (pathname.startsWith("/draw/share/")) return "public-draw-share";
   if (pathname === "/fridge/orders") return "public-fridge-orders";
@@ -552,7 +554,8 @@ function App() {
       "admin-user-clip": "图片资产",
       "public-style-picker": "风格选择",
       "public-draw-tasks": "最近任务",
-      "public-draw-clip": "我的卡夹"
+      "public-draw-clip": "我的卡夹",
+      "wechat-qr-login": "确认登录"
     };
     document.title = titleByRoute[route] || "AI小画家";
   }, [route]);
@@ -598,6 +601,9 @@ function App() {
     setRoute(nextRoute);
   }
 
+  if (route === "wechat-qr-login") {
+    return <WechatQrLoginPage />;
+  }
   if (route === "public-draw") {
     return <StoreWelcomeFrame><LuckDrawCardPage standaloneStylePicker /></StoreWelcomeFrame>;
   }
@@ -822,6 +828,13 @@ function MerchantDashboardPage() {
   const [printSizeMessage, setPrintSizeMessage] = useState("");
   const [printPresets, setPrintPresets] = useState([]);
   const [printPresetId, setPrintPresetId] = useState("");
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
+  useEffect(() => {
+    if (loading || error || !payload || payload.authenticated) return;
+    if (/MicroMessenger/i.test(window.navigator.userAgent)) return;
+    setShowLoginModal(true);
+  }, [error, loading, payload]);
 
   useEffect(() => {
     const size = payload?.settings?.printSize;
@@ -1294,7 +1307,6 @@ function MerchantDashboardPage() {
   const printer = overview?.printer;
   const printServiceEnabled = payload?.settings?.printServiceEnabled !== false;
   const inWechatBrowser = /MicroMessenger/i.test(window.navigator.userAgent);
-  const merchantEntryUrl = `${window.location.origin}/merchant`;
 
   return (
     <main className="merchant-page">
@@ -1314,7 +1326,7 @@ function MerchantDashboardPage() {
 
       {!loading && !error && payload && !payload.authenticated ? (
         <section className="merchant-card merchant-gate">
-          <h2>{inWechatBrowser ? "请先登录" : "请在手机微信中打开"}</h2>
+          <h2>{inWechatBrowser ? "请先登录" : "微信扫码登录"}</h2>
           {inWechatBrowser ? (
             <>
               <p className="storage-note">商户工作台使用微信身份登录，登录后自动识别商户权限。</p>
@@ -1322,9 +1334,17 @@ function MerchantDashboardPage() {
             </>
           ) : (
             <>
-              <p className="storage-note">电脑端不支持微信授权登录，请用手机微信扫描下方二维码，在手机上打开商户工作台。</p>
-              <img alt="商户工作台二维码" className="merchant-login-qr" src={createQrSvgDataUrl(merchantEntryUrl, { margin: 1 })} />
-              <p className="merchant-login-url">{merchantEntryUrl}</p>
+              <p className="storage-note">请使用手机微信扫描登录二维码并在手机上确认，登录后自动识别商户权限。</p>
+              <button className="draw-card-primary" onClick={() => setShowLoginModal(true)} type="button">打开登录二维码</button>
+              {showLoginModal ? (
+                <AuthModal
+                  description="请使用手机微信扫码并在手机上确认登录，登录后自动识别商户权限。"
+                  onAuthenticated={() => setShowLoginModal(false)}
+                  onClose={() => setShowLoginModal(false)}
+                  reloadOnLogin
+                  wechatFirst
+                />
+              ) : null}
             </>
           )}
         </section>
@@ -1936,6 +1956,28 @@ async function clearPendingDrawAuth() {
   }
 }
 
+// 弹窗通过 ModalRouteHistory 占用了一条历史记录，关闭时会执行 history.go(-1)。
+// 若立即 reload，浏览器会因随后发生的 history 跳转而中止重载，因此等 popstate 完成后再刷新。
+function reloadPageAfterAuthModalClose() {
+  const state = window.history.state || {};
+  const depth = Number(state[MODAL_HISTORY_DEPTH_KEY]);
+  if (!Number.isFinite(depth) || depth <= 0) {
+    window.location.reload();
+    return;
+  }
+  let reloaded = false;
+  const reload = () => {
+    if (reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  };
+  window.addEventListener("popstate", reload, { once: true });
+  window.setTimeout(() => {
+    window.removeEventListener("popstate", reload);
+    reload();
+  }, 400);
+}
+
 function AuthModal({
   onAuthenticated,
   onClose,
@@ -1946,7 +1988,7 @@ function AuthModal({
   onBeforeWechatRedirect
 }) {
   const canUseWechatLogin = /MicroMessenger/i.test(window.navigator.userAgent);
-  const [mode, setMode] = useState(() => (wechatFirst && canUseWechatLogin ? "wechat" : "login"));
+  const [mode, setMode] = useState(() => (wechatFirst ? (canUseWechatLogin ? "wechat" : "qr") : "login"));
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -1959,12 +2001,90 @@ function AuthModal({
   const [pendingAccount, setPendingAccount] = useState(null);
   const [mergeClip, setMergeClip] = useState(true);
   const [mergeBodyBooks, setMergeBodyBooks] = useState(true);
+  const [qrSession, setQrSession] = useState(null);
+  const [qrStatus, setQrStatus] = useState("idle");
+  const [qrError, setQrError] = useState("");
+  const authCallbacksRef = useRef({ onAuthenticated, reloadOnLogin });
+  authCallbacksRef.current = { onAuthenticated, reloadOnLogin };
 
   useEffect(() => {
     if (!resendSeconds) return undefined;
     const timer = window.setInterval(() => setResendSeconds((current) => Math.max(0, current - 1)), 1000);
     return () => window.clearInterval(timer);
   }, [resendSeconds]);
+
+  useEffect(() => {
+    if (mode === "qr" && !qrSession && qrStatus === "idle") {
+      startQrLogin();
+    }
+  }, [mode, qrSession, qrStatus]);
+
+  useEffect(() => {
+    if (mode !== "qr" || !qrSession?.pollToken) return undefined;
+    if (qrStatus !== "pending" && qrStatus !== "scanned") return undefined;
+    let cancelled = false;
+    let timer = 0;
+    async function poll() {
+      try {
+        const payload = await fetchWechatQrLoginStatus(qrSession.pollToken);
+        if (cancelled) return;
+        if (payload.status === "expired") {
+          setQrStatus("expired");
+          setQrError("二维码已过期，请在电脑上刷新后重试。");
+          return;
+        }
+        if (payload.status === "confirmed") {
+          setQrStatus("confirmed");
+          completeAuthenticated(payload);
+          return;
+        }
+        if (payload.status === "scanned") setQrStatus("scanned");
+        timer = window.setTimeout(poll, 1600);
+      } catch (nextError) {
+        if (cancelled) return;
+        const nextMessage = nextError.message || "";
+        if (/失效|过期|已使用|禁用/.test(nextMessage)) {
+          setQrStatus("expired");
+          setQrError(nextMessage);
+          return;
+        }
+        setQrError(nextMessage || "查询扫码状态失败，请稍后重试。");
+        timer = window.setTimeout(poll, 2400);
+      }
+    }
+    timer = window.setTimeout(poll, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mode, qrSession, qrStatus]);
+
+  function completeAuthenticated(payload) {
+    if (payload.mergeableAssets?.hasAssets) {
+      setPendingAccount(payload.account);
+      setMergeableAssets(payload.mergeableAssets);
+      setMergeClip(Number(payload.mergeableAssets.clipCount || 0) > 0);
+      setMergeBodyBooks(Number(payload.mergeableAssets.projectCount ?? payload.mergeableAssets.savedBookCount ?? 0) > 0);
+      setMode("merge");
+      return;
+    }
+    authCallbacksRef.current.onAuthenticated(payload.account);
+    if (authCallbacksRef.current.reloadOnLogin) reloadPageAfterAuthModalClose();
+  }
+
+  async function startQrLogin() {
+    setQrStatus("loading");
+    setQrError("");
+    setQrSession(null);
+    try {
+      const payload = await createWechatQrLoginSession();
+      setQrSession(payload);
+      setQrStatus("pending");
+    } catch (nextError) {
+      setQrStatus("error");
+      setQrError(nextError.message || "生成微信登录二维码失败，请重试。");
+    }
+  }
 
   const needsCode = mode === "register" || mode === "reset";
   const purpose = mode === "reset" ? "reset_password" : "register";
@@ -1995,16 +2115,7 @@ function AuthModal({
     try {
       if (mode === "login") {
         const payload = await loginWithEmail(email, password);
-        if (payload.mergeableAssets?.hasAssets) {
-          setPendingAccount(payload.account);
-          setMergeableAssets(payload.mergeableAssets);
-          setMergeClip(Number(payload.mergeableAssets.clipCount || 0) > 0);
-          setMergeBodyBooks(Number(payload.mergeableAssets.projectCount ?? payload.mergeableAssets.savedBookCount ?? 0) > 0);
-          setMode("merge");
-          return;
-        }
-        onAuthenticated(payload.account);
-        if (reloadOnLogin) window.location.reload();
+        completeAuthenticated(payload);
         return;
       }
       if (mode === "register") {
@@ -2029,7 +2140,7 @@ function AuthModal({
     try {
       if (mergeClip || mergeBodyBooks) await mergeGuestAssets({ mergeClip, mergeBodyBooks });
       onAuthenticated(pendingAccount);
-      if (reloadOnLogin) window.location.reload();
+      if (reloadOnLogin) reloadPageAfterAuthModalClose();
     } catch (nextError) {
       setError(nextError.message || "访客资产合并失败，请稍后重试。");
     } finally {
@@ -2040,7 +2151,7 @@ function AuthModal({
   function closeModal() {
     if (mode === "merge" && pendingAccount) {
       onAuthenticated(pendingAccount);
-      if (reloadOnLogin) window.location.reload();
+      if (reloadOnLogin) reloadPageAfterAuthModalClose();
       return;
     }
     onClose();
@@ -2067,13 +2178,27 @@ function AuthModal({
       <section className="draw-card-confirm-panel auth-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="账户登录与注册">
         <button className="icon-button" onClick={closeModal} type="button" aria-label="关闭账户弹窗"><X size={18} /></button>
         <p className="draw-card-kicker">Account</p>
-        <h2>{mode === "merge" ? "继承访客内容" : mode === "login" || mode === "wechat" ? "登录" : mode === "register" ? "注册账户" : "找回密码"}</h2>
-        <p className="storage-note">{mode === "merge" ? "请选择要转入当前账户的访客内容。币和豆豆不会合并或重置。" : mode === "wechat" ? (wechatFirstDescription || "生成图片需要登录，点击下方按钮使用微信完成注册并登录。") : description || (canUseWechatLogin ? "在微信内可使用微信一键登录或注册；也可继续使用邮箱账户。" : "访客可继续生图和加入卡夹；提交定制订单前需要完成注册。")}</p>
+        <h2>{mode === "merge" ? "继承访客内容" : mode === "qr" ? "微信扫码登录" : mode === "login" || mode === "wechat" ? "登录" : mode === "register" ? "注册账户" : "找回密码"}</h2>
+        <p className="storage-note">{mode === "merge" ? "请选择要转入当前账户的访客内容。币和豆豆不会合并或重置。" : mode === "qr" ? (description || (wechatFirst ? "请使用手机微信扫码并在手机上确认登录，或使用邮箱登录。" : "请使用手机微信扫一扫，并在手机上确认登录；二维码 5 分钟内有效。")) : mode === "wechat" ? (wechatFirstDescription || "生成图片需要登录，点击下方按钮使用微信完成注册并登录。") : description || (canUseWechatLogin ? "在微信内可使用微信一键登录或注册；也可继续使用邮箱账户。" : "访客可继续生图和加入卡夹；提交定制订单前需要完成注册。")}</p>
         {mode === "merge" ? <div className="draw-card-order-form auth-asset-merge">
           {Number(mergeableAssets?.clipCount || 0) > 0 ? <label className="toggle-field"><input checked={mergeClip} onChange={(event) => setMergeClip(event.target.checked)} type="checkbox" /><span>继承卡夹内的 {mergeableAssets.clipCount} 张图片</span></label> : null}
           {Number(mergeableAssets?.projectCount ?? mergeableAssets?.savedBookCount ?? 0) > 0 ? <label className="toggle-field"><input checked={mergeBodyBooks} onChange={(event) => setMergeBodyBooks(event.target.checked)} type="checkbox" /><span>继承“我的认知书”中的 {mergeableAssets.projectCount ?? mergeableAssets.savedBookCount} 个工程</span></label> : null}
           {error ? <p className="error-note">{error}</p> : null}
           <div className="draw-card-confirm-actions"><button className="draw-card-secondary" disabled={busy} onClick={closeModal} type="button">暂不继承</button><button className="draw-card-primary" disabled={busy} onClick={finishAssetMerge} type="button">{busy ? "转移中" : "确认继承"}</button></div>
+        </div> : mode === "qr" ? <div className="draw-card-order-form auth-qr-login">
+          {qrStatus === "loading" || qrStatus === "idle" ? <div className="auth-qr-loading"><LoaderCircle className="spin" size={24} /><span>正在生成二维码…</span></div> : null}
+          {qrStatus === "error" || qrStatus === "expired" ? <>
+            <p className="error-note">{qrError || "二维码已过期，请刷新后重试。"}</p>
+            <div className="draw-card-confirm-actions auth-single-action"><button className="draw-card-primary" disabled={busy} onClick={startQrLogin} type="button">刷新二维码</button></div>
+          </> : null}
+          {(qrStatus === "pending" || qrStatus === "scanned") && qrSession?.qrUrl ? <>
+            <img alt="微信扫码登录二维码" className="auth-qr-image" src={createQrSvgDataUrl(qrSession.qrUrl, { margin: 1 })} />
+            <p className={`auth-qr-status${qrStatus === "scanned" ? " is-scanned" : ""}`}>{qrStatus === "scanned" ? "已扫码，请在手机上确认登录" : "请使用手机微信扫一扫"}</p>
+            {qrError ? <p className="error-note">{qrError}</p> : null}
+            <button className="auth-text-link" disabled={busy} onClick={startQrLogin} type="button">刷新二维码</button>
+          </> : null}
+          {qrStatus === "confirmed" ? <p className="success-note">登录成功，正在进入…</p> : null}
+          <button className="auth-text-link" disabled={busy} onClick={() => { setMode("login"); setError(""); setMessage(""); }} type="button">使用邮箱</button>
         </div> : mode === "wechat" ? <div className="draw-card-order-form">
           {error ? <p className="error-note">{error}</p> : null}
           <div className="draw-card-confirm-actions auth-single-action">
@@ -2081,6 +2206,7 @@ function AuthModal({
           </div>
           <button className="auth-text-link" disabled={busy} onClick={() => { setMode("login"); setError(""); setMessage(""); }} type="button">使用邮箱</button>
         </div> : <form className="draw-card-order-form" onSubmit={submit}>
+          {!canUseWechatLogin && mode !== "reset" ? <button className="draw-card-primary" disabled={busy} onClick={() => { setMode("qr"); setError(""); setMessage(""); }} type="button">微信扫码登录</button> : null}
           {canUseWechatLogin && !wechatFirst && mode !== "reset" ? <button className="draw-card-primary" disabled={busy} onClick={startWechatLogin} type="button">微信登录 / 注册</button> : null}
           <label className="field-label">邮箱<input autoComplete="email" onChange={(event) => setEmail(event.target.value)} type="email" value={email} /></label>
           {mode === "register" ? <label className="field-label">用户名<input autoComplete="username" maxLength="32" onChange={(event) => setUsername(event.target.value)} type="text" value={username} /></label> : null}
@@ -12168,6 +12294,24 @@ async function loginWithEmail(email, password) {
   });
   const data = await readAuthJsonResponse(response, { message: "登录失败。" });
   if (!response.ok) throw new Error(data.message || "登录失败。");
+  return data;
+}
+
+async function createWechatQrLoginSession() {
+  const response = await fetch("/api/auth/qr-login/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}"
+  });
+  const data = await readAuthJsonResponse(response, { message: "生成微信登录二维码失败。" });
+  if (!response.ok) throw new Error(data.message || "生成微信登录二维码失败。");
+  return data;
+}
+
+async function fetchWechatQrLoginStatus(pollToken) {
+  const response = await fetch(`/api/auth/qr-login/status?pollToken=${encodeURIComponent(pollToken)}`, { cache: "no-store" });
+  const data = await readAuthJsonResponse(response, { message: "查询扫码状态失败。" });
+  if (!response.ok) throw new Error(data.message || "查询扫码状态失败。");
   return data;
 }
 
