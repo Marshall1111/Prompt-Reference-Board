@@ -1285,13 +1285,19 @@ async function classifyUploadedSubject(file, options = {}) {
 
 function buildBlindBoxStyleCatalog(styles) {
   return (Array.isArray(styles) ? styles : [])
-    .map((style) => ({
-      id: String(style?.id || ""),
-      title: String(style?.title || "").trim(),
-      tags: normalizeTags(style?.tags).slice(0, 6),
-      subjectType: normalizeStyleSubjectType(style?.subjectType, style),
-      promptSummary: String(style?.prompt || "").replace(/\s+/g, " ").trim().slice(0, BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS)
-    }))
+    .map((style) => {
+      const weight = normalizeDrawCardWeight(style?.drawCardWeight);
+      const item = {
+        id: String(style?.id || ""),
+        title: String(style?.title || "").trim(),
+        tags: normalizeTags(style?.tags).slice(0, 6),
+        subjectType: normalizeStyleSubjectType(style?.subjectType, style),
+        promptSummary: String(style?.prompt || "").replace(/\s+/g, " ").trim().slice(0, BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS)
+      };
+      // 只给非默认权重的风格标注 weight，避免默认权重平白增加提示词长度。
+      if (weight !== DEFAULT_DRAW_CARD_WEIGHT) item.weight = weight;
+      return item;
+    })
     .filter((item) => item.id);
 }
 
@@ -1310,15 +1316,16 @@ function buildBlindBoxSelectionPrompt(catalog, preference = "", recentStyleTitle
     `4. 候选之间要尽量拉开差异：最终从候选中挑出的 ${BLIND_BOX_TOP_STYLE_LIMIT} 种风格，在画种/媒介、视觉语言、色调氛围、构图形式或主题场景上应尽量不同；避免同时推荐同一画种或同一系列（例如不要同时选两种油画、两种水彩、两种蜡笔、两种像素/胶片/卡通/漫画风格）。`,
     "5. 同时考虑场景、氛围、色调和人物/宠物特征与风格提示词的契合度。",
     "6. 如果照片主体是人物或宠物，禁止选择以美食、餐桌、菜品、食物、饮品等为唯一或主要内容对象的风格（例如美食摄影、美食日志），这类风格只适合食物照片。",
-    `7. 如果照片主体无法判断，返回 unknown，但仍需从候选中给出最多 ${BLIND_BOX_RANKED_STYLE_LIMIT} 个不同风格。`
+    `7. 如果照片主体无法判断，返回 unknown，但仍需从候选中给出最多 ${BLIND_BOX_RANKED_STYLE_LIMIT} 个不同风格。`,
+    `8. 候选中带 weight 字段的风格表示人工调整过抽卡权重（未标注的默认为 ${DEFAULT_DRAW_CARD_WEIGHT}）：weight 越高越应优先推荐并排在前面，weight 较低的风格除非非常契合否则不要排在前面。`
   ];
   if (recentTitles.length) {
     lines.push(
-      `8. 最近几次抽卡已经出现过这些风格：${recentTitles.join("、")}。它们通常适配面很广，请优先选择其他同样合适、但最近没有出现过的风格，避免连续重复同一批通用风格。`
+      `9. 最近几次抽卡已经出现过这些风格：${recentTitles.join("、")}。它们通常适配面很广，请优先选择其他同样合适、但最近没有出现过的风格，避免连续重复同一批通用风格。`
     );
   }
   if (preference) {
-    const offset = recentTitles.length ? 9 : 8;
+    const offset = recentTitles.length ? 10 : 9;
     lines.push(
       `${offset}. 用户偏好关键词：${preference}。`,
       `${offset + 1}. 在保证照片主体适配的前提下，优先满足用户偏好关键词；如果偏好与照片内容明显冲突，以照片内容为准，并在 reason 中简短说明。`
@@ -1456,9 +1463,19 @@ function pickBlindBoxStyles(candidates, initialStyles, subject, recentStyleIds =
     const id = String(style?.id || "");
     return id && isStyleCompatibleForBlindBox(style, subject);
   });
+  // 在保持 AI 排名顺序的前提下，按抽卡权重偏向：权重越高，等效名次越靠前；权重相同则完全保留 AI 顺序。
+  const orderByRankWithWeight = (styleList) =>
+    styleList
+      .map((style, index) => ({
+        style,
+        index,
+        score: (index + 1) / Math.max(1, normalizeDrawCardWeight(style?.drawCardWeight))
+      }))
+      .sort((left, right) => left.score - right.score || left.index - right.index)
+      .map((entry) => entry.style);
   const orderedInitial = [
-    ...compatibleInitial.filter((style) => !recentIds.has(String(style.id))),
-    ...compatibleInitial.filter((style) => recentIds.has(String(style.id)))
+    ...orderByRankWithWeight(compatibleInitial.filter((style) => !recentIds.has(String(style.id)))),
+    ...orderByRankWithWeight(compatibleInitial.filter((style) => recentIds.has(String(style.id))))
   ];
   for (const style of orderedInitial) {
     if (selected.length >= LUCKY_DRAW_STYLE_COUNT) break;
@@ -1696,6 +1713,13 @@ function selectStylesForUserSubject(styles, subject) {
 function filterDrawCardEligibleStyles(styles) {
   return Array.isArray(styles)
     ? styles.filter((style) => normalizeDrawCardEnabled(style?.drawCardEnabled, true))
+    : [];
+}
+
+// 抽卡权重为 0 的风格直接不进入盲盒候选池（也不发给模型）。
+function filterBlindBoxCandidateStyles(styles) {
+  return Array.isArray(styles)
+    ? styles.filter((style) => style?.id && normalizeDrawCardWeight(style?.drawCardWeight) > 0)
     : [];
 }
 
@@ -15528,14 +15552,17 @@ async function createDrawCardSession(file, visitor, options = {}) {
         ? selectStylesForUserSubject(sourceStyles, requestedSubjectType)
         : selectStylesForDetectedSubject(sourceStyles, subjectClassification.subject);
   const drawCardEligibleStyles = usesAllStylesForExperience ? filterDrawCardEligibleStyles(matchedStyles) : matchedStyles;
-  if (blindBox && drawCardEligibleStyles.length < LUCKY_DRAW_STYLE_COUNT) {
+  const blindBoxCandidateStyles = blindBox
+    ? filterBlindBoxCandidateStyles(drawCardEligibleStyles)
+    : drawCardEligibleStyles;
+  if (blindBox && blindBoxCandidateStyles.length < LUCKY_DRAW_STYLE_COUNT) {
     const error = new Error("Not enough draw card styles for lucky draw");
     error.status = 503;
     error.publicMessage = "当前可用风格不足 5 种，请稍后再试。";
     throw error;
   }
   const blindBoxSelection = blindBox
-    ? await selectBlindBoxStyle(file, drawCardEligibleStyles, {
+    ? await selectBlindBoxStyle(file, blindBoxCandidateStyles, {
         traceId,
         providerId: options?.subjectClassifierProviderId,
         preference: blindBoxPreference,
