@@ -143,6 +143,7 @@ const LUCKY_DRAW_STYLE_COUNT = 5;
 const LUCKY_DRAW_SESSION_STORAGE_KEY = "pg.lucky-draw.session-id";
 const LUCKY_DRAW_SESSION_IDS_STORAGE_KEY = "pg.lucky-draw.session-ids";
 const LUCKY_DRAW_HISTORY_LIMIT = 12;
+const LUCKY_DRAW_HISTORY_MAX = 200;
 const LUCKY_DRAW_TORN_IDS_STORAGE_KEY = "pg.lucky-draw.torn-ids";
 const NO_CARDS = [];
 const LUCKY_DRAW_PACK_SKINS = [
@@ -3125,6 +3126,10 @@ function LuckyDrawPage() {
   const packsRef = useRef(packs);
   packsRef.current = packs;
   const [activeId, setActiveId] = useState(() => initialPacks[initialPacks.length - 1]?.key || "");
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const historyExpandedRef = useRef(false);
   const [tornIds, setTornIds] = useState(() => readStoredLuckyDrawTornIds());
   const tornIdsRef = useRef(tornIds);
   tornIdsRef.current = tornIds;
@@ -3191,18 +3196,27 @@ function LuckyDrawPage() {
     setTornIds(next);
   }
 
-  async function syncRecentLuckyDrawSessions({ activateLatest = false } = {}) {
-    const remoteIds = await fetchRecentLuckyDrawSessionIds();
-    if (!remoteIds.length) return;
+  async function syncRecentLuckyDrawSessions({ activateLatest = false, limit } = {}) {
+    const effectiveLimit = limit || (historyExpandedRef.current ? LUCKY_DRAW_HISTORY_MAX : LUCKY_DRAW_HISTORY_LIMIT);
+    const remoteIds = await fetchRecentLuckyDrawSessionIds(effectiveLimit);
+    if (!remoteIds.length) return false;
     const current = packsRef.current;
     const currentById = new Map(current.filter((pack) => pack.id).map((pack) => [pack.id, pack]));
     const remoteSet = new Set(remoteIds);
     const localOnly = current.filter((pack) => pack.id && !remoteSet.has(pack.id));
     const tempPacks = current.filter((pack) => !pack.id);
+    const latestRemoteIds = new Set(remoteIds.slice(-LUCKY_DRAW_HISTORY_LIMIT));
     const remotePacks = remoteIds.map(
-      (id) => currentById.get(id) || { id, key: id, status: "pending", payload: null, cards: [] }
+      (id) =>
+        currentById.get(id) || {
+          id,
+          key: id,
+          status: latestRemoteIds.has(id) ? "pending" : "idle",
+          payload: null,
+          cards: []
+        }
     );
-    const nextPacks = [...localOnly, ...remotePacks, ...tempPacks].slice(-LUCKY_DRAW_HISTORY_LIMIT);
+    const nextPacks = [...localOnly, ...remotePacks, ...tempPacks].slice(-effectiveLimit);
     const changed =
       nextPacks.length !== current.length || nextPacks.some((pack, index) => pack.key !== current[index]?.key);
     if (changed) {
@@ -3220,6 +3234,28 @@ function LuckyDrawPage() {
       storeLuckyDrawSessionId(latestId);
       setActiveId(latestId);
       setComposerOpen(false);
+    }
+    return true;
+  }
+
+  async function loadFullHistory() {
+    if (historyLoading) return;
+    setHistoryError("");
+    setHistoryLoading(true);
+    historyExpandedRef.current = true;
+    try {
+      const synced = await syncRecentLuckyDrawSessions({ limit: LUCKY_DRAW_HISTORY_MAX });
+      if (!synced) {
+        historyExpandedRef.current = false;
+        setHistoryError("暂时无法加载更多历史记录，请稍后再试。");
+        return;
+      }
+      setHistoryExpanded(true);
+    } catch (nextError) {
+      historyExpandedRef.current = false;
+      setHistoryError(nextError?.message || "暂时无法加载更多历史记录，请稍后再试。");
+    } finally {
+      setHistoryLoading(false);
     }
   }
 
@@ -3348,11 +3384,45 @@ function LuckyDrawPage() {
     }
   }
 
-  function openPack(key) {
-    const pack = packs.find((item) => item.key === key);
+  async function openPack(key) {
+    const pack = packsRef.current.find((item) => item.key === key);
     if (!pack) return;
     setComposerOpen(false);
     setError("");
+    if (pack.status === "idle") {
+      const previousActiveKey = activeIdRef.current;
+      storeLuckyDrawSessionId(pack.id || "");
+      setActiveId(key);
+      const loadingPacks = packsRef.current.map((item) => (item.key === key ? { ...item, status: "loading" } : item));
+      packsRef.current = loadingPacks;
+      setPacks(loadingPacks);
+      try {
+        const payload = await fetchPublicExperienceSession("/api/draw-card", pack.id, "读取历史抽卡失败，请稍后再试。");
+        const classified = classifyLuckyDrawSessionPayload(payload);
+        const resolvedPacks = packsRef.current.map((item) => (item.id === pack.id ? { ...item, ...classified } : item));
+        packsRef.current = resolvedPacks;
+        setPacks(resolvedPacks);
+        if (classified.status === "ready") {
+          if (classified.torn) addTornId(pack.id);
+          else if (tornIdsRef.current.includes(pack.id)) void markLuckyDrawSessionTorn(pack.id);
+        }
+      } catch (nextError) {
+        if (nextError?.status === 403 || nextError?.status === 404) {
+          removePack(pack.id);
+          return;
+        }
+        const revertedPacks = packsRef.current.map((item) => (item.id === pack.id ? { ...item, status: "idle" } : item));
+        packsRef.current = revertedPacks;
+        setPacks(revertedPacks);
+        if (activeIdRef.current === key) {
+          const fallback = revertedPacks.find((item) => item.key === previousActiveKey) || revertedPacks[revertedPacks.length - 1] || null;
+          storeLuckyDrawSessionId(fallback?.id || "");
+          setActiveId(fallback?.key || "");
+        }
+        setCardActionNotice({ busy: false, message: nextError?.message || "读取历史抽卡失败，请稍后再试。" });
+      }
+      return;
+    }
     if (key === activeId) return;
     storeLuckyDrawSessionId(pack.id || "");
     setActiveId(key);
@@ -3527,7 +3597,8 @@ function LuckyDrawPage() {
 
       const tempKey = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       storeLuckyDrawSessionId("");
-      const nextPacks = [...packsRef.current, { id: "", key: tempKey, status: "pending", payload: null, cards: [] }].slice(-LUCKY_DRAW_HISTORY_LIMIT);
+      const historyLimit = historyExpandedRef.current ? LUCKY_DRAW_HISTORY_MAX : LUCKY_DRAW_HISTORY_LIMIT;
+      const nextPacks = [...packsRef.current, { id: "", key: tempKey, status: "pending", payload: null, cards: [] }].slice(-historyLimit);
       packsRef.current = nextPacks;
       setPacks(nextPacks);
       setActiveId(tempKey);
@@ -3608,7 +3679,16 @@ function LuckyDrawPage() {
           {orderedPacks.map(({ pack, index }) => {
             const isActive = pack.key === activeId;
             const packTorn = Boolean(pack.id && tornIds.includes(pack.id));
-            const statusLabel = pack.status === "ready" ? (packTorn ? "已撕开" : "待撕开") : pack.status === "failed" ? "生成失败" : "生成中";
+            const statusLabel =
+              pack.status === "ready"
+                ? packTorn ? "已撕开" : "待撕开"
+                : pack.status === "failed"
+                  ? "生成失败"
+                  : pack.status === "idle"
+                    ? "历史记录"
+                    : pack.status === "loading"
+                      ? "加载中…"
+                      : "生成中";
             const skin = getLuckyDrawPackSkin(pack.id || pack.key);
             return (
               <button
@@ -3640,6 +3720,19 @@ function LuckyDrawPage() {
           })}
           {!orderedPacks.length ? <p className="lucky-draw-sidebar-empty">还没有抽卡任务</p> : null}
         </div>
+        {!historyExpanded && orderedPacks.length >= LUCKY_DRAW_HISTORY_LIMIT ? (
+          <button
+            className="lucky-draw-history-more"
+            disabled={historyLoading}
+            onClick={() => void loadFullHistory()}
+            type="button"
+          >
+            {historyLoading ? <LoaderCircle className="spin" size={14} /> : <ArrowDown size={14} />}
+            <span>{historyLoading ? "加载中…" : "更多"}</span>
+          </button>
+        ) : null}
+        {historyError ? <p className="lucky-draw-history-note is-error">{historyError}</p> : null}
+        {historyExpanded ? <p className="lucky-draw-history-note">已显示 24 小时内的全部历史任务</p> : null}
       </aside>
 
       <section className="lucky-draw-stage">

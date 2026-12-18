@@ -14708,6 +14708,14 @@ textarea {
   opacity: 0.5;
 }
 
+.lucky-draw-mini-pack.is-idle {
+  opacity: 0.72;
+}
+
+.lucky-draw-mini-pack.is-loading {
+  animation: lucky-mini-pulse 1.6s ease-in-out infinite;
+}
+
 .lucky-draw-mini-pack.is-active,
 .lucky-draw-mini-pack.is-active:hover {
   transform: translateY(-2px);
@@ -14932,6 +14940,61 @@ textarea {
   color: #f0957f;
 }
 
+.lucky-draw-task-item.is-idle .lucky-draw-task-meta span,
+.lucky-draw-task-item.is-loading .lucky-draw-task-meta span {
+  color: rgba(243, 237, 225, 0.46);
+}
+
+.lucky-draw-history-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid rgba(243, 211, 154, 0.3);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f3d39a;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.lucky-draw-history-more:hover:not(:disabled) {
+  border-color: rgba(243, 211, 154, 0.6);
+  background: rgba(243, 211, 154, 0.14);
+}
+
+.lucky-draw-history-more:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.lucky-draw-history-more:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.lucky-draw-history-more:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
+.lucky-draw-history-note {
+  margin: 0;
+  padding: 2px 6px;
+  color: rgba(243, 237, 225, 0.48);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.lucky-draw-history-note.is-error {
+  color: #f0957f;
+}
+
 .lucky-draw-stack-thumb {
   position: relative;
   display: block;
@@ -15122,6 +15185,16 @@ textarea {
     flex: 0 0 auto;
     width: auto;
     padding: 6px 9px;
+  }
+
+  .lucky-draw-history-more {
+    width: auto;
+    padding: 8px 12px;
+  }
+
+  .lucky-draw-history-note {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 
   .lucky-draw-task-visual {

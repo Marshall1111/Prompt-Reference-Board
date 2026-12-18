@@ -20,7 +20,10 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 html{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}   /* no pull-to-refresh halfway through a tear */
-body{overflow:hidden;background:radial-gradient(circle at 50% 0%,rgba(223,198,163,.16),transparent 40%),linear-gradient(180deg,#0f1012 0%,#17181c 44%,#111214 100%);color:var(--ink);
+body{overflow:hidden;background:
+  radial-gradient(ellipse 60% 46% at 50% 56%,rgba(218,204,182,.42),rgba(218,204,182,.18) 46%,transparent 80%),   /* soft floor light so the dark drop shadows stay visible */
+  radial-gradient(circle at 50% 0%,rgba(223,198,163,.16),transparent 40%),
+  linear-gradient(180deg,#0f1012 0%,#17181c 44%,#111214 100%);color:var(--ink);
   font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body::before,body::after{content:"";position:fixed;z-index:0;border-radius:999px;filter:blur(18px);pointer-events:none}
 body::before{top:10%;left:8%;width:min(36vw,420px);height:min(36vw,420px);background:radial-gradient(circle,rgba(197,162,117,.22),transparent 70%)}
@@ -34,8 +37,9 @@ i{font-style:normal}
 .hit,.card{pointer-events:auto}
 .pack,.card{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform}
 .pack{width:var(--pw);height:var(--ph);margin:calc(var(--ph)/-2) 0 0 calc(var(--pw)/-2)}
-.ground{position:absolute;left:50%;top:50%;width:calc(var(--pw)*.95);height:calc(var(--pw)*.16);margin:calc(var(--pw)*-.08) 0 0 calc(var(--pw)*-.475);
-  border-radius:50%;background:radial-gradient(closest-side,rgb(0 0 0/.55),transparent);filter:blur(6px)}
+.ground{position:absolute;left:50%;top:50%;width:calc(var(--pw)*1.16);height:calc(var(--pw)*.22);margin:calc(var(--pw)*-.11) 0 0 calc(var(--pw)*-.58);
+  border-radius:50%;background:radial-gradient(closest-side,rgb(0 0 0/.92),rgb(0 0 0/.62) 42%,rgb(0 0 0/.26) 68%,transparent 86%);
+  box-shadow:0 0 46px 14px rgb(0 0 0/.38);filter:blur(7px)}
 /* waiting for generation: the pouch turns grey while the pack is still being made */
 .scene.pending .skin:not(.foil){filter:grayscale(1) brightness(.72) contrast(.94)}
 .scene.pending .skin::before,.scene.pending .skin::after{opacity:.16}
@@ -133,7 +137,7 @@ i{font-style:normal}
 .slab{background:var(--edge);pointer-events:none}   /* stacked copies = real edge thickness when tilted */
 .slab:nth-child(1){transform:translateZ(-1.5px)}
 .slab:nth-child(2){transform:translateZ(-3px)}
-.slab:nth-child(3){transform:translateZ(-4.5px);box-shadow:0 26px 40px -16px rgb(20 16 40/.5)}
+.slab:nth-child(3){transform:translateZ(-4.5px);box-shadow:0 34px 56px -14px rgb(0 0 0/.9),0 18px 28px -8px rgb(0 0 0/.72),0 5px 12px rgb(0 0 0/.5)}
 .face{overflow:hidden;isolation:isolate;container-type:size;background:var(--frame);color:var(--text)}
 .result{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0b0c12;z-index:0;user-select:none;-webkit-user-drag:none}
 .result-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,#0000 58%,rgb(0 0 0/.78) 100%);pointer-events:none}
@@ -280,7 +284,7 @@ function light(st) {
     x = Math.min(100, x + w); dark += `Q${f(peak)} ${f(rand(86.6, 90))} ${f(x)} ${f(rand(91.1, 91.7))}`;
   }
   st.setProperty('--shine', svg(`<linearGradient id='g' x2='0' y2='1'><stop stop-color='%23fff' stop-opacity='.7'/><stop offset='1' stop-color='%23fff' stop-opacity='0'/></linearGradient><filter id='b'><feGaussianBlur stdDeviation='.28 .5'/></filter><g filter='url(%23b)'>${lit}</g>`));
-  st.setProperty('--shade', svg(`<filter id='b'><feGaussianBlur stdDeviation='.35 .24'/></filter><path d='${dark}V93.2Z' fill-opacity='.1' filter='url(%23b)'/>`));
+  st.setProperty('--shade', svg(`<filter id='b'><feGaussianBlur stdDeviation='.35 .24'/></filter><path d='${dark}V93.2Z' fill-opacity='.18' filter='url(%23b)'/>`));
 }
 const shuffle = a => { for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
