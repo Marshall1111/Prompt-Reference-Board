@@ -266,6 +266,7 @@
   var selectedFile = null;
   var previewUrl = "";
   var uploading = false;
+  var selectSeq = 0;
 
   var panels = {
     loading: document.getElementById("state-loading"),
@@ -324,6 +325,7 @@
   }
 
   function resetSelection() {
+    selectSeq += 1;
     selectedFile = null;
     revokePreview();
     preview.removeAttribute("src");
@@ -415,8 +417,9 @@
     }
   }
 
-  function applySelection(file) {
-    selectedFile = file;
+  function applySelection(file, options) {
+    var pending = !!(options && options.pending);
+    selectedFile = pending ? null : file;
     revokePreview();
     previewUrl = URL.createObjectURL(file);
     preview.src = previewUrl;
@@ -424,8 +427,8 @@
     fileSizeEl.textContent = formatSize(file.size);
     previewWrap.hidden = false;
     uploadBtn.hidden = false;
-    uploadBtn.disabled = false;
-    uploadBtn.textContent = "上传";
+    uploadBtn.disabled = pending;
+    uploadBtn.textContent = pending ? "处理中…" : "上传";
     reselectBtn.hidden = false;
     clearError();
   }
@@ -434,11 +437,23 @@
     var raw = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
     fileInput.value = "";
     if (!raw) return;
+    var seq = ++selectSeq;
     clearError();
+    // 先用原始文件立刻展示预览，压缩/转码在后台完成，避免选完照片后长时间空白。
+    applySelection(raw, { pending: true });
     try {
+      // 让预览先完成首帧绘制，再做后台压缩处理。
+      await new Promise(function (resolve) {
+        requestAnimationFrame(function () { setTimeout(resolve, 0); });
+      });
       var prepared = await preparePhoto(raw);
-      applySelection(prepared);
+      if (seq !== selectSeq) return;
+      selectedFile = prepared;
+      fileSizeEl.textContent = formatSize(prepared.size);
+      uploadBtn.disabled = false;
+      uploadBtn.textContent = "上传";
     } catch (error) {
+      if (seq !== selectSeq) return;
       resetSelection();
       showError(error && error.message ? error.message : "无法读取这张照片，请重试。");
     }

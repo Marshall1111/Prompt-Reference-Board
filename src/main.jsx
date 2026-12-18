@@ -3055,14 +3055,14 @@ function ScanPhotoUpload({ onFile }) {
           onFileRef.current?.(file);
           return;
         }
-        timerId = window.setTimeout(poll, 1500);
+        timerId = window.setTimeout(poll, 800);
       } catch (nextError) {
         if (cancelled) return;
         setError(nextError.message || "等待手机上传失败，请稍后再试。");
         timerId = window.setTimeout(poll, 2500);
       }
     }
-    timerId = window.setTimeout(poll, 1200);
+    timerId = window.setTimeout(poll, 450);
     return () => {
       cancelled = true;
       window.clearTimeout(timerId);
