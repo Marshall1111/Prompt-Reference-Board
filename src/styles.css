@@ -14415,3 +14415,834 @@ textarea {
     border-radius: 20px;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Lucky draw page (foil pack reveal)
+   -------------------------------------------------------------------------- */
+.lucky-draw-page .draw-card-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 18px 56px;
+}
+
+.lucky-draw-container {
+  width: min(880px, 100%);
+  margin: 0 auto;
+}
+
+.lucky-draw-page .draw-card-style-picker-head {
+  margin-bottom: 24px;
+}
+
+.lucky-draw-title {
+  margin: 6px 0 10px;
+}
+
+.lucky-draw-panel {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+
+.lucky-draw-panel .draw-card-upload {
+  min-height: 280px;
+}
+
+.lucky-draw-panel .draw-card-upload-preview {
+  max-height: 300px;
+  object-fit: contain;
+}
+
+.lucky-draw-preference-input {
+  max-width: none;
+}
+
+.lucky-draw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.lucky-draw-note {
+  text-align: center;
+}
+
+.lucky-draw-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+  text-align: left;
+}
+
+.lucky-draw-progress-head h2,
+.lucky-draw-failed-panel h2 {
+  margin: 4px 0 6px;
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+}
+
+.lucky-draw-progress-head .draw-card-subtitle,
+.lucky-draw-failed-panel .draw-card-subtitle {
+  margin: 0;
+}
+
+.lucky-draw-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgba(243, 237, 225, 0.78);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lucky-draw-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.lucky-draw-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f3d39a, #ffe9c4);
+  transition: width 0.4s ease;
+}
+
+.lucky-draw-failed-panel {
+  justify-items: center;
+  text-align: center;
+  color: #f3ede1;
+}
+
+.lucky-draw-failed-panel > svg {
+  color: #f3d39a;
+}
+
+.lucky-draw-reveal-shell {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0f1012 0%, #17181c 44%, #111214 100%);
+}
+
+.lucky-draw-pack-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #111214;
+}
+
+.lucky-draw-pack-overlay {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.lucky-draw-pack-links {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.lucky-draw-pack-links button {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(28, 31, 46, 0.62);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.lucky-draw-pack-links button:hover {
+  background: rgba(28, 31, 46, 0.82);
+}
+
+.lucky-draw-history {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100vw - 128px);
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(18, 20, 24, 0.58);
+  backdrop-filter: blur(12px);
+}
+
+.lucky-draw-history.is-expanded {
+  align-items: flex-start;
+  max-width: min(380px, calc(100vw - 128px));
+}
+
+.lucky-draw-history-items {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lucky-draw-history-items::-webkit-scrollbar {
+  display: none;
+}
+
+.lucky-draw-history.is-expanded .lucky-draw-history-items {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.lucky-draw-history-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3ede1;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.lucky-draw-history-toggle:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lucky-draw-history-toggle:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
+.lucky-draw-history-count {
+  font-size: 0.68rem;
+  opacity: 0.72;
+}
+
+.lucky-draw-mini-pack {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 8%, rgba(255, 255, 255, 0.55) 16%, rgba(255, 255, 255, 0.15) 26%, transparent 40%),
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--mini-pack, #1a6bff) 55%, #fff),
+      var(--mini-pack, #1a6bff) 46%,
+      color-mix(in srgb, var(--mini-pack, #1a6bff) 72%, #fff) 58%,
+      color-mix(in srgb, var(--mini-pack, #1a6bff) 78%, #000)
+    );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.26), 0 4px 10px rgba(0, 0, 0, 0.4);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.lucky-draw-mini-pack::before,
+.lucky-draw-mini-pack::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 5px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 1px, rgba(0, 0, 0, 0.22) 1px 2px, transparent 2px 4px);
+  pointer-events: none;
+}
+
+.lucky-draw-mini-pack::before {
+  top: 0;
+}
+
+.lucky-draw-mini-pack::after {
+  bottom: 0;
+}
+
+.lucky-draw-mini-pack.is-pending {
+  background:
+    linear-gradient(90deg, transparent 8%, rgba(255, 255, 255, 0.35) 16%, transparent 40%),
+    linear-gradient(115deg, #b9bec7, #808690 46%, #aeb3bc 58%, #6f757f);
+  animation: lucky-mini-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes lucky-mini-pulse {
+  50% {
+    filter: brightness(1.22);
+  }
+}
+
+.lucky-draw-mini-pack.is-failed {
+  filter: grayscale(0.7);
+  opacity: 0.5;
+}
+
+.lucky-draw-mini-pack.is-active,
+.lucky-draw-mini-pack.is-active:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px #f1dfc3, 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.lucky-draw-mini-pack:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
+.lucky-draw-saved-packs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.lucky-draw-saved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lucky-draw-saved-head strong {
+  color: #f3ede1;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.lucky-draw-saved-head span {
+  color: rgba(243, 237, 225, 0.62);
+  font-size: 0.74rem;
+}
+
+.lucky-draw-saved-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lucky-draw-saved-list .lucky-draw-mini-pack {
+  width: 32px;
+  height: 46px;
+}
+
+@media (max-width: 640px) {
+  .lucky-draw-page .draw-card-stage {
+    padding: 20px 12px 40px;
+  }
+
+  .lucky-draw-panel {
+    padding: 16px;
+  }
+
+  .lucky-draw-panel .draw-card-upload {
+    min-height: 220px;
+  }
+
+  .lucky-draw-progress-head {
+    align-items: flex-start;
+  }
+}
+
+/* 独立抽卡页：左侧历史任务、右侧固定铝箔舞台 */
+.lucky-draw-studio {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: #f3ede1;
+  background: linear-gradient(180deg, #0f1012 0%, #17181c 44%, #111214 100%);
+}
+
+.lucky-draw-studio .draw-card-ambient {
+  pointer-events: none;
+}
+
+.lucky-draw-sidebar {
+  position: relative;
+  z-index: 30;
+  flex: 0 0 224px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: max(16px, env(safe-area-inset-top)) 12px 16px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(12, 13, 16, 0.78);
+  backdrop-filter: blur(18px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.lucky-draw-new-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid rgba(243, 211, 154, 0.42);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(243, 211, 154, 0.22), rgba(243, 211, 154, 0.08));
+  color: #f8ecd8;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.lucky-draw-new-button:hover {
+  border-color: rgba(243, 211, 154, 0.72);
+  background: rgba(243, 211, 154, 0.2);
+}
+
+.lucky-draw-new-button:active {
+  transform: scale(0.98);
+}
+
+.lucky-draw-new-button:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
+.lucky-draw-sidebar-heading {
+  padding: 2px 6px 0;
+  color: rgba(243, 237, 225, 0.48);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.lucky-draw-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lucky-draw-sidebar-empty {
+  margin: 4px 6px;
+  color: rgba(243, 237, 225, 0.5);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.lucky-draw-task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.lucky-draw-task-item:hover {
+  background: rgba(255, 255, 255, 0.085);
+}
+
+.lucky-draw-task-item:active {
+  transform: scale(0.99);
+}
+
+.lucky-draw-task-item.is-active {
+  border-color: rgba(243, 211, 154, 0.55);
+  background: rgba(243, 211, 154, 0.13);
+}
+
+.lucky-draw-task-item:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
+.lucky-draw-task-visual {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 46px;
+  height: 56px;
+}
+
+.lucky-draw-task-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lucky-draw-task-meta strong {
+  color: #f3ede1;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.lucky-draw-task-meta span {
+  color: rgba(243, 237, 225, 0.58);
+  font-size: 0.7rem;
+}
+
+.lucky-draw-task-item.is-pending .lucky-draw-task-meta span {
+  color: #d9b06f;
+}
+
+.lucky-draw-task-item.is-failed .lucky-draw-task-meta span {
+  color: #f0957f;
+}
+
+.lucky-draw-stack-thumb {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 56px;
+}
+
+.lucky-draw-stack-thumb img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 25px;
+  height: 35px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 4px;
+  background: #121318;
+  object-fit: contain;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  transform:
+    translate(-50%, -50%)
+    translate(calc((var(--i) - 2) * 1.5px), calc((var(--i) - 2) * -1px))
+    rotate(calc((var(--i) - 2) * 9deg));
+}
+
+.lucky-draw-stage {
+  position: relative;
+  z-index: 20;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lucky-draw-composer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 9, 11, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+.lucky-draw-composer {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  background: rgba(20, 22, 28, 0.94);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+.lucky-draw-composer .draw-card-upload {
+  min-height: 220px;
+}
+
+.lucky-draw-composer-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(16, 18, 22, 0.72);
+  color: #f3ede1;
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lucky-draw-composer-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lucky-draw-composer-close:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
+.lucky-draw-failed-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: #f3ede1;
+  background: rgba(12, 13, 16, 0.84);
+  backdrop-filter: blur(8px);
+}
+
+.lucky-draw-failed-overlay > svg {
+  color: #f3d39a;
+}
+
+.lucky-draw-failed-overlay h2 {
+  margin: 4px 0 0;
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+}
+
+.lucky-draw-failed-overlay .draw-card-subtitle {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .lucky-draw-studio {
+    flex-direction: column;
+  }
+
+  .lucky-draw-sidebar {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .lucky-draw-new-button {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 9px 14px;
+  }
+
+  .lucky-draw-sidebar-heading {
+    display: none;
+  }
+
+  .lucky-draw-task-list {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .lucky-draw-task-item {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 6px 9px;
+  }
+
+  .lucky-draw-task-visual {
+    width: 38px;
+    height: 46px;
+  }
+
+  .lucky-draw-stack-thumb {
+    width: 38px;
+    height: 46px;
+  }
+
+  .lucky-draw-stack-thumb img {
+    width: 21px;
+    height: 29px;
+  }
+
+  .lucky-draw-mini-pack {
+    width: 25px;
+    height: 35px;
+  }
+
+  .lucky-draw-composer-backdrop {
+    padding: 12px;
+  }
+
+  .lucky-draw-composer {
+    padding: 16px;
+  }
+}
+
+/* ---------- 扫码上传手机照片（与本地相册上传并排） ---------- */
+.draw-card-upload-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.draw-card-upload-row > .draw-card-upload {
+  height: 100%;
+}
+
+.scan-upload-inline {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(239, 225, 198, 0.14);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
+    rgba(15, 16, 18, 0.86);
+  text-align: center;
+}
+
+.scan-upload-inline-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #faf5eb;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.scan-upload-inline-head svg {
+  color: #f3d39a;
+}
+
+.scan-upload-qr-wrap {
+  padding: 8px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.scan-upload-qr {
+  display: block;
+  width: 146px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  user-select: none;
+}
+
+.scan-upload-qr-placeholder {
+  display: grid;
+  place-items: center;
+  width: 162px;
+  height: 162px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3d39a;
+}
+
+.scan-upload-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(248, 241, 228, 0.9);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.scan-upload-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f3d39a;
+  animation: scan-upload-pulse 1.4s ease-out infinite;
+}
+
+@keyframes scan-upload-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(243, 211, 154, 0.65); }
+  70% { box-shadow: 0 0 0 10px rgba(243, 211, 154, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(243, 211, 154, 0); }
+}
+
+.scan-upload-inline-hint {
+  margin: 0;
+  color: rgba(243, 237, 225, 0.58);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.scan-upload-expired {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: rgba(248, 241, 228, 0.82);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.scan-upload-expired p {
+  margin: 0;
+}
+
+.scan-upload-expired .draw-card-secondary {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+}
+
+.scan-upload-inline .error-note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .draw-card-upload-row {
+    grid-template-columns: 1fr;
+  }
+
+  .scan-upload-qr {
+    width: 140px;
+  }
+}

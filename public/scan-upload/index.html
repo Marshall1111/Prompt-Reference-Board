@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111214">
+<title>扫码上传照片</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(circle at 50% 0%, rgba(223, 198, 163, 0.16), transparent 42%),
+      linear-gradient(180deg, #0f1012 0%, #17181c 46%, #111214 100%);
+    color: #f3ede1;
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    width: min(460px, 100%);
+    margin: 0 auto;
+    display: grid;
+    gap: 16px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: rgba(243, 237, 225, 0.82);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .brand-mark {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #f1dfc3, #b98f58);
+    color: #111214;
+    font-weight: 800;
+  }
+  .card {
+    display: grid;
+    gap: 16px;
+    padding: 22px 18px;
+    border: 1px solid rgba(239, 225, 198, 0.14);
+    border-radius: 22px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)),
+      rgba(21, 22, 25, 0.76);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .kicker {
+    margin: 0;
+    color: rgba(255, 232, 190, 0.88);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: -6px 0 0;
+    color: #fff8eb;
+    font-size: 23px;
+    line-height: 1.25;
+  }
+  h2 { margin: 0; font-size: 20px; color: #fff8eb; }
+  p { margin: 0; line-height: 1.65; }
+  .state { display: grid; gap: 14px; }
+  .state[hidden] { display: none; }
+  .hint { color: rgba(248, 241, 228, 0.82); font-size: 14px; }
+  .picker {
+    position: relative;
+    display: grid;
+    place-items: center;
+    gap: 8px;
+    min-height: 178px;
+    padding: 20px 14px;
+    border: 1px dashed rgba(239, 225, 198, 0.32);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(243, 237, 225, 0.72);
+    font-size: 13px;
+    text-align: center;
+    cursor: pointer;
+  }
+  .picker:active { background: rgba(255, 255, 255, 0.08); }
+  .picker input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .picker strong { color: #faf5eb; font-size: 16px; }
+  .picker-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    border: 1px solid rgba(243, 211, 154, 0.45);
+    color: #f3d39a;
+    font-size: 26px;
+    line-height: 1;
+  }
+  .preview-wrap {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid rgba(239, 225, 198, 0.14);
+    border-radius: 18px;
+    background: rgba(15, 16, 18, 0.72);
+  }
+  .preview-wrap[hidden] { display: none; }
+  .preview-wrap img {
+    display: block;
+    width: 100%;
+    max-height: 46vh;
+    object-fit: contain;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .preview-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 2px;
+    font-size: 12px;
+    color: rgba(243, 237, 225, 0.68);
+  }
+  .preview-meta strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #f3ede1;
+    font-size: 13px;
+  }
+  .primary {
+    width: 100%;
+    min-height: 50px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f1dfc3, #b98f58);
+    color: #111214;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .primary:disabled { opacity: 0.62; cursor: default; }
+  .link-btn {
+    justify-self: center;
+    padding: 6px 10px;
+    border: 0;
+    background: transparent;
+    color: rgba(243, 237, 225, 0.78);
+    font: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .error { color: #ffb4a8; font-size: 14px; }
+  .error[hidden] { display: none; }
+  .state.error-state, .state.success { justify-items: center; text-align: center; padding: 14px 0; }
+  .badge {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 999px;
+    background: rgba(109, 255, 176, 0.14);
+    border: 1px solid rgba(109, 255, 176, 0.4);
+    color: #8dffc0;
+    font-size: 30px;
+    font-weight: 700;
+  }
+  .badge.is-warn {
+    background: rgba(255, 180, 168, 0.12);
+    border-color: rgba(255, 180, 168, 0.36);
+    color: #ffb4a8;
+  }
+  .state.error-state p, .state.success p { color: rgba(248, 241, 228, 0.8); font-size: 14px; }
+  .spinner {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 2px solid rgba(243, 211, 154, 0.24);
+    border-top-color: #f3d39a;
+    animation: spin 0.8s linear infinite;
+  }
+  .state > .spinner { justify-self: center; }
+  .state p { color: rgba(248, 241, 228, 0.8); font-size: 14px; text-align: center; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .footnote { color: rgba(243, 237, 225, 0.48); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="brand">
+    <span class="brand-mark">P</span>
+    <span>PetPaint</span>
+  </header>
+  <section class="card" aria-live="polite">
+    <p class="kicker">Scan to upload</p>
+    <h1>上传手机里的照片</h1>
+
+    <div class="state" id="state-loading">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>正在验证上传二维码…</p>
+    </div>
+
+    <div class="state" id="state-form" hidden>
+      <p class="hint">从手机相册选择 1 张照片，上传后电脑端会自动接收。无需注册或登录。</p>
+      <label class="picker" for="file-input">
+        <input id="file-input" type="file" accept="image/*">
+        <span class="picker-icon" aria-hidden="true">+</span>
+        <strong>选择手机里的照片</strong>
+        <span>支持 JPG、PNG、WebP</span>
+      </label>
+      <div class="preview-wrap" id="preview-wrap" hidden>
+        <img alt="已选择照片预览" id="preview">
+        <div class="preview-meta">
+          <strong id="file-name"></strong>
+          <span id="file-size"></span>
+        </div>
+      </div>
+      <p class="error" id="error" hidden></p>
+      <button class="primary" id="upload-btn" type="button" hidden>上传</button>
+      <button class="link-btn" id="reselect-btn" type="button" hidden>重新选择照片</button>
+    </div>
+
+    <div class="state success" id="state-success" hidden>
+      <span class="badge" aria-hidden="true">✓</span>
+      <h2>照片已上传</h2>
+      <p>请回到电脑端继续操作，电脑上的上传面板会自动填入这张照片。</p>
+    </div>
+
+    <div class="state error-state" id="state-expired" hidden>
+      <span class="badge is-warn" aria-hidden="true">!</span>
+      <h2 id="expired-title">二维码已失效</h2>
+      <p id="expired-desc">请回到电脑端刷新二维码后重新扫码。</p>
+    </div>
+  </section>
+  <p class="footnote">照片仅用于本次上传，电脑端接收后立即清除。</p>
+</main>
+<script>
+(function () {
+  var ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  var MAX_BYTES = 4 * 1024 * 1024;
+  var MAX_DIMENSION = 2048;
+
+  var token = String(new URLSearchParams(window.location.search).get("t") || "").trim();
+  var selectedFile = null;
+  var previewUrl = "";
+  var uploading = false;
+
+  var panels = {
+    loading: document.getElementById("state-loading"),
+    form: document.getElementById("state-form"),
+    success: document.getElementById("state-success"),
+    expired: document.getElementById("state-expired")
+  };
+  var fileInput = document.getElementById("file-input");
+  var previewWrap = document.getElementById("preview-wrap");
+  var preview = document.getElementById("preview");
+  var fileNameEl = document.getElementById("file-name");
+  var fileSizeEl = document.getElementById("file-size");
+  var errorEl = document.getElementById("error");
+  var uploadBtn = document.getElementById("upload-btn");
+  var reselectBtn = document.getElementById("reselect-btn");
+  var expiredTitle = document.getElementById("expired-title");
+  var expiredDesc = document.getElementById("expired-desc");
+
+  function showPanel(name) {
+    Object.keys(panels).forEach(function (key) {
+      panels[key].hidden = key !== name;
+    });
+  }
+
+  function showExpired(message) {
+    expiredTitle.textContent = "二维码已失效";
+    expiredDesc.textContent = message || "请回到电脑端刷新二维码后重新扫码。";
+    showPanel("expired");
+  }
+
+  function showSuccess() {
+    showPanel("success");
+  }
+
+  function showError(message) {
+    errorEl.textContent = message || "上传失败，请重试。";
+    errorEl.hidden = false;
+  }
+
+  function clearError() {
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
+
+  function formatSize(size) {
+    var bytes = Number(size || 0);
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
+    return (bytes / 1024 / 1024).toFixed(1) + " MB";
+  }
+
+  function revokePreview() {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+    }
+  }
+
+  function resetSelection() {
+    selectedFile = null;
+    revokePreview();
+    preview.removeAttribute("src");
+    previewWrap.hidden = true;
+    uploadBtn.hidden = true;
+    reselectBtn.hidden = true;
+    uploadBtn.disabled = false;
+    uploadBtn.textContent = "上传";
+    clearError();
+  }
+
+  function decodeImage(file) {
+    if (typeof createImageBitmap === "function") {
+      return createImageBitmap(file).then(function (bitmap) {
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          release: function () { if (bitmap.close) bitmap.close(); }
+        };
+      }).catch(function () {
+        return decodeWithImageElement(file);
+      });
+    }
+    return decodeWithImageElement(file);
+  }
+
+  function decodeWithImageElement(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var image = new Image();
+      image.onload = function () {
+        resolve({
+          source: image,
+          width: image.naturalWidth || image.width,
+          height: image.naturalHeight || image.height,
+          release: function () { URL.revokeObjectURL(url); }
+        });
+      };
+      image.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("decode failed"));
+      };
+      image.src = url;
+    });
+  }
+
+  async function preparePhoto(file) {
+    if (!file || !String(file.type || "").toLowerCase().startsWith("image/")) {
+      throw new Error("请选择一张照片。");
+    }
+    var decoded;
+    try {
+      decoded = await decodeImage(file);
+    } catch (error) {
+      throw new Error("无法读取这张照片，请换一张 JPG、PNG 或 WebP 照片。");
+    }
+    try {
+      var longestSide = Math.max(decoded.width, decoded.height);
+      var scale = Math.min(1, MAX_DIMENSION / Math.max(1, longestSide));
+      var type = String(file.type || "").toLowerCase();
+      var isAllowed = ALLOWED_TYPES.indexOf(type) !== -1;
+      var shouldConvert = !isAllowed || file.size > MAX_BYTES || scale < 1;
+      if (!shouldConvert) return file;
+
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(decoded.width * scale));
+      canvas.height = Math.max(1, Math.round(decoded.height * scale));
+      var context = canvas.getContext("2d");
+      if (!context) {
+        if (isAllowed) return file;
+        throw new Error("当前浏览器无法处理这张照片，请换一张 JPG、PNG 或 WebP 照片。");
+      }
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
+      var blob = await new Promise(function (resolve) {
+        canvas.toBlob(resolve, "image/jpeg", 0.86);
+      });
+      if (!blob) {
+        if (isAllowed) return file;
+        throw new Error("当前浏览器无法处理这张照片，请换一张 JPG、PNG 或 WebP 照片。");
+      }
+      if (isAllowed && blob.size >= file.size) return file;
+      var baseName = String(file.name || "phone-photo").replace(/\.[^.]+$/, "") || "phone-photo";
+      return new File([blob], baseName + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+    } finally {
+      decoded.release();
+    }
+  }
+
+  function applySelection(file) {
+    selectedFile = file;
+    revokePreview();
+    previewUrl = URL.createObjectURL(file);
+    preview.src = previewUrl;
+    fileNameEl.textContent = file.name || "已选择照片";
+    fileSizeEl.textContent = formatSize(file.size);
+    previewWrap.hidden = false;
+    uploadBtn.hidden = false;
+    uploadBtn.disabled = false;
+    uploadBtn.textContent = "上传";
+    reselectBtn.hidden = false;
+    clearError();
+  }
+
+  fileInput.addEventListener("change", async function () {
+    var raw = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+    fileInput.value = "";
+    if (!raw) return;
+    clearError();
+    try {
+      var prepared = await preparePhoto(raw);
+      applySelection(prepared);
+    } catch (error) {
+      resetSelection();
+      showError(error && error.message ? error.message : "无法读取这张照片，请重试。");
+    }
+  });
+
+  reselectBtn.addEventListener("click", function () {
+    if (uploading) return;
+    resetSelection();
+    fileInput.click();
+  });
+
+  uploadBtn.addEventListener("click", async function () {
+    if (uploading || !selectedFile) return;
+    if (!token) {
+      showExpired("缺少上传参数，请回到电脑端刷新二维码后重新扫码。");
+      return;
+    }
+    uploading = true;
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = "上传中…";
+    clearError();
+    try {
+      var form = new FormData();
+      form.append("image", selectedFile, selectedFile.name || "phone-photo.jpg");
+      var response = await fetch("/api/scan-upload/sessions/" + encodeURIComponent(token) + "/file", {
+        method: "POST",
+        body: form
+      });
+      var payload = await response.json().catch(function () { return {}; });
+      if (response.status === 409) {
+        showSuccess();
+        return;
+      }
+      if (response.status === 404 || response.status === 410) {
+        showExpired(payload.message);
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(payload.message || "上传失败，请重试。");
+      }
+      showSuccess();
+    } catch (error) {
+      uploading = false;
+      uploadBtn.disabled = false;
+      uploadBtn.textContent = "重新上传";
+      showError(error && error.message ? error.message : "网络异常，上传失败，请重试。");
+    }
+  });
+
+  async function checkSession() {
+    if (!token) {
+      showExpired("缺少上传参数，请回到电脑端刷新二维码后重新扫码。");
+      return;
+    }
+    try {
+      var response = await fetch("/api/scan-upload/sessions/" + encodeURIComponent(token), { cache: "no-store" });
+      var payload = await response.json().catch(function () { return {}; });
+      if (!response.ok) {
+        showExpired(payload.message);
+        return;
+      }
+      if (payload.status === "expired") {
+        showExpired(payload.message);
+        return;
+      }
+      if (payload.status === "uploaded") {
+        showSuccess();
+        return;
+      }
+      showPanel("form");
+    } catch (error) {
+      expiredTitle.textContent = "暂时无法连接";
+      expiredDesc.textContent = "请检查网络后刷新本页重试。";
+      showPanel("expired");
+    }
+  }
+
+  window.addEventListener("pagehide", revokePreview);
+  checkSession();
+})();
+</script>
+</body>
+</html>

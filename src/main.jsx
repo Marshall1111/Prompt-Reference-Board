@@ -139,6 +139,20 @@ const REFERENCE_UPLOAD_LIMITS = {
 
 const GENERATION_STEPS = ["准备请求", "提交到中转站", "等待模型生成", "接收图片结果", "准备预览"];
 const DRAW_CARD_SESSION_STORAGE_KEY = "pg.public-draw.session-id";
+const LUCKY_DRAW_STYLE_COUNT = 5;
+const LUCKY_DRAW_SESSION_STORAGE_KEY = "pg.lucky-draw.session-id";
+const LUCKY_DRAW_SESSION_IDS_STORAGE_KEY = "pg.lucky-draw.session-ids";
+const LUCKY_DRAW_HISTORY_LIMIT = 12;
+const LUCKY_DRAW_TORN_IDS_STORAGE_KEY = "pg.lucky-draw.torn-ids";
+const NO_CARDS = [];
+const LUCKY_DRAW_PACK_SKINS = [
+  { name: "Azure", color: "#1a6bff" },
+  { name: "Cinder", color: "#e03d2f" },
+  { name: "Violet", color: "#6b2ef0" },
+  { name: "Moss", color: "#1a9a5c" },
+  { name: "Ink", color: "#1c1f2e" },
+  { name: "Punch", color: "#e83d7a" }
+];
 const FRIDGE_MAGNET_SESSION_STORAGE_KEY = "pg.public-fridge.session-id";
 const BODY_BOOK_SESSION_STORAGE_KEY = "pg.body-book.session-id";
 const BODY_BOOK_CART_STORAGE_PREFIX = "petpaint-body-book-cart:";
@@ -306,6 +320,7 @@ function createClientTraceId() {
 function readRoute() {
   const pathname = window.location.pathname;
   if (pathname === "/qr-login") return "wechat-qr-login";
+  if (pathname === "/lucky-draw") return "public-lucky-draw";
   if (pathname === "/draw/order") return "public-draw-checkout";
   if (pathname.startsWith("/draw/share/")) return "public-draw-share";
   if (pathname === "/fridge/orders") return "public-fridge-orders";
@@ -555,6 +570,7 @@ function App() {
       "public-style-picker": "风格选择",
       "public-draw-tasks": "最近任务",
       "public-draw-clip": "我的卡夹",
+      "public-lucky-draw": "抽卡",
       "wechat-qr-login": "确认登录"
     };
     document.title = titleByRoute[route] || "AI小画家";
@@ -594,7 +610,8 @@ function App() {
       "admin-monitor": "/admin/monitor",
       "public-style-picker": "/styles",
       "public-draw-tasks": "/tasks",
-      "public-draw-clip": "/clip"
+      "public-draw-clip": "/clip",
+      "public-lucky-draw": "/lucky-draw"
     };
     const path = pathByRoute[nextRoute] || "/";
     window.history.pushState({}, "", path);
@@ -615,6 +632,9 @@ function App() {
   }
   if (route === "public-draw-clip") {
     return <StoreWelcomeFrame><LuckDrawCardPage standaloneClip /></StoreWelcomeFrame>;
+  }
+  if (route === "public-lucky-draw") {
+    return <StoreWelcomeFrame><LuckyDrawPage /></StoreWelcomeFrame>;
   }
   if (route === "public-draw-share") {
     return <DrawSharePage />;
@@ -2768,6 +2788,787 @@ function AdminApp({ navigate, route }) {
 
 function LuckDrawCardPage({ standaloneStylePicker = false, recentTasks = false, standaloneClip = false }) {
   return <PublicExperiencePage config={DRAW_CARD_EXPERIENCE_CONFIG} standaloneStylePicker={standaloneStylePicker} recentTasks={recentTasks} standaloneClip={standaloneClip} />;
+}
+
+function readStoredLuckyDrawSessionId() {
+  try {
+    return String(window.localStorage.getItem(LUCKY_DRAW_SESSION_STORAGE_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function storeLuckyDrawSessionId(sessionId) {
+  try {
+    if (sessionId) window.localStorage.setItem(LUCKY_DRAW_SESSION_STORAGE_KEY, sessionId);
+    else window.localStorage.removeItem(LUCKY_DRAW_SESSION_STORAGE_KEY);
+  } catch {}
+}
+
+function readStoredLuckyDrawSessionIds() {
+  try {
+    const raw = window.localStorage.getItem(LUCKY_DRAW_SESSION_IDS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    const ids = Array.isArray(parsed) ? parsed.map((id) => String(id || "").trim()).filter(Boolean) : [];
+    const legacyActiveId = readStoredLuckyDrawSessionId();
+    if (legacyActiveId && !ids.includes(legacyActiveId)) ids.push(legacyActiveId);
+    return Array.from(new Set(ids));
+  } catch {
+    return [];
+  }
+}
+
+function storeLuckyDrawSessionIds(sessionIds) {
+  try {
+    const ids = Array.from(new Set((Array.isArray(sessionIds) ? sessionIds : []).map((id) => String(id || "").trim()).filter(Boolean)));
+    if (ids.length) window.localStorage.setItem(LUCKY_DRAW_SESSION_IDS_STORAGE_KEY, JSON.stringify(ids));
+    else window.localStorage.removeItem(LUCKY_DRAW_SESSION_IDS_STORAGE_KEY);
+  } catch {}
+}
+
+function readStoredLuckyDrawTornIds() {
+  try {
+    const raw = window.localStorage.getItem(LUCKY_DRAW_TORN_IDS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map((id) => String(id || "").trim()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeLuckyDrawTornIds(sessionIds) {
+  try {
+    const ids = Array.from(new Set((Array.isArray(sessionIds) ? sessionIds : []).map((id) => String(id || "").trim()).filter(Boolean)));
+    if (ids.length) window.localStorage.setItem(LUCKY_DRAW_TORN_IDS_STORAGE_KEY, JSON.stringify(ids));
+    else window.localStorage.removeItem(LUCKY_DRAW_TORN_IDS_STORAGE_KEY);
+  } catch {}
+}
+
+const LUCKY_DRAW_PENDING_SUBMIT_STORAGE_KEY = "pg.lucky-draw.pending-submit";
+
+function markLuckyDrawPendingSubmit() {
+  try {
+    window.localStorage.setItem(LUCKY_DRAW_PENDING_SUBMIT_STORAGE_KEY, String(Date.now()));
+  } catch {}
+}
+
+function clearLuckyDrawPendingSubmit() {
+  try {
+    window.localStorage.removeItem(LUCKY_DRAW_PENDING_SUBMIT_STORAGE_KEY);
+  } catch {}
+}
+
+function readLuckyDrawPendingSubmitAt() {
+  try {
+    return Number(window.localStorage.getItem(LUCKY_DRAW_PENDING_SUBMIT_STORAGE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function fetchRecentLuckyDrawSessionIds(limit = LUCKY_DRAW_HISTORY_LIMIT) {
+  try {
+    const response = await fetch("/api/draw-card/sessions/recent");
+    if (!response.ok) return [];
+    const payload = await response.json();
+    const tasks = Array.isArray(payload?.tasks) ? payload.tasks : [];
+    const byId = new Map();
+    for (const task of tasks) {
+      const id = String(task?.sessionId || "").trim();
+      if (!id) continue;
+      const createdAt = String(task?.createdAt || "");
+      const existing = byId.get(id);
+      if (!existing || createdAt > existing.createdAt) byId.set(id, { id, createdAt });
+    }
+    return Array.from(byId.values())
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+      .slice(-Math.max(1, limit))
+      .map((item) => item.id);
+  } catch {
+    return [];
+  }
+}
+
+function getLuckyDrawPackSkin(seed) {
+  const text = String(seed || "lucky-draw");
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return LUCKY_DRAW_PACK_SKINS[(hash >>> 0) % LUCKY_DRAW_PACK_SKINS.length];
+}
+
+function classifyLuckyDrawSessionPayload(payload) {
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  const succeededItems = items.filter((item) => item?.status === "succeeded" && (item?.result?.cardPreviewUrl || item?.result?.previewUrl || item?.result?.imageUrl || item?.result?.thumbnailUrl));
+  if (items.length >= LUCKY_DRAW_STYLE_COUNT && succeededItems.length >= LUCKY_DRAW_STYLE_COUNT) {
+    const cards = succeededItems
+      .slice()
+      .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+      .slice(0, LUCKY_DRAW_STYLE_COUNT)
+      .map((item, index) => ({
+        name: item.styleName || `风格 ${index + 1}`,
+        imageUrl: item.result?.cardPreviewUrl || item.result?.previewUrl || item.result?.imageUrl || item.result?.thumbnailUrl || ""
+      }));
+    return { status: "ready", payload, cards };
+  }
+  const status = String(payload?.status || "");
+  const hasPending = items.some((item) => ["queued", "running"].includes(String(item?.status || "")));
+  if (!hasPending && ["failed", "partial"].includes(status)) return { status: "failed", payload, cards: [] };
+  return { status: "pending", payload, cards: [] };
+}
+
+function isLocalQrHost() {
+  const host = String(window.location.hostname || "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+}
+
+function ScanPhotoUpload({ onFile }) {
+  const [session, setSession] = useState(null);
+  const [qrUrl, setQrUrl] = useState("");
+  const [status, setStatus] = useState("creating");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const sessionRef = useRef(null);
+  const onFileRef = useRef(onFile);
+  onFileRef.current = onFile;
+
+  async function createSession() {
+    setStatus("creating");
+    setError("");
+    setBusy(true);
+    const previousToken = sessionRef.current?.token;
+    if (previousToken) {
+      sessionRef.current = null;
+      void fetch(`/api/scan-upload/sessions/${encodeURIComponent(previousToken)}`, { method: "DELETE" }).catch(() => {});
+    }
+    try {
+      const response = await fetch("/api/scan-upload/sessions", { method: "POST" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.token) throw new Error(payload.message || "生成上传二维码失败，请稍后再试。");
+      const nextSession = { token: payload.token, expiresAt: payload.expiresAt || "" };
+      sessionRef.current = nextSession;
+      setSession(nextSession);
+      setQrUrl(createQrSvgDataUrl(`${window.location.origin}/scan-upload/?t=${encodeURIComponent(payload.token)}`, { margin: 2 }));
+      setStatus("waiting");
+    } catch (nextError) {
+      setError(nextError.message || "生成上传二维码失败，请稍后再试。");
+      setStatus("error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    void createSession();
+    return () => {
+      const token = sessionRef.current?.token;
+      if (token) void fetch(`/api/scan-upload/sessions/${encodeURIComponent(token)}`, { method: "DELETE" }).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (status !== "expired") return undefined;
+    const timerId = window.setTimeout(() => {
+      void createSession();
+    }, 1200);
+    return () => window.clearTimeout(timerId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  useEffect(() => {
+    if (status !== "waiting" || !session?.token) return undefined;
+    const token = session.token;
+    let cancelled = false;
+    let timerId = 0;
+    async function poll() {
+      if (cancelled) return;
+      try {
+        const response = await fetch(`/api/scan-upload/sessions/${encodeURIComponent(token)}`, { cache: "no-store" });
+        const payload = await response.json().catch(() => ({}));
+        if (cancelled) return;
+        if (response.status === 404 || response.status === 410 || payload.status === "expired") {
+          setError(payload.message || "二维码已过期，请刷新后重新扫码。");
+          setStatus("expired");
+          return;
+        }
+        if (!response.ok) throw new Error(payload.message || "等待手机上传失败，请稍后再试。");
+        if (payload.status === "uploaded") {
+          const fileResponse = await fetch(`/api/scan-upload/sessions/${encodeURIComponent(token)}/file`, { cache: "no-store" });
+          if (cancelled) return;
+          if (!fileResponse.ok) throw new Error("读取手机照片失败，请重试。");
+          const blob = await fileResponse.blob();
+          if (cancelled) return;
+          const fileName = String(payload.file?.name || "phone-photo.jpg");
+          const mimeType = String(payload.file?.mimeType || blob.type || "image/jpeg");
+          if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+            throw new Error("手机上传的图片格式不支持，请重新选择 JPG、PNG 或 WebP 照片。");
+          }
+          const file = new File([blob], fileName, { type: mimeType, lastModified: Date.now() });
+          void fetch(`/api/scan-upload/sessions/${encodeURIComponent(token)}`, { method: "DELETE" }).catch(() => {});
+          onFileRef.current?.(file);
+          return;
+        }
+        timerId = window.setTimeout(poll, 1500);
+      } catch (nextError) {
+        if (cancelled) return;
+        setError(nextError.message || "等待手机上传失败，请稍后再试。");
+        timerId = window.setTimeout(poll, 2500);
+      }
+    }
+    timerId = window.setTimeout(poll, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [status, session]);
+
+  const showQr = Boolean(qrUrl) && status !== "expired" && status !== "error";
+
+  return (
+    <section aria-label="扫码上传照片" className="scan-upload-inline">
+      <div className="scan-upload-inline-head">
+        <QrCode size={16} />
+        <strong>扫码上传</strong>
+      </div>
+      {status === "creating" ? (
+        <div className="scan-upload-qr-placeholder">
+          <LoaderCircle className="spin" size={22} />
+        </div>
+      ) : null}
+      {showQr ? (
+        <div className="scan-upload-qr-wrap">
+          <img alt="扫码上传照片二维码" className="scan-upload-qr" src={qrUrl} />
+        </div>
+      ) : null}
+      {status === "expired" ? (
+        <div className="scan-upload-expired">
+          <LoaderCircle className="spin" size={18} />
+          <p>二维码已过期，正在自动刷新…</p>
+        </div>
+      ) : null}
+      {status === "error" ? (
+        <div className="scan-upload-expired">
+          <p>{error || "生成二维码失败，请稍后再试。"}</p>
+          <button className="draw-card-secondary" disabled={busy} onClick={() => void createSession()} type="button">
+            {busy ? "生成中…" : "重新生成"}
+          </button>
+        </div>
+      ) : null}
+      {showQr ? (
+        <>
+          <div className="scan-upload-status">
+            <span className="scan-upload-pulse" aria-hidden="true" />
+            <span>等待手机上传</span>
+          </div>
+          <p className="scan-upload-inline-hint">手机扫码选择照片，无需登录</p>
+        </>
+      ) : null}
+      {showQr && isLocalQrHost() ? (
+        <p className="error-note draw-card-inline-error">本机地址手机无法访问，请用线上域名打开后再扫码。</p>
+      ) : null}
+      {showQr && error ? <p className="error-note draw-card-inline-error">{error}</p> : null}
+    </section>
+  );
+}
+
+function LuckyDrawPage() {
+  const [initialPacks] = useState(() =>
+    readStoredLuckyDrawSessionIds().slice(-LUCKY_DRAW_HISTORY_LIMIT).map((id) => ({ id, key: id, status: "pending", payload: null, cards: [] }))
+  );
+  const [packs, setPacks] = useState(initialPacks);
+  const packsRef = useRef(packs);
+  packsRef.current = packs;
+  const [activeId, setActiveId] = useState(() => initialPacks[initialPacks.length - 1]?.key || "");
+  const [tornIds, setTornIds] = useState(() => readStoredLuckyDrawTornIds());
+  const [composerOpen, setComposerOpen] = useState(() => initialPacks.length === 0);
+  const [referenceFile, setReferenceFile] = useState(null);
+  const [referencePreviewUrl, setReferencePreviewUrl] = useState("");
+  const [preference, setPreference] = useState("");
+  const [visitorState, setVisitorState] = useState(null);
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalWechatFirst, setAuthModalWechatFirst] = useState(false);
+  const pendingAfterAuthRef = useRef(false);
+  const recoveryTimerIdsRef = useRef([]);
+  const iframeRef = useRef(null);
+  const iframeReadyRef = useRef(false);
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
+  const activePack = packs.find((pack) => pack.key === activeId) || null;
+  const activePackId = activePack?.id || "";
+  const activePackIdRef = useRef(activePackId);
+  activePackIdRef.current = activePackId;
+  const cards = activePack?.cards ?? NO_CARDS;
+  const sessionPayload = activePack?.payload || null;
+  const activePackStatus = activePack?.status || "";
+  const activeSkin = getLuckyDrawPackSkin(activePackId || activePack?.key || activeId);
+  const activeTorn = Boolean(activePackId && tornIds.includes(activePackId));
+  const orderedPacks = packs.map((pack, index) => ({ pack, index })).reverse();
+  const activeCardsRef = useRef(NO_CARDS);
+  activeCardsRef.current = cards;
+  const activeTornRef = useRef(false);
+  activeTornRef.current = activeTorn;
+  const activeSkinColorRef = useRef(activeSkin.color);
+  activeSkinColorRef.current = activeSkin.color;
+  const postPackStateRef = useRef(() => {});
+  postPackStateRef.current = () => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    const packKey = String(activeIdRef.current || "");
+    if (activeCardsRef.current.length >= LUCKY_DRAW_STYLE_COUNT) {
+      win.postMessage(
+        {
+          type: "lucky-pack:init",
+          packKey,
+          cards: activeCardsRef.current,
+          torn: activeTornRef.current,
+          color: activeSkinColorRef.current
+        },
+        window.location.origin
+      );
+    } else {
+      win.postMessage({ type: "lucky-pack:pending", packKey }, window.location.origin);
+    }
+  };
+
+  async function syncRecentLuckyDrawSessions({ activateLatest = false } = {}) {
+    const remoteIds = await fetchRecentLuckyDrawSessionIds();
+    if (!remoteIds.length) return;
+    const current = packsRef.current;
+    const currentById = new Map(current.filter((pack) => pack.id).map((pack) => [pack.id, pack]));
+    const remoteSet = new Set(remoteIds);
+    const localOnly = current.filter((pack) => pack.id && !remoteSet.has(pack.id));
+    const tempPacks = current.filter((pack) => !pack.id);
+    const remotePacks = remoteIds.map(
+      (id) => currentById.get(id) || { id, key: id, status: "pending", payload: null, cards: [] }
+    );
+    const nextPacks = [...localOnly, ...remotePacks, ...tempPacks].slice(-LUCKY_DRAW_HISTORY_LIMIT);
+    const changed =
+      nextPacks.length !== current.length || nextPacks.some((pack, index) => pack.key !== current[index]?.key);
+    if (changed) {
+      packsRef.current = nextPacks;
+      setPacks(nextPacks);
+    }
+    const latestId = remoteIds[remoteIds.length - 1];
+    if (
+      activateLatest &&
+      latestId &&
+      latestId !== activeIdRef.current &&
+      !tempPacks.length &&
+      !String(activeIdRef.current || "").startsWith("pending-")
+    ) {
+      storeLuckyDrawSessionId(latestId);
+      setActiveId(latestId);
+      setComposerOpen(false);
+    }
+  }
+
+  function scheduleRecentRecovery(delays) {
+    (Array.isArray(delays) ? delays : []).forEach((delay) => {
+      const timerId = window.setTimeout(() => {
+        void syncRecentLuckyDrawSessions({ activateLatest: true });
+      }, delay);
+      recoveryTimerIdsRef.current.push(timerId);
+    });
+  }
+
+  useEffect(() => {
+    fetchVisitorState().then(setVisitorState).catch(() => {});
+    void syncRecentLuckyDrawSessions({ activateLatest: true });
+    const pendingSubmitAt = readLuckyDrawPendingSubmitAt();
+    if (pendingSubmitAt && Date.now() - pendingSubmitAt < 180000) {
+      scheduleRecentRecovery([4000, 12000, 24000, 40000, 60000]);
+    } else if (pendingSubmitAt) {
+      clearLuckyDrawPendingSubmit();
+    }
+    return () => {
+      recoveryTimerIdsRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      recoveryTimerIdsRef.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
+    storeLuckyDrawSessionIds(packs.map((pack) => pack.id));
+  }, [packs]);
+
+  useEffect(() => {
+    storeLuckyDrawTornIds(tornIds);
+  }, [tornIds]);
+
+  useEffect(() => {
+    if (!referenceFile) {
+      setReferencePreviewUrl("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(referenceFile);
+    setReferencePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [referenceFile]);
+
+  const pendingPackKey = packs.filter((pack) => pack.status === "pending" && pack.id).map((pack) => pack.id).join("|");
+
+  useEffect(() => {
+    if (!pendingPackKey) return undefined;
+    let cancelled = false;
+    const timerIds = new Map();
+    const schedule = (id, delay) => {
+      const timerId = window.setTimeout(() => void poll(id), delay);
+      timerIds.set(id, timerId);
+    };
+    async function poll(id) {
+      if (cancelled) return;
+      try {
+        const payload = await fetchPublicExperienceSession("/api/draw-card", id, "读取抽卡进度失败，请稍后再试。");
+        if (cancelled) return;
+        const classified = classifyLuckyDrawSessionPayload(payload);
+        setPacks((current) => current.map((pack) => (pack.id === id ? { ...pack, ...classified } : pack)));
+        if (classified.status === "pending") schedule(id, id === activePackIdRef.current ? 2200 : 5000);
+      } catch (nextError) {
+        if (cancelled) return;
+        if (nextError?.status === 403 || nextError?.status === 404) {
+          removePack(id);
+          return;
+        }
+        schedule(id, 3200);
+      }
+    }
+    pendingPackKey.split("|").forEach((id) => schedule(id, 0));
+    return () => {
+      cancelled = true;
+      timerIds.forEach((timerId) => window.clearTimeout(timerId));
+    };
+  }, [pendingPackKey, activeId]);
+
+  useEffect(() => {
+    function handleMessage(event) {
+      if (event.origin !== window.location.origin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      const data = event.data && typeof event.data === "object" ? event.data : {};
+      if (data.type === "lucky-pack:ready") {
+        iframeReadyRef.current = true;
+        postPackStateRef.current();
+      } else if (data.type === "lucky-pack:again") {
+        openComposer();
+      } else if (data.type === "lucky-pack:spread") {
+        const packId = activePackIdRef.current;
+        if (packId) setTornIds((current) => (current.includes(packId) ? current : [...current, packId]));
+      }
+    }
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!iframeReadyRef.current) return;
+    postPackStateRef.current();
+  }, [activeId, cards, activeTorn, activeSkin.color, activePackStatus]);
+
+  function openComposer() {
+    setError("");
+    setComposerOpen(true);
+  }
+
+  function removePack(id) {
+    const remaining = packsRef.current.filter((pack) => pack.id !== id);
+    packsRef.current = remaining;
+    setPacks(remaining);
+    if (activePackIdRef.current === id) {
+      const latest = remaining[remaining.length - 1] || null;
+      storeLuckyDrawSessionId(latest?.id || "");
+      setActiveId(latest?.key || "");
+      if (!latest) setComposerOpen(true);
+      setError("抽卡记录已失效，请重新抽卡。");
+    }
+  }
+
+  function openPack(key) {
+    const pack = packs.find((item) => item.key === key);
+    if (!pack) return;
+    setComposerOpen(false);
+    setError("");
+    if (key === activeId) return;
+    storeLuckyDrawSessionId(pack.id || "");
+    setActiveId(key);
+  }
+
+  function handleReferenceChange(file) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("请上传 JPG、PNG 或 WebP 图片。");
+      return;
+    }
+    setError("");
+    setReferenceFile(file);
+  }
+
+  async function handleAuthAuthenticated(account) {
+    setShowAuthModal(false);
+    const latest = await fetchVisitorState().catch(() => null);
+    const resolved = latest || (visitorState ? { ...visitorState, authenticated: true, account } : null);
+    if (resolved) setVisitorState(resolved);
+    if (pendingAfterAuthRef.current) {
+      pendingAfterAuthRef.current = false;
+      if (resolved?.account?.isRegistered) void submitLuckyDraw();
+    }
+  }
+
+  async function submitLuckyDraw() {
+    if (!referenceFile) {
+      setError("请先上传 1 张照片。");
+      return;
+    }
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setError("");
+    try {
+      let latestVisitorState = visitorState;
+      if (!latestVisitorState) {
+        latestVisitorState = await fetchVisitorState();
+        setVisitorState(latestVisitorState);
+      }
+      if (!latestVisitorState?.authenticated) {
+        if (latestVisitorState?.authorizationUrl) window.location.assign(latestVisitorState.authorizationUrl);
+        else setError("请在微信内打开网页并完成授权后再开始抽卡。");
+        return;
+      }
+      if (!latestVisitorState?.account?.isRegistered) {
+        pendingAfterAuthRef.current = true;
+        setAuthModalWechatFirst(true);
+        setShowAuthModal(true);
+        return;
+      }
+      if (!latestVisitorState?.canGenerate) {
+        setError(latestVisitorState?.contactMessage || DRAW_CARD_EXPERIENCE_CONFIG.clipContactFallback);
+        return;
+      }
+      if (Number(latestVisitorState?.quotaRemaining || 0) < LUCKY_DRAW_STYLE_COUNT) {
+        setError(`本次抽卡需要 ${LUCKY_DRAW_STYLE_COUNT} 币，当前剩余 ${Number(latestVisitorState?.account?.coinBalance || 0)} 币。`);
+        return;
+      }
+
+      const tempKey = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      storeLuckyDrawSessionId("");
+      const nextPacks = [...packsRef.current, { id: "", key: tempKey, status: "pending", payload: null, cards: [] }].slice(-LUCKY_DRAW_HISTORY_LIMIT);
+      packsRef.current = nextPacks;
+      setPacks(nextPacks);
+      setActiveId(tempKey);
+      setComposerOpen(false);
+      setIsSubmitting(false);
+      markLuckyDrawPendingSubmit();
+
+      try {
+        const traceId = createClientTraceId();
+        const preparedReference = await prepareReferenceForUpload({ id: "lucky-draw-reference", file: referenceFile });
+        const formData = new FormData();
+        formData.append("image", preparedReference.file);
+        formData.append("blindBox", "1");
+        formData.append("drawCount", String(LUCKY_DRAW_STYLE_COUNT));
+        const preferenceValue = String(preference || "").trim().slice(0, 60);
+        if (preferenceValue) formData.append("blindBoxPreference", preferenceValue);
+        const response = await fetch("/api/draw-card/sessions", {
+          method: "POST",
+          headers: { "x-draw-trace-id": traceId },
+          body: formData
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const responseError = new Error(payload.message || "创建抽卡任务失败，请稍后再试。");
+          responseError.status = response.status;
+          throw responseError;
+        }
+        const nextSessionId = String(payload?.sessionId || "");
+        if (!nextSessionId) throw new Error("创建抽卡任务失败，请稍后再试。");
+        clearLuckyDrawPendingSubmit();
+        const resolvedPacks = packsRef.current.map((pack) =>
+          pack.key === tempKey ? { ...pack, id: nextSessionId, payload, cards: [], status: "pending" } : pack
+        );
+        packsRef.current = resolvedPacks;
+        setPacks(resolvedPacks);
+        if (activeIdRef.current === tempKey) storeLuckyDrawSessionId(nextSessionId);
+        fetchVisitorState().then(setVisitorState).catch(() => {});
+      } catch (nextError) {
+        const stillActive = activeIdRef.current === tempKey;
+        const failureStatus = Number(nextError?.status || 0);
+        const likelyServerCreated = failureStatus === 0 || failureStatus === 502 || failureStatus === 504;
+        const remaining = packsRef.current.filter((pack) => pack.key !== tempKey);
+        packsRef.current = remaining;
+        setPacks(remaining);
+        fetchVisitorState().then(setVisitorState).catch(() => {});
+        if (stillActive) {
+          const latest = remaining[remaining.length - 1] || null;
+          storeLuckyDrawSessionId(latest?.id || "");
+          setActiveId(latest?.key || "");
+          setComposerOpen(true);
+          setError(
+            likelyServerCreated
+              ? "服务端处理时间较长，结果可能仍在生成，页面会自动同步最新抽卡。"
+              : nextError.message || "创建抽卡任务失败，请稍后再试。"
+          );
+        }
+        if (likelyServerCreated) scheduleRecentRecovery([8000, 20000, 35000, 55000, 80000]);
+        else clearLuckyDrawPendingSubmit();
+      }
+    } catch (nextError) {
+      setError(nextError.message || "创建抽卡任务失败，请稍后再试。");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="draw-card-shell theme-draw-card lucky-draw-studio">
+      <div className="draw-card-ambient draw-card-ambient-a" />
+      <div className="draw-card-ambient draw-card-ambient-b" />
+      <aside className="lucky-draw-sidebar">
+        <button className="lucky-draw-new-button" onClick={openComposer} type="button">
+          <Sparkles size={16} />
+          <span>新建抽卡</span>
+        </button>
+        <div className="lucky-draw-sidebar-heading">历史任务</div>
+        <div className="lucky-draw-task-list">
+          {orderedPacks.map(({ pack, index }) => {
+            const isActive = pack.key === activeId;
+            const packTorn = Boolean(pack.id && tornIds.includes(pack.id));
+            const statusLabel = pack.status === "ready" ? (packTorn ? "已撕开" : "待撕开") : pack.status === "failed" ? "生成失败" : "生成中";
+            const skin = getLuckyDrawPackSkin(pack.id || pack.key);
+            return (
+              <button
+                aria-current={isActive ? "true" : undefined}
+                aria-label={`第 ${index + 1} 包 · ${statusLabel}${isActive ? "（当前）" : ""}`}
+                className={`lucky-draw-task-item is-${pack.status}${isActive ? " is-active" : ""}`}
+                key={pack.key}
+                onClick={() => openPack(pack.key)}
+                title={`第 ${index + 1} 包 · ${statusLabel}`}
+                type="button"
+              >
+                <span className="lucky-draw-task-visual">
+                  {pack.status === "ready" && packTorn && pack.cards.length >= LUCKY_DRAW_STYLE_COUNT ? (
+                    <span aria-hidden="true" className="lucky-draw-stack-thumb">
+                      {pack.cards.slice(0, LUCKY_DRAW_STYLE_COUNT).map((card, cardIndex) => (
+                        <img alt="" key={`${pack.key}-${cardIndex}`} src={card.imageUrl} style={{ "--i": cardIndex }} />
+                      ))}
+                    </span>
+                  ) : (
+                    <span aria-hidden="true" className={`lucky-draw-mini-pack is-${pack.status}`} style={{ "--mini-pack": skin.color }} />
+                  )}
+                </span>
+                <span className="lucky-draw-task-meta">
+                  <strong>第 {index + 1} 包</strong>
+                  <span>{statusLabel}</span>
+                </span>
+              </button>
+            );
+          })}
+          {!orderedPacks.length ? <p className="lucky-draw-sidebar-empty">还没有抽卡任务</p> : null}
+        </div>
+      </aside>
+
+      <section className="lucky-draw-stage">
+        <iframe
+          allow="autoplay"
+          className="lucky-draw-pack-frame"
+          key="standby"
+          onLoad={() => {
+            iframeReadyRef.current = true;
+            postPackStateRef.current();
+          }}
+          ref={iframeRef}
+          src="/foil-pack/index.html"
+          title="抽卡铝箔包"
+        />
+
+        {activePack?.status === "failed" ? (
+          <div className="lucky-draw-failed-overlay">
+            <AlertTriangle size={30} />
+            <h2>本次抽卡没有全部成功</h2>
+            <p className="draw-card-subtitle">{sessionPayload?.message || "部分作品生成失败，失败部分的币会自动退回。"}</p>
+            <div className="draw-card-actions lucky-draw-actions">
+              <button className="draw-card-primary" onClick={openComposer} type="button">重新抽卡</button>
+              <button className="draw-card-secondary" onClick={() => window.location.assign("/tasks")} type="button">查看任务</button>
+            </div>
+          </div>
+        ) : null}
+
+        {composerOpen ? (
+          <div className="lucky-draw-composer-backdrop" onClick={() => setComposerOpen(false)} role="presentation">
+            <section
+              aria-label="新建抽卡"
+              className={`draw-card-upload-panel lucky-draw-panel lucky-draw-composer${referenceFile ? " has-image" : ""}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button aria-label="关闭" className="lucky-draw-composer-close" onClick={() => setComposerOpen(false)} type="button">×</button>
+              <div className="draw-card-upload-row">
+                <label className="draw-card-upload" htmlFor="lucky-draw-input">
+                  {referencePreviewUrl ? (
+                    <img alt="参考图预览" className="draw-card-upload-preview" src={referencePreviewUrl} />
+                  ) : (
+                    <div className="draw-card-upload-empty">
+                      <ImageUp size={22} />
+                      <strong>上传 1 张图片</strong>
+                      <span>支持 JPG、PNG、WebP</span>
+                    </div>
+                  )}
+                  <input
+                    accept="image/png,image/jpeg,image/webp"
+                    id="lucky-draw-input"
+                    onChange={(event) => {
+                      handleReferenceChange(event.target.files?.[0] || null);
+                      event.target.value = "";
+                    }}
+                    type="file"
+                  />
+                </label>
+                <ScanPhotoUpload onFile={handleReferenceChange} />
+              </div>
+
+              <input
+                aria-label="风格偏好"
+                className="draw-card-blind-box-input lucky-draw-preference-input"
+                disabled={isSubmitting}
+                maxLength={60}
+                onChange={(event) => setPreference(event.target.value)}
+                placeholder="填写风格偏好如“萌”、“幽默”等。（可留空）"
+                type="text"
+                value={preference}
+              />
+
+              <div className="draw-card-actions draw-card-home-actions lucky-draw-actions">
+                <button className="draw-card-primary" disabled={!referenceFile || isSubmitting} onClick={submitLuckyDraw} type="button">
+                  {isSubmitting ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
+                  <span>{isSubmitting ? "提交抽卡中" : "开始抽卡"}</span>
+                </button>
+                {referenceFile ? (
+                  <button className="draw-card-secondary" onClick={() => { setReferenceFile(null); setError(""); }} type="button">
+                    <RefreshCw size={18} />
+                    <span>重新选择</span>
+                  </button>
+                ) : null}
+              </div>
+              {error ? <p className="error-note draw-card-inline-error">{error}</p> : null}
+            </section>
+          </div>
+        ) : null}
+      </section>
+
+      {showAuthModal ? (
+        <AuthModal
+          description="登录后即可开始抽卡，首次登录赠送体验币。"
+          wechatFirst={authModalWechatFirst}
+          wechatFirstDescription="抽卡需要登录，点击「确定」后使用微信完成注册并登录，首次注册赠送体验币。"
+          reloadOnLogin={false}
+          onAuthenticated={handleAuthAuthenticated}
+          onClose={() => {
+            pendingAfterAuthRef.current = false;
+            setShowAuthModal(false);
+          }}
+        />
+      ) : null}
+    </main>
+  );
 }
 
 function FridgeMagnetPage() {
@@ -6886,8 +7687,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   const [publishedStyles, setPublishedStyles] = useState([]);
   const [publishedTag, setPublishedTag] = useState("推荐");
   const [activePublishedStyle, setActivePublishedStyle] = useState(null);
-  const [blindBoxMode, setBlindBoxMode] = useState(false);
-  const [blindBoxPreference, setBlindBoxPreference] = useState("");
   const [selectedStyleIds, setSelectedStyleIds] = useState([]);
   const [sameStyleId, setSameStyleId] = useState("");
   const [stylePickerError, setStylePickerError] = useState("");
@@ -7118,8 +7917,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         fileLastModified: referenceFile.lastModified,
         sameStyleId,
         selectedStyleIds,
-        blindBoxMode,
-        blindBoxPreference,
         options
       });
     } catch {
@@ -7233,7 +8030,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
 
   async function openStylePicker(options = {}) {
     if (isGenerationInProgress || isSubmitting || isRestoringSessionReference) return;
-    setBlindBoxMode(false);
     const lockedStyleId = String(options.sameStyleId || "").trim();
     const isSameStyleMode = Boolean(lockedStyleId);
 
@@ -7928,8 +8724,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       if (Array.isArray(pending.selectedStyleIds)) {
         setSelectedStyleIds(pending.selectedStyleIds.map((item) => String(item)).filter(Boolean).slice(0, MAX_PUBLIC_STYLE_SELECTION));
       }
-      setBlindBoxMode(Boolean(pending.blindBoxMode));
-      setBlindBoxPreference(String(pending.blindBoxPreference || ""));
       setReferenceFile(restoredFile);
       setPhase("ready");
       pendingDrawAuthRestoreOptionsRef.current = pending.options || {};
@@ -8166,18 +8960,16 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     }
     if (isSubmitting) return;
     const requestedStyleIds = Array.isArray(options.selectedStyleIds) ? options.selectedStyleIds.filter(Boolean).slice(0, MAX_PUBLIC_STYLE_SELECTION) : [];
-    const isManualSelection = requestedStyleIds.length > 0;
-    const isBlindBox = Boolean(options.blindBox);
     const requestedSubjectType = String(options.subjectType || "").trim();
-    const requestedDrawCount = isBlindBox ? 1 : Math.min(Math.max(Number(options.drawCount) || DEFAULT_PUBLIC_DRAW_COUNT, MIN_PUBLIC_DRAW_COUNT), MAX_PUBLIC_STYLE_SELECTION);
-    const estimatedCost = isManualSelection ? requestedStyleIds.length : isBlindBox ? 1 : isDrawCardExperience ? requestedDrawCount : 1;
+    const requestedDrawCount = Math.min(Math.max(Number(options.drawCount) || DEFAULT_PUBLIC_DRAW_COUNT, MIN_PUBLIC_DRAW_COUNT), MAX_PUBLIC_STYLE_SELECTION);
+    const estimatedCost = requestedStyleIds.length ? requestedStyleIds.length : isDrawCardExperience ? requestedDrawCount : 1;
 
     setIsSubmitting(true);
     setError("");
     setStylePickerError("");
     let enteredTasksView = false;
     try {
-      if (isDrawCardExperience && !isManualSelection && !isBlindBox && !requestedSubjectType) {
+      if (isDrawCardExperience && !requestedStyleIds.length && !requestedSubjectType) {
         setError("请先选择照片主体类型。");
         return;
       }
@@ -8198,13 +8990,13 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       }
       if (!latestVisitorState?.canGenerate) {
         setError(latestVisitorState?.contactMessage || clipContactFallback);
-        if (requestedStyleIds.length || isBlindBox) setStylePickerError(latestVisitorState?.contactMessage || clipContactFallback);
+        if (requestedStyleIds.length) setStylePickerError(latestVisitorState?.contactMessage || clipContactFallback);
         return;
       }
       if (Number(latestVisitorState?.quotaRemaining || 0) < estimatedCost) {
         const message = `本次最多需要 ${estimatedCost} 币，当前剩余 ${Number(latestVisitorState?.account?.coinBalance || 0)} 币。`;
         setError(message);
-        if (requestedStyleIds.length || isBlindBox) setStylePickerError(message);
+        if (requestedStyleIds.length) setStylePickerError(message);
         return;
       }
 
@@ -8214,7 +9006,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
         setGenerationStartedAt(startedAt);
         setPendingAnalysis({
           startedAt,
-          styleName: isBlindBox ? "盲盒" : (lockedSameStyle?.name || lockedSameStyle?.title || "已选风格"),
+          styleName: lockedSameStyle?.name || lockedSameStyle?.title || "已选风格",
           analysisDoneAt: null,
           failed: false,
           errorMessage: ""
@@ -8244,11 +9036,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
       } else if (isDrawCardExperience) {
         formData.append("drawCount", String(requestedDrawCount));
         formData.append("subjectType", requestedSubjectType);
-        if (isBlindBox) {
-          formData.append("blindBox", "1");
-          const blindBoxPreferenceValue = String(options.blindBoxPreference || "").trim().slice(0, 60);
-          if (blindBoxPreferenceValue) formData.append("blindBoxPreference", blindBoxPreferenceValue);
-        }
       }
 
       const response = await fetch(`${apiBase}/sessions`, {
@@ -8283,19 +9070,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  function openBlindBoxStyle() {
-    if (isGenerationInProgress || isSubmitting || isRestoringSessionReference) return;
-    setSameStyleId("");
-    setBlindBoxMode(true);
-    setSelectedStyleIds([]);
-    setBlindBoxPreference("");
-    setPhase("ready");
-    window.scrollTo(0, 0);
-    setError("");
-    setStylePickerError("");
-    setSameStyleNotice("");
   }
 
   async function addToClip(result) {
@@ -8656,6 +9430,9 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   function renderDrawCardPrimaryNav() {
     return (
       <div className="draw-card-style-picker-nav">
+        <button className="draw-card-utility-link" onClick={() => window.location.assign("/lucky-draw")} type="button">
+          <span>抽卡</span>
+        </button>
         <button className="draw-card-utility-link" onClick={() => window.location.assign("/")} type="button">
           <span>主页</span>
         </button>
@@ -8982,7 +9759,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                 )}
                 {subtitle ? <p className="draw-card-subtitle">{subtitle}</p> : null}
                 {isDrawCardExperience ? (
-                  (sameStyleId || blindBoxMode) ? (
+                  sameStyleId ? (
                     <div className="draw-card-style-picker-actions" onClick={(event) => event.stopPropagation()}>
                       {renderDrawCardPrimaryNav()}
                       {renderDrawCardUtilityBar()}
@@ -8991,58 +9768,41 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                 ) : null}
               </div>
 
-              {isDrawCardExperience && (sameStyleId || blindBoxMode) ? (
-                blindBoxMode
-                  ? <p className="draw-card-same-style-name">风格：盲盒</p>
-                  : lockedSameStyle
-                    ? <p className="draw-card-same-style-name">风格：{lockedSameStyle.name || lockedSameStyle.title}</p>
-                    : !isLoadingStylePicker
-                      ? <p className="error-note draw-card-inline-error">该风格不存在或已停用，请重新选择风格。</p>
-                      : null
+              {isDrawCardExperience && sameStyleId ? (
+                lockedSameStyle
+                  ? <p className="draw-card-same-style-name">风格：{lockedSameStyle.name || lockedSameStyle.title}</p>
+                  : !isLoadingStylePicker
+                    ? <p className="error-note draw-card-inline-error">该风格不存在或已停用，请重新选择风格。</p>
+                    : null
               ) : null}
               <section className={`draw-card-upload-panel ${referenceFile ? "has-image" : ""}`}>
-                <label className="draw-card-upload" htmlFor={`${experienceType}-input`}>
-                  {referencePreviewUrl ? (
-                    <img alt={previewAlt} className="draw-card-upload-preview" src={referencePreviewUrl} />
-                  ) : (
-                    <div className="draw-card-upload-empty">
-                      <ImageUp size={22} />
-                      <strong>上传 1 张图片</strong>
-                      <span>支持 JPG、PNG、WebP</span>
-                    </div>
-                  )}
-                  <input
-                    accept="image/png,image/jpeg,image/webp"
-                    id={`${experienceType}-input`}
-                    onChange={(event) => {
-                      handleFileChange(event.target.files?.[0] || null);
-                      event.target.value = "";
-                    }}
-                    type="file"
-                  />
-                </label>
-
-                {blindBoxMode ? (
-                  <input
-                    aria-label="风格偏好"
-                    className="draw-card-blind-box-input"
-                    disabled={isSubmitting}
-                    maxLength={60}
-                    onChange={(event) => setBlindBoxPreference(event.target.value)}
-                    placeholder="填写风格偏好如“萌”、“幽默”等。（可留空）"
-                    type="text"
-                    value={blindBoxPreference}
-                  />
-                ) : null}
+                <div className="draw-card-upload-row">
+                  <label className="draw-card-upload" htmlFor={`${experienceType}-input`}>
+                    {referencePreviewUrl ? (
+                      <img alt={previewAlt} className="draw-card-upload-preview" src={referencePreviewUrl} />
+                    ) : (
+                      <div className="draw-card-upload-empty">
+                        <ImageUp size={22} />
+                        <strong>上传 1 张图片</strong>
+                        <span>支持 JPG、PNG、WebP</span>
+                      </div>
+                    )}
+                    <input
+                      accept="image/png,image/jpeg,image/webp"
+                      id={`${experienceType}-input`}
+                      onChange={(event) => {
+                        handleFileChange(event.target.files?.[0] || null);
+                        event.target.value = "";
+                      }}
+                      type="file"
+                    />
+                  </label>
+                  <ScanPhotoUpload onFile={handleFileChange} />
+                </div>
 
                 <div className={`draw-card-actions${isDrawCardExperience ? " draw-card-home-actions" : ""}`}>
                   {isDrawCardExperience ? (
-                    blindBoxMode ? (
-                      <button className="draw-card-primary" disabled={!referenceFile || isSubmitting} onClick={() => startDrawCard({ blindBox: true, blindBoxPreference })} type="button">
-                        {isSubmitting ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
-                        <span>{isSubmitting ? "生成中" : "开始生成"}</span>
-                      </button>
-                    ) : sameStyleId ? (
+                    sameStyleId ? (
                       <button className="draw-card-primary" disabled={!canStartSameStyleDraw} onClick={() => startDrawCard({ selectedStyleIds })} type="button">
                         {isSubmitting ? <LoaderCircle className="spin" size={18} /> : <Sparkles size={18} />}
                         <span>{isSubmitting ? "生成中" : "开始生成"}</span>
@@ -9114,11 +9874,11 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
               </div>
               <div className="draw-card-publication-grid">
                 {publishedTag === "推荐" && !sameStyleId ? (
-                  <button className="draw-card-publication-card draw-card-blind-box-card" disabled={isSubmitting} onClick={openBlindBoxStyle} type="button">
+                  <button className="draw-card-publication-card draw-card-blind-box-card" onClick={() => window.location.assign("/lucky-draw")} type="button">
                     <div className="draw-card-publication-effect draw-card-blind-box-effect">
                       <span aria-hidden="true">?</span>
                     </div>
-                    <strong>盲盒</strong>
+                    <strong>抽卡</strong>
                   </button>
                 ) : null}
                 {publicStyleItems.map((item) => (

@@ -243,9 +243,11 @@ const DEFAULT_SUBJECT_CLASSIFIER_MODEL = "gpt-5.6-luna";
 const DEFAULT_SUBJECT_CLASSIFIER_BASE_URL = "https://api.openai.com/v1";
 const SUBJECT_CLASSIFIER_TIMEOUT_MS = 30000;
 const SUBJECT_CLASSIFIER_CONFIDENCE_THRESHOLD = 0.55;
-const BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS = 45000;
+const BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS = Math.min(120000, Math.max(5000, Number(process.env.BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS) || 30000));
 const BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS = 200;
-const BLIND_BOX_TOP_STYLE_LIMIT = 3;
+const LUCKY_DRAW_STYLE_COUNT = 5;
+const BLIND_BOX_TOP_STYLE_LIMIT = LUCKY_DRAW_STYLE_COUNT;
+const BLIND_BOX_RANKED_STYLE_LIMIT = LUCKY_DRAW_STYLE_COUNT * 2 + 2;
 const BLIND_BOX_PREFERENCE_MAX_LENGTH = 60;
 const DRAW_CARD_MIN_STYLE_COUNT = 1;
 const DRAW_CARD_MAX_STYLE_COUNT = 6;
@@ -685,6 +687,15 @@ const upload = multer({
     cb(ok ? null : new Error("UNSUPPORTED_IMAGE_TYPE"), ok);
   }
 });
+const scanUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 12 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const ok = allowed.has(file.mimetype);
+    cb(ok ? null : new Error("UNSUPPORTED_IMAGE_TYPE"), ok);
+  }
+});
 const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 },
@@ -939,22 +950,48 @@ function normalizeDrawCardEnabled(value, fallback = true) {
   return Boolean(fallback);
 }
 
+function readConfiguredVisionProvider(id) {
+  const key = providerEnvKey(id);
+  const apiKey = process.env[`VISION_API_${key}_KEY`];
+  const baseUrl = normalizeApiProviderBaseUrl(process.env[`VISION_API_${key}_BASE_URL`]);
+  if (!isUsableApiKey(apiKey) || !baseUrl) return null;
+
+  return {
+    id,
+    name: process.env[`VISION_API_${key}_NAME`] || id,
+    apiKey,
+    baseUrl,
+    model: String(process.env[`VISION_API_${key}_MODEL`] || "").trim() || DEFAULT_SUBJECT_CLASSIFIER_MODEL
+  };
+}
+
 function getConfiguredSubjectClassifierIds() {
-  return getImageProviders()
+  const imageIds = getImageProviders()
     .map((provider) => provider.id)
     .filter((id, index, list) => list.indexOf(id) === index);
+  const configuredVisionIds = String(process.env.VISION_API_PROVIDERS || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (!configuredVisionIds.length) return imageIds;
+
+  const validIds = Array.from(new Set(configuredVisionIds)).filter(
+    (id) => imageIds.includes(id) || Boolean(readConfiguredVisionProvider(id))
+  );
+  return validIds.length ? validIds : imageIds;
 }
 
 function readConfiguredSubjectClassifier(id) {
   const provider = getImageProviders().find((item) => item.id === id);
-  if (!provider) return null;
+  const visionProvider = readConfiguredVisionProvider(id);
+  if (!provider && !visionProvider) return null;
 
   return {
     id,
-    name: provider.name,
-    apiKey: provider.apiKey,
-    baseUrl: provider.baseUrl,
-    model: provider.visionModel || DEFAULT_SUBJECT_CLASSIFIER_MODEL
+    name: provider?.name || visionProvider?.name || id,
+    apiKey: visionProvider?.apiKey || provider.apiKey,
+    baseUrl: visionProvider?.baseUrl || provider.baseUrl,
+    model: visionProvider?.model || provider.visionModel || DEFAULT_SUBJECT_CLASSIFIER_MODEL
   };
 }
 
@@ -1206,24 +1243,33 @@ function buildBlindBoxStyleCatalog(styles) {
     .filter((item) => item.id);
 }
 
-function buildBlindBoxSelectionPrompt(catalog, preference = "") {
+function buildBlindBoxSelectionPrompt(catalog, preference = "", recentStyleTitles = []) {
+  const recentTitles = (Array.isArray(recentStyleTitles) ? recentStyleTitles : []).filter(Boolean);
   const lines = [
     "你是 AI 小画的风格匹配助手。",
     "请先分析这张照片：主体类型（person/pet/mixed/other）、人数、年龄段、场景、氛围、主色调和可用的识别特征。",
     "然后阅读下方候选风格列表，结合每个风格的标题、标签、适用主体和提示词摘要，判断哪些风格最适合这张照片。",
     "只返回 JSON，不要输出其他内容：",
-    '{"subject":"pet","confidence":0.9,"rankedStyleIds":["风格id1","风格id2","风格id3"],"reason":"一句话理由"}',
+    `{"subject":"pet","confidence":0.9,"rankedStyleIds":["风格id1","风格id2","风格id3","风格id4","风格id5"],"reason":"一句话理由"}`,
     "规则：",
     "1. 只能从候选列表中选择 id，禁止编造。",
-    "2. rankedStyleIds 按匹配度从高到低排列，最多 3 个。",
-    "3. 优先选择 subjectType 与照片主体兼容的风格：人物照片避开只适用于宠物的风格，宠物照片避开只适用于人物的风格，通用风格可自由选择。",
-    "4. 同时考虑场景、氛围、色调和人物/宠物特征与风格提示词的契合度。",
-    "5. 如果照片主体无法判断，返回 unknown，但仍需从候选中给出最多 3 个风格。"
+    `2. rankedStyleIds 按匹配度从高到低排列，最多 ${BLIND_BOX_RANKED_STYLE_LIMIT} 个，且每个 id 不能重复；可以多给几个备选，方便后续从中挑出差异明显的 ${BLIND_BOX_TOP_STYLE_LIMIT} 个。`,
+    `3. 优先选择 subjectType 与照片主体兼容的风格：人物照片避开只适用于宠物的风格，宠物照片避开只适用于人物的风格，通用风格可自由选择。`,
+    `4. 候选之间要尽量拉开差异：最终从候选中挑出的 ${BLIND_BOX_TOP_STYLE_LIMIT} 种风格，在画种/媒介、视觉语言、色调氛围、构图形式或主题场景上应尽量不同；避免同时推荐同一画种或同一系列（例如不要同时选两种油画、两种水彩、两种蜡笔、两种像素/胶片/卡通/漫画风格）。`,
+    "5. 同时考虑场景、氛围、色调和人物/宠物特征与风格提示词的契合度。",
+    "6. 如果照片主体是人物或宠物，禁止选择以美食、餐桌、菜品、食物、饮品等为唯一或主要内容对象的风格（例如美食摄影、美食日志），这类风格只适合食物照片。",
+    `7. 如果照片主体无法判断，返回 unknown，但仍需从候选中给出最多 ${BLIND_BOX_RANKED_STYLE_LIMIT} 个不同风格。`
   ];
-  if (preference) {
+  if (recentTitles.length) {
     lines.push(
-      `6. 用户偏好关键词：${preference}。`,
-      "7. 在保证照片主体适配的前提下，优先满足用户偏好关键词；如果偏好与照片内容明显冲突，以照片内容为准，并在 reason 中简短说明。"
+      `8. 最近几次抽卡已经出现过这些风格：${recentTitles.join("、")}。它们通常适配面很广，请优先选择其他同样合适、但最近没有出现过的风格，避免连续重复同一批通用风格。`
+    );
+  }
+  if (preference) {
+    const offset = recentTitles.length ? 9 : 8;
+    lines.push(
+      `${offset}. 用户偏好关键词：${preference}。`,
+      `${offset + 1}. 在保证照片主体适配的前提下，优先满足用户偏好关键词；如果偏好与照片内容明显冲突，以照片内容为准，并在 reason 中简短说明。`
     );
   }
   lines.push("", "候选风格列表：", JSON.stringify(catalog));
@@ -1245,7 +1291,7 @@ function parseBlindBoxSelectionResult(text, allowedStyleIds) {
     const rankedStyleIds = rawIds
       .map((value) => String(value || "").trim())
       .filter((id, index, list) => id && allowedStyleIds.has(id) && list.indexOf(id) === index)
-      .slice(0, BLIND_BOX_TOP_STYLE_LIMIT);
+      .slice(0, BLIND_BOX_RANKED_STYLE_LIMIT);
 
     return {
       subject: normalizeDetectedSubject(parsed?.subject),
@@ -1258,12 +1304,158 @@ function parseBlindBoxSelectionResult(text, allowedStyleIds) {
   }
 }
 
+const FOOD_ONLY_STYLE_TITLE_PATTERN = /(美食|餐桌|菜品|菜谱|食谱|料理|甜品|烘焙|饮品|咖啡|便当|小吃|火锅|烧烤)/;
+const FOOD_ONLY_STYLE_PROMPT_PATTERN = /(日常餐桌照片|餐桌随手拍|餐桌照片|餐厅美食|菜品随拍|菜品拍照|食谱|菜谱|菜单摄影|食品静物|食物静物)/;
+
+// 以美食/餐桌为唯一内容的风格不适合人物或宠物照片，抽卡候选和 AI 排名都要过滤掉。
+function isFoodOnlyStyle(style) {
+  const title = String(style?.title || "").trim();
+  const tags = normalizeTags(style?.tags).join(" ");
+  const labelText = `${title} ${tags}`;
+  if (FOOD_ONLY_STYLE_TITLE_PATTERN.test(labelText) && !/(人物|人像|肖像|自拍|写真|亲子|母子|父女|情侣|宠物)/.test(labelText)) return true;
+  const promptHead = String(style?.prompt || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  return FOOD_ONLY_STYLE_PROMPT_PATTERN.test(promptHead) && !/(人物|人像|肖像|自拍|写真|亲子|母子|父女|情侣|宠物)/.test(promptHead);
+}
+
+function isStyleCompatibleForBlindBox(style, subject) {
+  if (!supportsDetectedSubject(style, subject)) return false;
+  if (subject === SUBJECT_PERSON || subject === SUBJECT_PET || subject === SUBJECT_MIXED) {
+    return !isFoodOnlyStyle(style);
+  }
+  return true;
+}
+
+const STYLE_DIVERSITY_MEDIUM_PATTERN = /油画|水彩|水粉|丙烯|蜡笔|炭笔|素描|线稿|水墨|版画|木刻|丝网|剪纸|折纸|纸雕|拼贴|粘土|黏土|毛毡|刺绣|像素|胶片|拍立得|宝丽来|波普|涂鸦|漫画|卡通|动画|表情包|写实|厚涂|低多边形|3D|马克笔|圆珠笔|钢笔|简笔|橡皮章|图章|积木|乐高|皮影/g;
+
+function collectStyleMediumTokens(style) {
+  const text = `${String(style?.title || "")} ${normalizeTags(style?.tags).join(" ")}`;
+  return new Set(text.match(STYLE_DIVERSITY_MEDIUM_PATTERN) || []);
+}
+
+function collectTextBigrams(text) {
+  const normalized = String(text || "").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+  const bigrams = new Set();
+  for (let index = 0; index < normalized.length - 1; index += 1) {
+    bigrams.add(normalized.slice(index, index + 2));
+  }
+  return bigrams;
+}
+
+function calculateSetJaccard(left, right) {
+  if (!left.size || !right.size) return 0;
+  let intersection = 0;
+  for (const value of left) {
+    if (right.has(value)) intersection += 1;
+  }
+  return intersection / (left.size + right.size - intersection);
+}
+
+function areStylesTooSimilar(left, right) {
+  if (!left || !right) return false;
+  if (String(left.id || "") === String(right.id || "")) return true;
+  const leftMediums = collectStyleMediumTokens(left);
+  const rightMediums = collectStyleMediumTokens(right);
+  for (const medium of leftMediums) {
+    if (rightMediums.has(medium)) return true;
+  }
+  if (calculateSetJaccard(collectTextBigrams(left.title), collectTextBigrams(right.title)) >= 0.33) return true;
+  return calculateSetJaccard(
+    collectTextBigrams(String(left.prompt || "").slice(0, 260)),
+    collectTextBigrams(String(right.prompt || "").slice(0, 260))
+  ) >= 0.6;
+}
+
+function pickBlindBoxStyles(candidates, initialStyles, subject, recentStyleIds = new Set()) {
+  const recentIds = recentStyleIds instanceof Set
+    ? recentStyleIds
+    : new Set((Array.isArray(recentStyleIds) ? recentStyleIds : []).map((id) => String(id || "")).filter(Boolean));
+  const selected = [];
+  const selectedIds = new Set();
+  const skippedSimilarIds = new Set();
+  const isSimilarToSelected = (style) => selected.some((picked) => areStylesTooSimilar(style, picked));
+  const addSelected = (style) => {
+    const id = String(style?.id || "");
+    if (!id || selectedIds.has(id)) return false;
+    selectedIds.add(id);
+    selected.push(style);
+    return true;
+  };
+  const takeWeightedDiverse = (pool) => {
+    const available = pool.filter((style) => {
+      const id = String(style?.id || "");
+      return id && !selectedIds.has(id) && !skippedSimilarIds.has(id);
+    });
+    while (available.length && selected.length < LUCKY_DRAW_STYLE_COUNT) {
+      const [picked] = sampleWeightedStyles(available, 1);
+      if (!picked) break;
+      const pickedId = String(picked?.id || "");
+      const index = available.findIndex((style) => String(style?.id || "") === pickedId);
+      if (index >= 0) available.splice(index, 1);
+      if (!pickedId || selectedIds.has(pickedId) || skippedSimilarIds.has(pickedId)) continue;
+      if (isSimilarToSelected(picked)) {
+        skippedSimilarIds.add(pickedId);
+        continue;
+      }
+      addSelected(picked);
+    }
+  };
+
+  const compatibleInitial = (Array.isArray(initialStyles) ? initialStyles : []).filter((style) => {
+    const id = String(style?.id || "");
+    return id && isStyleCompatibleForBlindBox(style, subject);
+  });
+  const orderedInitial = [
+    ...compatibleInitial.filter((style) => !recentIds.has(String(style.id))),
+    ...compatibleInitial.filter((style) => recentIds.has(String(style.id)))
+  ];
+  for (const style of orderedInitial) {
+    if (selected.length >= LUCKY_DRAW_STYLE_COUNT) break;
+    if (selectedIds.has(String(style.id))) continue;
+    if (isSimilarToSelected(style)) continue;
+    addSelected(style);
+  }
+  if (selected.length >= LUCKY_DRAW_STYLE_COUNT) return selected.slice(0, LUCKY_DRAW_STYLE_COUNT);
+
+  const remaining = candidates.filter((style) => !selectedIds.has(String(style?.id || "")));
+  const compatible = remaining.filter((style) => isStyleCompatibleForBlindBox(style, subject));
+  // 优先补足最近没出现过的兼容风格，并尽量与已选风格拉开差异；不足时才逐步放宽限制。
+  const freshCompatible = compatible.filter((style) => !recentIds.has(String(style.id)));
+  const recentCompatible = compatible.filter((style) => recentIds.has(String(style.id)));
+  takeWeightedDiverse(freshCompatible);
+  takeWeightedDiverse(recentCompatible);
+  if (selected.length < LUCKY_DRAW_STYLE_COUNT) {
+    const deferredFresh = freshCompatible.filter((style) => !selectedIds.has(String(style.id)));
+    for (const style of sampleWeightedStyles(deferredFresh, LUCKY_DRAW_STYLE_COUNT - selected.length)) {
+      addSelected(style);
+    }
+  }
+  if (selected.length < LUCKY_DRAW_STYLE_COUNT) {
+    const deferredRecent = recentCompatible.filter((style) => !selectedIds.has(String(style.id)));
+    for (const style of sampleWeightedStyles(deferredRecent, LUCKY_DRAW_STYLE_COUNT - selected.length)) {
+      addSelected(style);
+    }
+  }
+  if (selected.length < LUCKY_DRAW_STYLE_COUNT) {
+    const rest = candidates.filter((style) => !selectedIds.has(String(style?.id || "")));
+    for (const style of sampleWeightedStyles(rest, LUCKY_DRAW_STYLE_COUNT - selected.length)) {
+      addSelected(style);
+    }
+  }
+  return selected.slice(0, LUCKY_DRAW_STYLE_COUNT);
+}
+
 async function selectBlindBoxStyle(file, styles, options = {}) {
   const candidates = (Array.isArray(styles) ? styles : []).filter((style) => style?.id);
   const allowedStyleIds = new Set(candidates.map((style) => String(style.id)));
-  const fallbackStyle = sampleWeightedStyles(candidates, 1)[0] || null;
+  const recentStyleIds = new Set(
+    (Array.isArray(options?.recentStyleIds) ? options.recentStyleIds : [])
+      .map((id) => String(id || "").trim())
+      .filter((id) => id && allowedStyleIds.has(id))
+  );
+  const fallbackStyles = pickBlindBoxStyles(candidates, [], SUBJECT_UNKNOWN, recentStyleIds);
   const fallbackResult = {
-    style: fallbackStyle,
+    style: fallbackStyles[0] || null,
+    styles: fallbackStyles,
     subject: SUBJECT_UNKNOWN,
     confidence: null,
     providerId: "",
@@ -1285,7 +1477,11 @@ async function selectBlindBoxStyle(file, styles, options = {}) {
   const traceId = String(options?.traceId || "").trim();
   const preference = normalizeBlindBoxPreference(options?.preference);
   const base64Image = Buffer.from(file.buffer).toString("base64");
-  const prompt = buildBlindBoxSelectionPrompt(buildBlindBoxStyleCatalog(candidates), preference);
+  const recentStyleTitles = candidates
+    .filter((style) => recentStyleIds.has(String(style.id)))
+    .map((style) => String(style.title || "").trim())
+    .filter(Boolean);
+  const prompt = buildBlindBoxSelectionPrompt(buildBlindBoxStyleCatalog(candidates), preference, recentStyleTitles);
 
   for (const classifier of classifiers) {
     const controller = new AbortController();
@@ -1328,9 +1524,11 @@ async function selectBlindBoxStyle(file, styles, options = {}) {
       if (!parsed.rankedStyleIds.length) throw new Error("empty_style_selection");
 
       const styleMap = new Map(candidates.map((style) => [String(style.id), style]));
-      const chosenStyleId = parsed.rankedStyleIds[Math.floor(Math.random() * parsed.rankedStyleIds.length)];
+      const rankedStyles = parsed.rankedStyleIds.map((styleId) => styleMap.get(styleId)).filter(Boolean);
+      const chosenStyles = pickBlindBoxStyles(candidates, rankedStyles, parsed.subject, recentStyleIds);
       const result = {
-        style: styleMap.get(chosenStyleId) || fallbackStyle,
+        style: chosenStyles[0] || fallbackStyles[0] || null,
+        styles: chosenStyles,
         subject: parsed.subject,
         confidence: parsed.confidence,
         providerId: classifier.id,
@@ -1351,7 +1549,9 @@ async function selectBlindBoxStyle(file, styles, options = {}) {
         confidence: result.confidence,
         candidateCount: candidates.length,
         rankedStyleIds: result.rankedStyleIds,
-        chosenStyleId: String(result.style?.id || ""),
+        chosenStyleIds: chosenStyles.map((style) => String(style.id)),
+        recentStyleIds: Array.from(recentStyleIds),
+        reason: result.reason,
         preference,
         selectionMs: result.durationMs
       });
@@ -3043,6 +3243,163 @@ app.get("/api/public/draw-card-styles", async (_req, res) => {
     console.error(error);
     res.status(500).json({ message: "读取抽卡风格失败，请稍后再试。" });
   }
+});
+
+// 扫码上传：电脑端生成一次性短效二维码，手机端扫码上传照片后由电脑端取走，
+// 全程不要求手机端注册登录；照片仅保存在内存中，过期或取走后立即释放。
+const SCAN_UPLOAD_SESSION_TTL_MS = 10 * 60 * 1000;
+const SCAN_UPLOAD_MAX_SESSIONS = 200;
+const SCAN_UPLOAD_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+const scanUploadSessions = new Map();
+
+function pruneScanUploadSessions() {
+  const now = Date.now();
+  for (const [token, session] of scanUploadSessions) {
+    if (!session || session.expiresAt <= now) scanUploadSessions.delete(token);
+  }
+}
+
+function normalizeScanUploadToken(value) {
+  const token = String(value || "").trim();
+  return /^[A-Za-z0-9_-]{16,64}$/.test(token) ? token : "";
+}
+
+function getScanUploadSession(value) {
+  pruneScanUploadSessions();
+  const token = normalizeScanUploadToken(value);
+  if (!token) return null;
+  return scanUploadSessions.get(token) || null;
+}
+
+function toScanUploadSessionPayload(session) {
+  if (!session) return null;
+  const now = Date.now();
+  if (session.expiresAt <= now) {
+    return { token: session.token, status: "expired", expiresAt: new Date(session.expiresAt).toISOString() };
+  }
+  if (session.buffer) {
+    return {
+      token: session.token,
+      status: "uploaded",
+      expiresAt: new Date(session.expiresAt).toISOString(),
+      file: {
+        name: session.fileName,
+        size: session.size,
+        mimeType: session.mimeType
+      }
+    };
+  }
+  return { token: session.token, status: "pending", expiresAt: new Date(session.expiresAt).toISOString() };
+}
+
+app.post("/api/scan-upload/sessions", (_req, res) => {
+  pruneScanUploadSessions();
+  while (scanUploadSessions.size >= SCAN_UPLOAD_MAX_SESSIONS) {
+    const oldestToken = scanUploadSessions.keys().next().value;
+    if (!oldestToken) break;
+    scanUploadSessions.delete(oldestToken);
+  }
+  const now = Date.now();
+  const token = randomBytes(18).toString("base64url");
+  const session = {
+    token,
+    createdAt: now,
+    expiresAt: now + SCAN_UPLOAD_SESSION_TTL_MS,
+    buffer: null,
+    fileName: "",
+    mimeType: "",
+    size: 0,
+    uploadedAt: 0
+  };
+  scanUploadSessions.set(token, session);
+  res.status(201).json({ token, expiresAt: new Date(session.expiresAt).toISOString() });
+});
+
+app.get("/api/scan-upload/sessions/:token", (req, res) => {
+  const session = getScanUploadSession(req.params.token);
+  if (!session) {
+    return res.status(404).json({ message: "上传二维码已失效，请在电脑端重新生成。" });
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.json(toScanUploadSessionPayload(session));
+});
+
+function pruneUploadedScanSessionsToFit(nextBytes) {
+  let total = 0;
+  const uploaded = [];
+  for (const [token, session] of scanUploadSessions) {
+    if (session?.buffer) {
+      total += session.buffer.length;
+      uploaded.push([token, session]);
+    }
+  }
+  while (uploaded.length && total + nextBytes > SCAN_UPLOAD_MAX_TOTAL_BYTES) {
+    const [token, session] = uploaded.shift();
+    total -= session.buffer.length;
+    scanUploadSessions.delete(token);
+  }
+}
+
+app.post(
+  "/api/scan-upload/sessions/:token/file",
+  (req, res, next) => {
+    scanUpload.single("image")(req, res, (error) => {
+      if (!error) return next();
+      if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({ message: "图片太大，请上传不超过 12MB 的照片。" });
+      }
+      if (error.message === "UNSUPPORTED_IMAGE_TYPE") {
+        return res.status(400).json({ message: "仅支持 JPG、PNG、WebP 照片。" });
+      }
+      return next(error);
+    });
+  },
+  (req, res) => {
+    const session = getScanUploadSession(req.params.token);
+    if (!session) {
+      return res.status(404).json({ message: "上传二维码已失效，请在电脑端重新生成。" });
+    }
+    if (session.expiresAt <= Date.now()) {
+      return res.status(410).json({ message: "上传二维码已过期，请在电脑端重新生成。" });
+    }
+    if (session.buffer) {
+      return res.status(409).json({ message: "这张照片已经上传过了，请回到电脑端查看。" });
+    }
+    if (!req.file) {
+      return res.status(400).json({ message: "请选择一张照片。" });
+    }
+    if (!/^image\/(?:jpeg|png|webp)$/i.test(String(req.file.mimetype || ""))) {
+      return res.status(400).json({ message: "仅支持 JPG、PNG、WebP 照片。" });
+    }
+    pruneUploadedScanSessionsToFit(req.file.buffer.length);
+    session.buffer = req.file.buffer;
+    session.fileName = String(req.file.originalname || "phone-photo.jpg").slice(0, 160);
+    session.mimeType = req.file.mimetype;
+    session.size = req.file.size;
+    session.uploadedAt = Date.now();
+    res.json({ ok: true, file: { name: session.fileName, size: session.size, mimeType: session.mimeType } });
+  }
+);
+
+app.get("/api/scan-upload/sessions/:token/file", (req, res) => {
+  const session = getScanUploadSession(req.params.token);
+  if (!session || !session.buffer) {
+    return res.status(404).json({ message: "照片不存在或二维码已失效。" });
+  }
+  if (session.expiresAt <= Date.now()) {
+    return res.status(410).json({ message: "上传二维码已过期，请在电脑端重新生成。" });
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.type(session.mimeType);
+  res.setHeader("Content-Disposition", 'inline; filename="phone-photo"');
+  res.send(session.buffer);
+});
+
+app.delete("/api/scan-upload/sessions/:token", (req, res) => {
+  const token = normalizeScanUploadToken(req.params.token);
+  if (token) scanUploadSessions.delete(token);
+  res.json({ ok: true });
 });
 
 app.post("/api/public/merchant-source/claim", async (req, res) => {
@@ -4842,7 +5199,7 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
     const clientMetrics = parseDrawCardClientMetrics(req.body);
     const selectedStyleIds = config.experienceType === "draw-card" ? parseSelectedStyleIds(req.body?.selectedStyleIds) : [];
     const blindBox = config.experienceType === "draw-card" && selectedStyleIds.length === 0 && normalizeDrawCardEnabled(req.body?.blindBox, false);
-    const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(blindBox ? 1 : req.body?.drawCount) : 1;
+    const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(blindBox ? LUCKY_DRAW_STYLE_COUNT : req.body?.drawCount) : 1;
     const requestedSubjectType = config.experienceType === "draw-card" ? normalizeUserSelectedSubject(req.body?.subjectType) : "";
     const blindBoxPreference = blindBox ? normalizeBlindBoxPreference(req.body?.blindBoxPreference) : "";
     if (config.experienceType === "draw-card" && !blindBox && selectedStyleIds.length === 0 && !requestedSubjectType) {
@@ -4881,6 +5238,7 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
     }
     await enforceVisitorRunningJobLimit(visitor.visitorId, config);
 
+    const recentBlindBoxStyleIds = blindBox ? await collectRecentDrawCardStyleIds(req.webAccount) : [];
     const session = await createDrawCardSession(req.file, visitor, {
       experienceType: config.experienceType,
       traceId: req.drawCardTraceId,
@@ -4891,7 +5249,8 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
       requestedSubjectType,
       blindBox,
       blindBoxPreference,
-      accountId: req.webAccount.id
+      accountId: req.webAccount.id,
+      recentBlindBoxStyleIds
     });
     res.status(202).json(toPublicDrawCardSession(session));
   } catch (error) {
@@ -8412,6 +8771,32 @@ app.get("/generated-images/:filename", async (req, res, next) => {
 
     res.type(mimeForExtension(path.extname(file).toLowerCase()) || "application/octet-stream");
     res.sendFile(file);
+  } catch (error) {
+    next(error);
+  }
+});
+app.get("/draw-card-previews/:filename", async (req, res, next) => {
+  try {
+    const filename = path.basename(String(req.params.filename || ""));
+    const match = /^([a-f0-9-]{36})\.webp$/i.exec(filename);
+    if (!match || !isSafeImageJobId(match[1])) throw createHttpError(404, "图片不存在。");
+    const jobId = match[1];
+    const cachedPath = path.join(generatedPreviewRoot, `${jobId}-card.webp`);
+    if (!(await fileExists(cachedPath))) {
+      const job = await readImageJob(jobId);
+      if (!job || String(job.experienceType || "") !== "draw-card") throw createHttpError(404, "图片不存在。");
+      const sourceUrl = String(job.result?.imageUrl || "");
+      if (!sourceUrl.startsWith("/generated-images/")) throw createHttpError(404, "图片不存在。");
+      const sourcePath = path.join(generatedImageRoot, path.basename(sourceUrl));
+      if (path.dirname(sourcePath) !== generatedImageRoot || !(await fileExists(sourcePath))) {
+        throw createHttpError(404, "图片不存在。");
+      }
+      const preview = await createPublicPreview(jobId, await readFile(sourcePath), { variant: "card" });
+      if (!preview) throw createHttpError(500, "预览图生成失败。");
+    }
+    res.type("image/webp");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.sendFile(cachedPath);
   } catch (error) {
     next(error);
   }
@@ -14390,7 +14775,7 @@ async function consumeVisitorQuotaForDrawCardSession(visitorId, sessionId, cost)
 
 async function estimateDrawCardQuotaCost(options = {}) {
   if (normalizePublicExperienceType(options?.experienceType) !== "draw-card") return 1;
-  if (options?.blindBox) return 1;
+  if (options?.blindBox) return LUCKY_DRAW_STYLE_COUNT;
   const selectedCount = parseSelectedStyleIds(options?.selectedStyleIds).length;
   if (selectedCount > 0) return normalizeDrawCardCount(selectedCount, DRAW_CARD_MIN_STYLE_COUNT);
   return normalizeDrawCardCount(options?.requestedDrawCount);
@@ -14809,7 +15194,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
   const [groups, styles] = await Promise.all([readStyleGroups(), readStyles()]);
   const requestedStyleIds = config.experienceType === "draw-card" ? parseSelectedStyleIds(options?.selectedStyleIds) : [];
   const blindBox = config.experienceType === "draw-card" && requestedStyleIds.length === 0 && Boolean(options?.blindBox);
-  const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(blindBox ? 1 : options?.requestedDrawCount) : 1;
+  const requestedDrawCount = config.experienceType === "draw-card" ? normalizeDrawCardCount(blindBox ? LUCKY_DRAW_STYLE_COUNT : options?.requestedDrawCount) : 1;
   const requestedSubjectType = config.experienceType === "draw-card" ? normalizeUserSelectedSubject(options?.requestedSubjectType) : "";
   const blindBoxPreference = blindBox ? normalizeBlindBoxPreference(options?.blindBoxPreference) : "";
   if (requestedStyleIds.length > DRAW_CARD_MAX_STYLE_COUNT) {
@@ -14894,11 +15279,18 @@ async function createDrawCardSession(file, visitor, options = {}) {
         ? selectStylesForUserSubject(sourceStyles, requestedSubjectType)
         : selectStylesForDetectedSubject(sourceStyles, subjectClassification.subject);
   const drawCardEligibleStyles = usesAllStylesForExperience ? filterDrawCardEligibleStyles(matchedStyles) : matchedStyles;
+  if (blindBox && drawCardEligibleStyles.length < LUCKY_DRAW_STYLE_COUNT) {
+    const error = new Error("Not enough draw card styles for lucky draw");
+    error.status = 503;
+    error.publicMessage = "当前可用风格不足 5 种，请稍后再试。";
+    throw error;
+  }
   const blindBoxSelection = blindBox
     ? await selectBlindBoxStyle(file, drawCardEligibleStyles, {
         traceId,
         providerId: options?.subjectClassifierProviderId,
-        preference: blindBoxPreference
+        preference: blindBoxPreference,
+        recentStyleIds: options?.recentBlindBoxStyleIds || []
       })
     : null;
   if (blindBoxSelection) {
@@ -14913,7 +15305,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
     };
   }
   const selectedStyles = blindBox
-    ? (blindBoxSelection?.style ? [blindBoxSelection.style] : sampleWeightedStyles(drawCardEligibleStyles, 1))
+    ? (blindBoxSelection?.styles?.length ? blindBoxSelection.styles.slice(0, LUCKY_DRAW_STYLE_COUNT) : sampleWeightedStyles(drawCardEligibleStyles, LUCKY_DRAW_STYLE_COUNT))
     : usesManualSelectedStyles
       ? sourceStyles
       : usesAllStylesForExperience
@@ -14977,6 +15369,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
     blindBox,
     blindBoxPreference,
     blindBoxRankedStyleIds: blindBoxSelection?.rankedStyleIds || [],
+    blindBoxReason: blindBoxSelection?.reason || "",
     blindBoxFallback: Boolean(blindBoxSelection?.fallbackUsed),
     originalStyleCount,
     matchedStyleCount,
@@ -15152,6 +15545,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
           blindBox,
           blindBoxPreference,
           blindBoxRankedStyleIds: blindBoxSelection?.rankedStyleIds || [],
+          blindBoxReason: blindBoxSelection?.reason || "",
           blindBoxFallback: Boolean(blindBoxSelection?.fallbackUsed),
           originalStyleCount,
           matchedStyleCount,
@@ -15185,6 +15579,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
       blindBox,
       blindBoxPreference,
       blindBoxRankedStyleIds: blindBoxSelection?.rankedStyleIds || [],
+      blindBoxReason: blindBoxSelection?.reason || "",
       blindBoxFallback: Boolean(blindBoxSelection?.fallbackUsed),
       originalStyleCount,
       matchedStyleCount,
@@ -15281,6 +15676,29 @@ async function readLatestAccountDrawCardSession(account, visitorId, experienceTy
   if (!latest) return null;
   if (!["queued", "running", "succeeded", "partial"].includes(String(latest.status || ""))) return null;
   return latest;
+}
+
+async function collectRecentDrawCardStyleIds(account, { sessionsLimit = 3, days = 7 } = {}) {
+  if (!account?.id) return [];
+  const cutoffAt = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+  const sessions = await listDrawCardSessions();
+  const recentSessions = sessions
+    .filter(
+      (session) =>
+        accountOwnsPublicRecord(account, session) &&
+        normalizePublicExperienceType(session.experienceType) === "draw-card" &&
+        String(session.createdAt || "") >= cutoffAt
+    )
+    .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
+    .slice(0, sessionsLimit);
+  const styleIds = [];
+  for (const session of recentSessions) {
+    for (const item of Array.isArray(session?.items) ? session.items : []) {
+      const styleId = String(item?.styleId || "").trim();
+      if (styleId && !styleIds.includes(styleId)) styleIds.push(styleId);
+    }
+  }
+  return styleIds;
 }
 
 async function listRecentDrawCardTasks(account, { hours = 24 } = {}) {
@@ -15551,29 +15969,40 @@ function normalizeDrawCardSession(session) {
     : legacyQuotaChargedCount;
   const normalizedResults = Array.isArray(session?.results)
     ? session.results
-        .map((result, index) => ({
-          order: Number(result?.order ?? index),
-          jobId: String(result?.jobId || ""),
-          styleId: String(result?.styleId || ""),
-          styleName: String(result?.styleName || ""),
-          imageUrl: String(result?.imageUrl || result?.previewUrl || ""),
-          thumbnailUrl: String(result?.thumbnailUrl || ""),
-          originalImageUrl: String(result?.originalImageUrl || ""),
-          previewUrl: String(result?.previewUrl || result?.thumbnailUrl || result?.imageUrl || ""),
-          isLiked: Boolean(result?.isLiked),
-          likedAt: result?.likedAt || null
-        }))
+        .map((result, index) => {
+          const jobId = String(result?.jobId || "");
+          const cardPreviewUrl = config.experienceType === "draw-card" && isSafeImageJobId(jobId)
+            ? `/draw-card-previews/${jobId}.webp`
+            : "";
+          return {
+            order: Number(result?.order ?? index),
+            jobId,
+            styleId: String(result?.styleId || ""),
+            styleName: String(result?.styleName || ""),
+            imageUrl: String(result?.imageUrl || result?.previewUrl || ""),
+            thumbnailUrl: String(result?.thumbnailUrl || ""),
+            originalImageUrl: String(result?.originalImageUrl || ""),
+            previewUrl: String(result?.previewUrl || result?.thumbnailUrl || result?.imageUrl || ""),
+            cardPreviewUrl,
+            isLiked: Boolean(result?.isLiked),
+            likedAt: result?.likedAt || null
+          };
+        })
         .sort((a, b) => a.order - b.order)
     : [];
   const resultByJobId = new Map(normalizedResults.map((result) => [result.jobId, result]));
   const normalizedItems = Array.isArray(session?.items)
     ? session.items
         .map((item, index) => {
-          const fallbackResult = resultByJobId.get(String(item?.jobId || "")) || null;
+          const jobId = String(item?.jobId || "");
+          const fallbackResult = resultByJobId.get(jobId) || null;
           const itemResult = item?.result && typeof item.result === "object" ? item.result : fallbackResult;
+          const cardPreviewUrl = config.experienceType === "draw-card" && isSafeImageJobId(jobId)
+            ? `/draw-card-previews/${jobId}.webp`
+            : "";
           return {
             order: Number(item?.order ?? index),
-            jobId: String(item?.jobId || ""),
+            jobId,
             styleId: String(item?.styleId || ""),
             styleName: String(item?.styleName || ""),
             status: String(item?.status || (itemResult ? "succeeded" : "queued")),
@@ -15584,6 +16013,7 @@ function normalizeDrawCardSession(session) {
                   thumbnailUrl: String(itemResult.thumbnailUrl || itemResult.imageUrl || ""),
                   originalImageUrl: String(itemResult.originalImageUrl || ""),
                   previewUrl: String(itemResult.previewUrl || itemResult.thumbnailUrl || itemResult.imageUrl || ""),
+                  cardPreviewUrl,
                   isLiked: Boolean(itemResult.isLiked),
                   likedAt: itemResult.likedAt || null
                 }
@@ -18150,7 +18580,9 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
     const latestJob = await readImageJob(jobId);
     if (!latestJob || latestJob.status === "cancelled") return;
     const persistResultStartedAtMs = nowMs();
-    const persistedResult = await persistImageJobResult(jobId, result, outputFormat);
+    const persistedResult = await persistImageJobResult(jobId, result, outputFormat, {
+      generateDrawCardPreview: String(latestJob?.experienceType || "") === "draw-card"
+    });
     const publicResult = await applyKindergartenBookTypesetting(latestJob, persistedResult);
     const persistResultMs = elapsedMs(persistResultStartedAtMs);
     await saveImageJob({
@@ -18414,11 +18846,11 @@ async function applyBatchQrToOriginal(jobId, bytes, mimeType) {
   }
 }
 
-async function persistImageJobResult(jobId, result, outputFormat) {
-  if (!result.imageDataUrl) return persistRemoteImageJobResult(jobId, result, outputFormat);
+async function persistImageJobResult(jobId, result, outputFormat, options = {}) {
+  if (!result.imageDataUrl) return persistRemoteImageJobResult(jobId, result, outputFormat, options);
 
   const match = result.imageDataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
-  if (!match) return persistRemoteImageJobResult(jobId, result, outputFormat);
+  if (!match) return persistRemoteImageJobResult(jobId, result, outputFormat, options);
 
   const extension = extensionForMime(match[1] || `image/${outputFormat}`);
   const filename = `${jobId}.${extension}`;
@@ -18430,6 +18862,9 @@ async function persistImageJobResult(jobId, result, outputFormat) {
   const finalBytes = qrResult?.bytes || bytes;
   await writeFile(originalPath, finalBytes);
   const preview = await createPublicPreview(jobId, finalBytes, { plain: Boolean(qrResult?.applied) });
+  const cardPreview = options?.generateDrawCardPreview
+    ? await createPublicPreview(jobId, finalBytes, { variant: "card" })
+    : null;
   const thumbnail = await createGeneratedImageThumbnail(jobId, finalBytes);
   const logoedBytes = await applyMerchantLogoToOriginal(jobId, finalBytes, match[1]);
   if (logoedBytes !== finalBytes) await writeFile(originalPath, logoedBytes);
@@ -18440,6 +18875,7 @@ async function persistImageJobResult(jobId, result, outputFormat) {
     imageUrl: `/generated-images/${filename}`,
     mimeType: match[1],
     previewUrl: preview?.url || thumbnail?.url || "",
+    cardPreviewUrl: cardPreview?.url || "",
     previewWidth: preview?.width || null,
     previewHeight: preview?.height || null,
     thumbnailUrl: thumbnail?.url || "",
@@ -18448,7 +18884,7 @@ async function persistImageJobResult(jobId, result, outputFormat) {
   };
 }
 
-async function persistRemoteImageJobResult(jobId, result, outputFormat) {
+async function persistRemoteImageJobResult(jobId, result, outputFormat, options = {}) {
   if (!result.imageUrl || !/^https?:\/\//i.test(result.imageUrl)) return result;
 
   const response = await fetch(result.imageUrl);
@@ -18467,6 +18903,9 @@ async function persistRemoteImageJobResult(jobId, result, outputFormat) {
   const finalBytes = qrResult?.bytes || bytes;
   await writeFile(originalPath, finalBytes);
   const preview = await createPublicPreview(jobId, finalBytes, { plain: Boolean(qrResult?.applied) });
+  const cardPreview = options?.generateDrawCardPreview
+    ? await createPublicPreview(jobId, finalBytes, { variant: "card" })
+    : null;
   const thumbnail = await createGeneratedImageThumbnail(jobId, finalBytes);
   const logoedBytes = await applyMerchantLogoToOriginal(jobId, finalBytes, contentType);
   if (logoedBytes !== finalBytes) await writeFile(originalPath, logoedBytes);
@@ -18478,6 +18917,7 @@ async function persistRemoteImageJobResult(jobId, result, outputFormat) {
     mimeType: contentType,
     originalImageUrl: result.imageUrl,
     previewUrl: preview?.url || thumbnail?.url || "",
+    cardPreviewUrl: cardPreview?.url || "",
     previewWidth: preview?.width || null,
     previewHeight: preview?.height || null,
     thumbnailUrl: thumbnail?.url || "",
@@ -19524,7 +19964,7 @@ async function createGeneratedImageThumbnail(jobId, bytes) {
   });
 }
 
-async function createPublicPreview(jobId, bytes, { plain = false } = {}) {
+async function createPublicPreview(jobId, bytes, { plain = false, variant = "default" } = {}) {
   const sharp = await loadSharpModule();
   if (!sharp || !bytes?.length) return null;
 
@@ -19540,17 +19980,20 @@ async function createPublicPreview(jobId, bytes, { plain = false } = {}) {
       .toBuffer({ resolveWithObject: true });
     const width = Number(resized.info?.width || 0) || PUBLIC_PREVIEW_MAX_EDGE;
     const height = Number(resized.info?.height || 0) || PUBLIC_PREVIEW_MAX_EDGE;
+    const isCardVariant = variant === "card";
     // 批量二维码任务使用无水印预览，避免底部黑条遮住右下角二维码。
+    const watermark = isCardVariant
+      ? createPublicPreviewWatermark(width, height, "", { showBar: false, strongerPattern: true })
+      : createPublicPreviewWatermark(width, height, buildPublicPreviewQrUrl(await resolvePublicPreviewQrTarget(jobId)));
     const pipeline = plain
       ? sharp(resized.data, { animated: false })
-      : sharp(resized.data, { animated: false }).composite([
-          { input: createPublicPreviewWatermark(width, height, buildPublicPreviewQrUrl(await resolvePublicPreviewQrTarget(jobId))) }
-        ]);
+      : sharp(resized.data, { animated: false }).composite([{ input: watermark }]);
     const transformed = await pipeline.webp({ quality: 88 }).toBuffer({ resolveWithObject: true });
+    const filename = isCardVariant ? `${jobId}-card.webp` : `${jobId}.webp`;
     await mkdir(generatedPreviewRoot, { recursive: true });
-    await writeFile(path.join(generatedPreviewRoot, `${jobId}.webp`), transformed.data);
+    await writeFile(path.join(generatedPreviewRoot, filename), transformed.data);
     return {
-      url: `/generated-previews/${jobId}.webp`,
+      url: `/generated-previews/${filename}`,
       width: Number(transformed.info?.width || 0) || null,
       height: Number(transformed.info?.height || 0) || null,
       mimeType: "image/webp"
@@ -19585,7 +20028,7 @@ async function resolvePublicPreviewQrTarget(jobId) {
   }
 }
 
-function createPublicPreviewWatermark(width, height, qrUrl = "") {
+function createPublicPreviewWatermark(width, height, qrUrl = "", { showBar = true, strongerPattern = false } = {}) {
   const safeWidth = Math.max(1, Math.round(width || PUBLIC_PREVIEW_MAX_EDGE));
   const safeHeight = Math.max(1, Math.round(height || PUBLIC_PREVIEW_MAX_EDGE));
   const barHeight = Math.max(96, Math.floor(safeHeight * 0.14));
@@ -19609,6 +20052,8 @@ function createPublicPreviewWatermark(width, height, qrUrl = "") {
   const patternFontSize = Math.max(20, Math.floor(safeWidth * 0.032));
   const patternWidth = Math.max(220, Math.floor(safeWidth * 0.23));
   const patternHeight = Math.max(140, Math.floor(safeHeight * 0.17));
+  const patternFillOpacity = strongerPattern ? 0.3 : 0.13;
+  const patternStrokeOpacity = strongerPattern ? 0.16 : 0.1;
   const watermarkOutlineScale = patternFontSize / PUBLIC_PREVIEW_WATERMARK_OUTLINE_FONT_SIZE;
   const watermarkOutlineAdvance = PUBLIC_PREVIEW_WATERMARK_OUTLINE_ADVANCE * watermarkOutlineScale;
   const watermarkOutlineY = Math.floor(patternHeight * 0.6) - PUBLIC_PREVIEW_WATERMARK_OUTLINE_BASELINE * watermarkOutlineScale;
@@ -19618,12 +20063,23 @@ function createPublicPreviewWatermark(width, height, qrUrl = "") {
       d="${PUBLIC_PREVIEW_WATERMARK_OUTLINE_PATH}"
       transform="translate(${offset} ${watermarkOutlineY}) scale(${watermarkOutlineScale})"
       fill="#ffffff"
-      fill-opacity="0.13"
+      fill-opacity="${patternFillOpacity}"
       stroke="#101114"
-      stroke-opacity="0.1"
+      stroke-opacity="${patternStrokeOpacity}"
       stroke-width="${1 / watermarkOutlineScale}"
     />
   `).join("");
+  const bottomBarMarkup = showBar
+    ? `
+      <rect x="0" y="${Math.max(0, safeHeight - barHeight)}" width="${safeWidth}" height="${barHeight}" fill="#08080a" fill-opacity="0.82" />
+      <path
+        d="${PUBLIC_PREVIEW_WATERMARK_LABEL.path}"
+        transform="translate(${labelX} ${labelY}) scale(${labelScale} ${-labelScale})"
+        fill="#ffffff"
+      />
+      ${renderPublicPreviewQr({ url: qrUrl, x: qrX, y: qrY, size: qrPlate, quiet: qrQuiet })}
+    `
+    : "";
 
   return Buffer.from(`
     <svg width="${safeWidth}" height="${safeHeight}" viewBox="0 0 ${safeWidth} ${safeHeight}" xmlns="http://www.w3.org/2000/svg">
@@ -19633,13 +20089,7 @@ function createPublicPreviewWatermark(width, height, qrUrl = "") {
         </pattern>
       </defs>
       <rect x="0" y="0" width="${safeWidth}" height="${safeHeight}" fill="url(#preview-diagonal-pattern)" />
-      <rect x="0" y="${Math.max(0, safeHeight - barHeight)}" width="${safeWidth}" height="${barHeight}" fill="#08080a" fill-opacity="0.82" />
-      <path
-        d="${PUBLIC_PREVIEW_WATERMARK_LABEL.path}"
-        transform="translate(${labelX} ${labelY}) scale(${labelScale} ${-labelScale})"
-        fill="#ffffff"
-      />
-      ${renderPublicPreviewQr({ url: qrUrl, x: qrX, y: qrY, size: qrPlate, quiet: qrQuiet })}
+      ${bottomBarMarkup}
     </svg>
   `);
 }
