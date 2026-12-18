@@ -1,5 +1,84 @@
 [
   {
+    "id": "style_1797555964113",
+    "channel": "旅行",
+    "secondaryChannels": [
+      "平面设计"
+    ],
+    "subjects": [
+      "不限"
+    ],
+    "artStyles": [
+      "复古海报排版",
+      "像素版画"
+    ],
+    "outputFormats": [
+      "海报排版"
+    ],
+    "moods": [
+      "复古",
+      "高级艺术"
+    ],
+    "confidence": 0.98,
+    "title": "复古旅行广告",
+    "tags": [
+      "新风格"
+    ]
+  },
+  {
+    "id": "style_1797512565675",
+    "channel": "人物",
+    "secondaryChannels": [
+      "平面设计"
+    ],
+    "subjects": [
+      "人物"
+    ],
+    "artStyles": [
+      "像素版画",
+      "卡通漫画"
+    ],
+    "outputFormats": [
+      "海报排版",
+      "单张插画"
+    ],
+    "moods": [
+      "复古",
+      "潮流"
+    ],
+    "confidence": 0.99,
+    "title": "像素编辑风",
+    "tags": [
+      "新风格"
+    ]
+  },
+  {
+    "id": "style_1797499024676",
+    "channel": "平面设计",
+    "secondaryChannels": [
+      "摄影"
+    ],
+    "subjects": [
+      "不限"
+    ],
+    "artStyles": [
+      "复古海报排版",
+      "摄影胶片"
+    ],
+    "outputFormats": [
+      "海报排版"
+    ],
+    "moods": [
+      "高级艺术",
+      "潮流"
+    ],
+    "confidence": 0.97,
+    "title": "长虹玻璃",
+    "tags": [
+      "新风格"
+    ]
+  },
+  {
     "id": "style_1797465151981",
     "channel": "人物",
     "secondaryChannels": [
