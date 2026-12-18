@@ -14965,6 +14965,42 @@ textarea {
   overflow: hidden;
 }
 
+.lucky-draw-style-entry {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid rgba(243, 211, 154, 0.38);
+  border-radius: 999px;
+  background: rgba(20, 22, 28, 0.78);
+  color: #f8ecd8;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.lucky-draw-style-entry:hover {
+  border-color: rgba(243, 211, 154, 0.72);
+  background: rgba(243, 211, 154, 0.18);
+}
+
+.lucky-draw-style-entry:active {
+  transform: scale(0.98);
+}
+
+.lucky-draw-style-entry:focus-visible {
+  outline: 2px solid #f3d39a;
+  outline-offset: 2px;
+}
+
 .lucky-draw-composer-backdrop {
   position: absolute;
   inset: 0;
@@ -15120,13 +15156,33 @@ textarea {
 /* ---------- 扫码上传手机照片（与本地相册上传并排） ---------- */
 .draw-card-upload-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 210px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 44px 210px;
   align-items: stretch;
 }
 
 .draw-card-upload-row > .draw-card-upload {
   height: 100%;
+}
+
+.draw-card-upload-divider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 44px;
+  color: rgba(243, 237, 225, 0.62);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.draw-card-upload-divider::before,
+.draw-card-upload-divider::after {
+  content: "";
+  flex: 1;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(239, 225, 198, 0.22) 18%, rgba(239, 225, 198, 0.22) 82%, transparent);
 }
 
 .scan-upload-inline {
@@ -15157,6 +15213,8 @@ textarea {
 }
 
 .scan-upload-qr-wrap {
+  box-sizing: border-box;
+  width: min(162px, 100%);
   padding: 8px;
   border-radius: 16px;
   background: #fff;
@@ -15165,7 +15223,7 @@ textarea {
 
 .scan-upload-qr {
   display: block;
-  width: 146px;
+  width: 100%;
   max-width: 100%;
   height: auto;
   aspect-ratio: 1;
@@ -15239,11 +15297,67 @@ textarea {
 
 @media (max-width: 720px) {
   .draw-card-upload-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
   }
 
-  .scan-upload-qr {
-    width: 140px;
+  .draw-card-upload-divider {
+    width: 26px;
+    gap: 6px;
+    font-size: 0.72rem;
+  }
+
+  .draw-card-upload-empty {
+    gap: 6px;
+    padding: 12px 8px;
+  }
+
+  .draw-card-upload-empty svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .draw-card-upload-empty strong {
+    font-size: 0.95rem;
+  }
+
+  .draw-card-upload-empty span {
+    font-size: 0.76rem;
+  }
+
+  .scan-upload-inline {
+    gap: 8px;
+    padding: 12px 8px;
+    border-radius: 20px;
+  }
+
+  .scan-upload-inline-head {
+    gap: 4px;
+    font-size: 0.88rem;
+  }
+
+  .scan-upload-inline-head svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .scan-upload-qr-wrap {
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .scan-upload-qr-placeholder {
+    width: min(150px, 100%);
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  .scan-upload-status {
+    gap: 6px;
+    font-size: 0.74rem;
+  }
+
+  .scan-upload-inline-hint {
+    font-size: 0.7rem;
   }
 }
 

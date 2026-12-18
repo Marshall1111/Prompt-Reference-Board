@@ -3140,8 +3140,6 @@ function LuckyDrawPage() {
   const [cardUnlock, setCardUnlock] = useState(null);
   const [cardActionNotice, setCardActionNotice] = useState(null);
   const pendingAfterAuthRef = useRef(false);
-  const pendingRemakeRef = useRef(null);
-  const remakeInFlightRef = useRef(false);
   const recoveryTimerIdsRef = useRef([]);
   const iframeRef = useRef(null);
   const iframeReadyRef = useRef(false);
@@ -3378,10 +3376,6 @@ function LuckyDrawPage() {
     if (pendingAfterAuthRef.current) {
       pendingAfterAuthRef.current = false;
       if (resolved?.account?.isRegistered) void submitLuckyDraw();
-    } else if (pendingRemakeRef.current) {
-      const target = pendingRemakeRef.current;
-      pendingRemakeRef.current = null;
-      if (resolved?.account?.isRegistered) void startRemakeCard(target.jobId);
     }
   }
 
@@ -3444,102 +3438,22 @@ function LuckyDrawPage() {
     }
   }
 
-  async function submitRemakeCard(sessionId, jobId) {
-    if (!sessionId || !jobId) return;
-    const tempKey = `pending-remake-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const previousPacks = packsRef.current;
-    const nextPacks = [...previousPacks, { id: "", key: tempKey, status: "pending", payload: null, cards: [] }].slice(-LUCKY_DRAW_HISTORY_LIMIT);
-    storeLuckyDrawSessionId("");
-    packsRef.current = nextPacks;
-    setPacks(nextPacks);
-    setActiveId(tempKey);
-    setComposerOpen(false);
-    setCardActionNotice({ busy: true, message: "正在用此风格再做一张…" });
-    markLuckyDrawPendingSubmit();
-    try {
-      const response = await fetch(`/api/draw-card/sessions/${encodeURIComponent(sessionId)}/remake`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-draw-trace-id": createClientTraceId() },
-        body: JSON.stringify({ jobId })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const responseError = new Error(payload.message || "再生成一张失败，请稍后再试。");
-        responseError.status = response.status;
-        throw responseError;
-      }
-      const nextSessionId = String(payload?.sessionId || "");
-      if (!nextSessionId) throw new Error("再生成一张失败，请稍后再试。");
-      const resolvedPacks = packsRef.current.map((pack) =>
-        pack.key === tempKey ? { ...pack, id: nextSessionId, payload, cards: [], status: "pending" } : pack
-      );
-      packsRef.current = resolvedPacks;
-      setPacks(resolvedPacks);
-      if (activeIdRef.current === tempKey) storeLuckyDrawSessionId(nextSessionId);
-      setCardActionNotice(null);
-      scheduleRecentRecovery([4000, 12000, 24000, 40000]);
-      fetchVisitorState().then(setVisitorState).catch(() => {});
-    } catch (nextError) {
-      const failureStatus = Number(nextError?.status || 0);
-      const likelyServerCreated = failureStatus === 0 || failureStatus === 502 || failureStatus === 504;
-      if (!likelyServerCreated) {
-        const remaining = packsRef.current.filter((pack) => pack.key !== tempKey);
-        packsRef.current = remaining;
-        setPacks(remaining);
-        if (activeIdRef.current === tempKey) {
-          const latest = remaining[remaining.length - 1] || null;
-          storeLuckyDrawSessionId(latest?.id || "");
-          setActiveId(latest?.key || "");
-        }
-        clearLuckyDrawPendingSubmit();
-      } else {
-        scheduleRecentRecovery([8000, 20000, 35000, 55000, 80000]);
-      }
-      fetchVisitorState().then(setVisitorState).catch(() => {});
-      setCardActionNotice({
-        busy: false,
-        message: likelyServerCreated ? "服务端处理时间较长，结果可能仍在生成，页面会自动同步最新抽卡。" : nextError.message || "再生成一张失败，请稍后再试。"
-      });
-    }
-  }
-
-  async function startRemakeCard(jobId) {
-    if (!jobId || remakeInFlightRef.current) return;
-    remakeInFlightRef.current = true;
-    try {
-      const latestVisitorState = (await fetchVisitorState().catch(() => null)) || visitorState;
-      if (latestVisitorState) setVisitorState(latestVisitorState);
-      if (!latestVisitorState?.authenticated) {
-        if (latestVisitorState?.authorizationUrl) window.location.assign(latestVisitorState.authorizationUrl);
-        else setCardActionNotice({ busy: false, message: "请在微信内打开网页并完成授权后再生成。" });
-        return;
-      }
-      if (!latestVisitorState?.account?.isRegistered) {
-        pendingRemakeRef.current = { jobId };
-        setAuthModalWechatFirst(true);
-        setShowAuthModal(true);
-        return;
-      }
-      if (!latestVisitorState?.canGenerate) {
-        setCardActionNotice({ busy: false, message: latestVisitorState?.contactMessage || DRAW_CARD_EXPERIENCE_CONFIG.clipContactFallback });
-        return;
-      }
-      if (Number(latestVisitorState?.quotaRemaining || 0) < 1) {
-        setCardActionNotice({ busy: false, message: `再用此风格做一张需要 1 币，当前剩余 ${Number(latestVisitorState?.account?.coinBalance || 0)} 币。` });
-        return;
-      }
-      await submitRemakeCard(activePackIdRef.current, jobId);
-    } finally {
-      remakeInFlightRef.current = false;
-    }
-  }
-
   function handleCardAction(data) {
     const action = String(data?.action || "");
     const jobId = String(data?.jobId || "").trim();
-    if (!jobId) return;
-    if (action === "unlock") void beginUnlockOriginal(jobId, data?.name || "");
-    else if (action === "remake") void startRemakeCard(jobId);
+    if (action === "unlock") {
+      if (!jobId) return;
+      void beginUnlockOriginal(jobId, data?.name || "");
+      return;
+    }
+    if (action === "remake") {
+      const styleId = String(data?.styleId || "").trim();
+      if (!styleId) {
+        setCardActionNotice({ busy: false, message: "该卡片缺少风格信息，无法做同款。" });
+        return;
+      }
+      window.location.assign(`/?sameStyleId=${encodeURIComponent(styleId)}`);
+    }
   }
   handleCardActionRef.current = handleCardAction;
 
@@ -3742,6 +3656,11 @@ function LuckyDrawPage() {
           title="抽卡铝箔包"
         />
 
+        <button className="lucky-draw-style-entry" onClick={() => window.location.assign("/")} type="button">
+          <Layers3 size={16} />
+          <span>自选风格</span>
+        </button>
+
         {activePack?.status === "failed" ? (
           <div className="lucky-draw-failed-overlay">
             <AlertTriangle size={30} />
@@ -3769,7 +3688,7 @@ function LuckyDrawPage() {
                   ) : (
                     <div className="draw-card-upload-empty">
                       <ImageUp size={22} />
-                      <strong>上传 1 张图片</strong>
+                      <strong>本地上传</strong>
                       <span>支持 JPG、PNG、WebP</span>
                     </div>
                   )}
@@ -3783,6 +3702,9 @@ function LuckyDrawPage() {
                     type="file"
                   />
                 </label>
+                <div aria-hidden="true" className="draw-card-upload-divider">
+                  <span>或</span>
+                </div>
                 <ScanPhotoUpload onFile={handleReferenceChange} />
               </div>
 
@@ -3892,7 +3814,6 @@ function LuckyDrawPage() {
           onAuthenticated={handleAuthAuthenticated}
           onClose={() => {
             pendingAfterAuthRef.current = false;
-            pendingRemakeRef.current = null;
             setShowAuthModal(false);
           }}
         />
@@ -9760,9 +9681,6 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
   function renderDrawCardPrimaryNav() {
     return (
       <div className="draw-card-style-picker-nav">
-        <button className="draw-card-utility-link" onClick={() => window.location.assign("/lucky-draw")} type="button">
-          <span>抽卡</span>
-        </button>
         <button className="draw-card-utility-link" onClick={() => window.location.assign("/")} type="button">
           <span>主页</span>
         </button>
@@ -9803,6 +9721,17 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                   商户入口
                 </button>
               ) : null}
+              <button
+                disabled={isScanningQr}
+                onClick={() => {
+                  setShowUserMenu(false);
+                  void scanSameStyleQrCode();
+                }}
+                role="menuitem"
+                type="button"
+              >
+                {isScanningQr ? "扫码中" : "扫风格码"}
+              </button>
               <button onClick={() => window.location.assign("/fridge/orders")} role="menuitem" type="button">
                 我的订单
               </button>
@@ -10113,7 +10042,7 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                     ) : (
                       <div className="draw-card-upload-empty">
                         <ImageUp size={22} />
-                        <strong>上传 1 张图片</strong>
+                        <strong>本地上传</strong>
                         <span>支持 JPG、PNG、WebP</span>
                       </div>
                     )}
@@ -10127,6 +10056,9 @@ function PublicExperiencePage({ config, standaloneStylePicker = false, recentTas
                       type="file"
                     />
                   </label>
+                  <div aria-hidden="true" className="draw-card-upload-divider">
+                    <span>或</span>
+                  </div>
                   <ScanPhotoUpload onFile={handleFileChange} />
                 </div>
 

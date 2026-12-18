@@ -4901,66 +4901,6 @@ app.get("/api/draw-originals/:jobId/image", requireWebAccount, async (req, res) 
   }
 });
 
-app.post("/api/draw-card/sessions/:sessionId/remake", requireWebAccount, async (req, res) => {
-  const config = getPublicExperienceConfig("draw-card");
-  try {
-    const session = await readDrawCardSession(req.params.sessionId);
-    if (!session || normalizePublicExperienceType(session.experienceType) !== config.experienceType) {
-      throw createHttpError(404, config.missingSessionMessage);
-    }
-    assertVisitorOwnsSession(req, session, config);
-    if (!req.webAccount?.isRegistered) {
-      return res.status(401).json({ message: "请先登录后再开始制作。" });
-    }
-    const jobId = String(req.body?.jobId || "").trim();
-    const item = (Array.isArray(session.items) ? session.items : []).find((entry) => String(entry?.jobId || "") === jobId);
-    if (!item || !item.styleId) throw createHttpError(404, "未找到对应的卡片风格。");
-    const job = await readImageJob(jobId);
-    if (!job || String(job.status) !== "succeeded") throw createHttpError(409, "该卡片尚未生成完成。");
-
-    const reference = await readPublicExperienceSessionReference(session);
-    const buffer = await readFile(reference.file);
-    const file = {
-      originalname: path.basename(reference.file),
-      mimetype: reference.mimeType,
-      size: buffer.length,
-      buffer
-    };
-    const visitor = await getVisitorState(req);
-    const estimatedCost = await estimateDrawCardQuotaCost({
-      experienceType: config.experienceType,
-      selectedStyleIds: [item.styleId],
-      requestedDrawCount: 1,
-      blindBox: false
-    });
-    enforcePublicRateLimits(req);
-    if (Number(req.webAccount.creditBalance || 0) < estimatedCost) {
-      throw createHttpError(409, `本次需要 ${estimatedCost} 枚币，当前剩余 ${Number(req.webAccount.coinBalance || req.webAccount.creditBalance || 0)} 枚币。`, "币不足，可定制冰箱贴获得更多币。");
-    }
-    await enforceVisitorRunningJobLimit(visitor.visitorId, config);
-
-    const nextSession = await createDrawCardSession(file, visitor, {
-      experienceType: config.experienceType,
-      traceId: req.get("x-draw-trace-id") || randomUUID(),
-      requestStartedAtMs: Date.now(),
-      selectedStyleIds: [item.styleId],
-      requestedDrawCount: 1,
-      requestedSubjectType: session.requestedSubjectType || "",
-      blindBox: false,
-      blindBoxPreference: "",
-      accountId: req.webAccount.id,
-      recentBlindBoxStyleIds: []
-    });
-    res.status(202).json(toPublicDrawCardSession(nextSession));
-  } catch (error) {
-    if (error.message === "UNSUPPORTED_IMAGE_TYPE") {
-      return res.status(400).json({ message: "请上传 JPG、PNG 或 WebP 图片。" });
-    }
-    console.error(error);
-    res.status(error.status || 500).json({ message: error.publicMessage || error.message || config.unavailableMessage });
-  }
-});
-
 app.post("/api/fridge-magnet/sessions", requireWebAccount, beginDrawCardRequestTelemetry, upload.single("image"), async (req, res) => {
   return handleCreatePublicExperienceSession(req, res, "fridge-magnet");
 });
