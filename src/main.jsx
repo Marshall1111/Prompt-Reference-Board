@@ -2844,6 +2844,46 @@ function storeLuckyDrawTornIds(sessionIds) {
   } catch {}
 }
 
+const luckyDrawTornSyncInFlight = new Set();
+
+async function markLuckyDrawSessionTorn(sessionId) {
+  const id = String(sessionId || "").trim();
+  if (!id || luckyDrawTornSyncInFlight.has(id)) return;
+  luckyDrawTornSyncInFlight.add(id);
+  try {
+    await fetch(`/api/draw-card/sessions/${encodeURIComponent(id)}/torn`, { method: "POST" });
+  } catch {
+    // 失败时保留本地状态，下次加载会话时按本地记录补做同步。
+  } finally {
+    luckyDrawTornSyncInFlight.delete(id);
+  }
+}
+
+async function createDrawOriginalUnlock(sessionId, jobId) {
+  const response = await fetch("/api/draw-originals/unlock", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId, jobId })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || "创建支付订单失败，请稍后再试。");
+  return payload;
+}
+
+async function fetchDrawOriginalUnlockStatus(intentId) {
+  const response = await fetch(`/api/draw-originals/unlock/${encodeURIComponent(intentId)}`, { cache: "no-store" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || "查询支付状态失败，请稍后再试。");
+  return payload;
+}
+
+async function createDrawOriginalDownloadSession(jobId) {
+  const response = await fetch(`/api/draw-originals/${encodeURIComponent(jobId)}/download-sessions`, { method: "POST" });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.token) throw new Error(payload.message || "生成下载二维码失败，请稍后再试。");
+  return payload;
+}
+
 const LUCKY_DRAW_PENDING_SUBMIT_STORAGE_KEY = "pg.lucky-draw.pending-submit";
 
 function markLuckyDrawPendingSubmit() {
@@ -2901,17 +2941,20 @@ function getLuckyDrawPackSkin(seed) {
 
 function classifyLuckyDrawSessionPayload(payload) {
   const items = Array.isArray(payload?.items) ? payload.items : [];
+  const expectedCount = Math.min(LUCKY_DRAW_STYLE_COUNT, Math.max(1, Number(payload?.requestedDrawCount) || LUCKY_DRAW_STYLE_COUNT));
   const succeededItems = items.filter((item) => item?.status === "succeeded" && (item?.result?.cardPreviewUrl || item?.result?.previewUrl || item?.result?.imageUrl || item?.result?.thumbnailUrl));
-  if (items.length >= LUCKY_DRAW_STYLE_COUNT && succeededItems.length >= LUCKY_DRAW_STYLE_COUNT) {
+  if (items.length >= expectedCount && succeededItems.length >= expectedCount) {
     const cards = succeededItems
       .slice()
       .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-      .slice(0, LUCKY_DRAW_STYLE_COUNT)
+      .slice(0, expectedCount)
       .map((item, index) => ({
         name: item.styleName || `风格 ${index + 1}`,
+        jobId: String(item.jobId || ""),
+        styleId: String(item.styleId || ""),
         imageUrl: item.result?.cardPreviewUrl || item.result?.previewUrl || item.result?.imageUrl || item.result?.thumbnailUrl || ""
       }));
-    return { status: "ready", payload, cards };
+    return { status: "ready", payload, cards, torn: Boolean(payload?.torn || payload?.tornAt) };
   }
   const status = String(payload?.status || "");
   const hasPending = items.some((item) => ["queued", "running"].includes(String(item?.status || "")));
@@ -3083,6 +3126,8 @@ function LuckyDrawPage() {
   packsRef.current = packs;
   const [activeId, setActiveId] = useState(() => initialPacks[initialPacks.length - 1]?.key || "");
   const [tornIds, setTornIds] = useState(() => readStoredLuckyDrawTornIds());
+  const tornIdsRef = useRef(tornIds);
+  tornIdsRef.current = tornIds;
   const [composerOpen, setComposerOpen] = useState(() => initialPacks.length === 0);
   const [referenceFile, setReferenceFile] = useState(null);
   const [referencePreviewUrl, setReferencePreviewUrl] = useState("");
@@ -3092,7 +3137,11 @@ function LuckyDrawPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalWechatFirst, setAuthModalWechatFirst] = useState(false);
+  const [cardUnlock, setCardUnlock] = useState(null);
+  const [cardActionNotice, setCardActionNotice] = useState(null);
   const pendingAfterAuthRef = useRef(false);
+  const pendingRemakeRef = useRef(null);
+  const remakeInFlightRef = useRef(false);
   const recoveryTimerIdsRef = useRef([]);
   const iframeRef = useRef(null);
   const iframeReadyRef = useRef(false);
@@ -3114,12 +3163,13 @@ function LuckyDrawPage() {
   activeTornRef.current = activeTorn;
   const activeSkinColorRef = useRef(activeSkin.color);
   activeSkinColorRef.current = activeSkin.color;
+  const handleCardActionRef = useRef(() => {});
   const postPackStateRef = useRef(() => {});
   postPackStateRef.current = () => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     const packKey = String(activeIdRef.current || "");
-    if (activeCardsRef.current.length >= LUCKY_DRAW_STYLE_COUNT) {
+    if (activeCardsRef.current.length > 0) {
       win.postMessage(
         {
           type: "lucky-pack:init",
@@ -3134,6 +3184,14 @@ function LuckyDrawPage() {
       win.postMessage({ type: "lucky-pack:pending", packKey }, window.location.origin);
     }
   };
+
+  function addTornId(packId) {
+    const id = String(packId || "").trim();
+    if (!id || tornIdsRef.current.includes(id)) return;
+    const next = [...tornIdsRef.current, id];
+    tornIdsRef.current = next;
+    setTornIds(next);
+  }
 
   async function syncRecentLuckyDrawSessions({ activateLatest = false } = {}) {
     const remoteIds = await fetchRecentLuckyDrawSessionIds();
@@ -3226,6 +3284,10 @@ function LuckyDrawPage() {
         if (cancelled) return;
         const classified = classifyLuckyDrawSessionPayload(payload);
         setPacks((current) => current.map((pack) => (pack.id === id ? { ...pack, ...classified } : pack)));
+        if (classified.status === "ready") {
+          if (classified.torn) addTornId(id);
+          else if (tornIdsRef.current.includes(id)) void markLuckyDrawSessionTorn(id);
+        }
         if (classified.status === "pending") schedule(id, id === activePackIdRef.current ? 2200 : 5000);
       } catch (nextError) {
         if (cancelled) return;
@@ -3251,11 +3313,14 @@ function LuckyDrawPage() {
       if (data.type === "lucky-pack:ready") {
         iframeReadyRef.current = true;
         postPackStateRef.current();
-      } else if (data.type === "lucky-pack:again") {
-        openComposer();
       } else if (data.type === "lucky-pack:spread") {
         const packId = activePackIdRef.current;
-        if (packId) setTornIds((current) => (current.includes(packId) ? current : [...current, packId]));
+        if (packId) {
+          addTornId(packId);
+          void markLuckyDrawSessionTorn(packId);
+        }
+      } else if (data.type === "lucky-pack:card-action") {
+        handleCardActionRef.current(data);
       }
     }
     window.addEventListener("message", handleMessage);
@@ -3313,8 +3378,204 @@ function LuckyDrawPage() {
     if (pendingAfterAuthRef.current) {
       pendingAfterAuthRef.current = false;
       if (resolved?.account?.isRegistered) void submitLuckyDraw();
+    } else if (pendingRemakeRef.current) {
+      const target = pendingRemakeRef.current;
+      pendingRemakeRef.current = null;
+      if (resolved?.account?.isRegistered) void startRemakeCard(target.jobId);
     }
   }
+
+  async function completeUnlockedOriginal(jobId) {
+    setCardUnlock((previous) => (previous && previous.jobId === jobId ? { ...previous, phase: "loading", error: "" } : previous));
+    try {
+      const download = await createDrawOriginalDownloadSession(jobId);
+      const mobileUrl = `${window.location.origin}/draw-original/?t=${encodeURIComponent(download.token)}`;
+      setCardUnlock((previous) =>
+        previous && previous.jobId === jobId
+          ? {
+              ...previous,
+              phase: "success",
+              originalUrl: `/api/draw-originals/${encodeURIComponent(jobId)}/image?t=${Date.now()}`,
+              downloadMobileUrl: mobileUrl,
+              downloadQrDataUrl: createQrSvgDataUrl(mobileUrl, { margin: 2 }),
+              downloadExpiresAt: download.expiresAt || ""
+            }
+          : previous
+      );
+    } catch (nextError) {
+      setCardUnlock((previous) =>
+        previous && previous.jobId === jobId
+          ? { ...previous, phase: "error", error: nextError.message || "加载原图失败，请稍后再试。" }
+          : previous
+      );
+    }
+  }
+
+  async function beginUnlockOriginal(jobId, styleName) {
+    if (!jobId) return;
+    setCardActionNotice(null);
+    setCardUnlock({ phase: "loading", jobId, styleName: styleName || "", error: "" });
+    try {
+      const result = await createDrawOriginalUnlock(activePackIdRef.current, jobId);
+      if (result.unlocked) {
+        await completeUnlockedOriginal(jobId);
+        return;
+      }
+      const codeUrl = String(result?.payment?.codeUrl || "");
+      if (!codeUrl) throw new Error("生成微信支付二维码失败，请稍后再试。");
+      setCardUnlock((previous) =>
+        previous && previous.jobId === jobId
+          ? {
+              ...previous,
+              phase: "pay",
+              intentId: result.intentId,
+              amountCents: Number(result.amountCents || 100),
+              expiresAt: result.expiresAt || "",
+              qrDataUrl: createQrSvgDataUrl(codeUrl, { margin: 1 })
+            }
+          : previous
+      );
+    } catch (nextError) {
+      setCardUnlock((previous) =>
+        previous && previous.jobId === jobId
+          ? { ...previous, phase: "error", error: nextError.message || "发起支付失败，请稍后再试。" }
+          : previous
+      );
+    }
+  }
+
+  async function submitRemakeCard(sessionId, jobId) {
+    if (!sessionId || !jobId) return;
+    const tempKey = `pending-remake-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const previousPacks = packsRef.current;
+    const nextPacks = [...previousPacks, { id: "", key: tempKey, status: "pending", payload: null, cards: [] }].slice(-LUCKY_DRAW_HISTORY_LIMIT);
+    storeLuckyDrawSessionId("");
+    packsRef.current = nextPacks;
+    setPacks(nextPacks);
+    setActiveId(tempKey);
+    setComposerOpen(false);
+    setCardActionNotice({ busy: true, message: "正在用此风格再做一张…" });
+    markLuckyDrawPendingSubmit();
+    try {
+      const response = await fetch(`/api/draw-card/sessions/${encodeURIComponent(sessionId)}/remake`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-draw-trace-id": createClientTraceId() },
+        body: JSON.stringify({ jobId })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const responseError = new Error(payload.message || "再生成一张失败，请稍后再试。");
+        responseError.status = response.status;
+        throw responseError;
+      }
+      const nextSessionId = String(payload?.sessionId || "");
+      if (!nextSessionId) throw new Error("再生成一张失败，请稍后再试。");
+      const resolvedPacks = packsRef.current.map((pack) =>
+        pack.key === tempKey ? { ...pack, id: nextSessionId, payload, cards: [], status: "pending" } : pack
+      );
+      packsRef.current = resolvedPacks;
+      setPacks(resolvedPacks);
+      if (activeIdRef.current === tempKey) storeLuckyDrawSessionId(nextSessionId);
+      setCardActionNotice(null);
+      scheduleRecentRecovery([4000, 12000, 24000, 40000]);
+      fetchVisitorState().then(setVisitorState).catch(() => {});
+    } catch (nextError) {
+      const failureStatus = Number(nextError?.status || 0);
+      const likelyServerCreated = failureStatus === 0 || failureStatus === 502 || failureStatus === 504;
+      if (!likelyServerCreated) {
+        const remaining = packsRef.current.filter((pack) => pack.key !== tempKey);
+        packsRef.current = remaining;
+        setPacks(remaining);
+        if (activeIdRef.current === tempKey) {
+          const latest = remaining[remaining.length - 1] || null;
+          storeLuckyDrawSessionId(latest?.id || "");
+          setActiveId(latest?.key || "");
+        }
+        clearLuckyDrawPendingSubmit();
+      } else {
+        scheduleRecentRecovery([8000, 20000, 35000, 55000, 80000]);
+      }
+      fetchVisitorState().then(setVisitorState).catch(() => {});
+      setCardActionNotice({
+        busy: false,
+        message: likelyServerCreated ? "服务端处理时间较长，结果可能仍在生成，页面会自动同步最新抽卡。" : nextError.message || "再生成一张失败，请稍后再试。"
+      });
+    }
+  }
+
+  async function startRemakeCard(jobId) {
+    if (!jobId || remakeInFlightRef.current) return;
+    remakeInFlightRef.current = true;
+    try {
+      const latestVisitorState = (await fetchVisitorState().catch(() => null)) || visitorState;
+      if (latestVisitorState) setVisitorState(latestVisitorState);
+      if (!latestVisitorState?.authenticated) {
+        if (latestVisitorState?.authorizationUrl) window.location.assign(latestVisitorState.authorizationUrl);
+        else setCardActionNotice({ busy: false, message: "请在微信内打开网页并完成授权后再生成。" });
+        return;
+      }
+      if (!latestVisitorState?.account?.isRegistered) {
+        pendingRemakeRef.current = { jobId };
+        setAuthModalWechatFirst(true);
+        setShowAuthModal(true);
+        return;
+      }
+      if (!latestVisitorState?.canGenerate) {
+        setCardActionNotice({ busy: false, message: latestVisitorState?.contactMessage || DRAW_CARD_EXPERIENCE_CONFIG.clipContactFallback });
+        return;
+      }
+      if (Number(latestVisitorState?.quotaRemaining || 0) < 1) {
+        setCardActionNotice({ busy: false, message: `再用此风格做一张需要 1 币，当前剩余 ${Number(latestVisitorState?.account?.coinBalance || 0)} 币。` });
+        return;
+      }
+      await submitRemakeCard(activePackIdRef.current, jobId);
+    } finally {
+      remakeInFlightRef.current = false;
+    }
+  }
+
+  function handleCardAction(data) {
+    const action = String(data?.action || "");
+    const jobId = String(data?.jobId || "").trim();
+    if (!jobId) return;
+    if (action === "unlock") void beginUnlockOriginal(jobId, data?.name || "");
+    else if (action === "remake") void startRemakeCard(jobId);
+  }
+  handleCardActionRef.current = handleCardAction;
+
+  useEffect(() => {
+    if (!cardUnlock || cardUnlock.phase !== "pay" || !cardUnlock.intentId) return undefined;
+    let cancelled = false;
+    let timerId = 0;
+    const { intentId, jobId, expiresAt } = cardUnlock;
+    async function poll() {
+      if (cancelled) return;
+      if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
+        setCardUnlock((previous) => (previous && previous.jobId === jobId && previous.intentId === intentId ? { ...previous, phase: "error", error: "支付二维码已过期，请重新点击解锁。" } : previous));
+        return;
+      }
+      try {
+        const result = await fetchDrawOriginalUnlockStatus(intentId);
+        if (cancelled) return;
+        if (result.paid || result.unlocked) {
+          void completeUnlockedOriginal(jobId);
+          return;
+        }
+        if (["cancelled", "expired"].includes(String(result.status || ""))) {
+          setCardUnlock((previous) => (previous && previous.jobId === jobId && previous.intentId === intentId ? { ...previous, phase: "error", error: "支付订单已失效，请重新点击解锁。" } : previous));
+          return;
+        }
+      } catch {
+        // 网络波动时继续重试，避免用户刚付完款就被中断。
+      }
+      if (!cancelled) timerId = window.setTimeout(poll, 2000);
+    }
+    timerId = window.setTimeout(poll, 1800);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [cardUnlock?.phase, cardUnlock?.intentId, cardUnlock?.jobId]);
 
   async function submitLuckyDraw() {
     if (!referenceFile) {
@@ -3446,7 +3707,7 @@ function LuckyDrawPage() {
                 type="button"
               >
                 <span className="lucky-draw-task-visual">
-                  {pack.status === "ready" && packTorn && pack.cards.length >= LUCKY_DRAW_STYLE_COUNT ? (
+                  {pack.status === "ready" && packTorn && pack.cards.length > 0 ? (
                     <span aria-hidden="true" className="lucky-draw-stack-thumb">
                       {pack.cards.slice(0, LUCKY_DRAW_STYLE_COUNT).map((card, cardIndex) => (
                         <img alt="" key={`${pack.key}-${cardIndex}`} src={card.imageUrl} style={{ "--i": cardIndex }} />
@@ -3552,6 +3813,74 @@ function LuckyDrawPage() {
             </section>
           </div>
         ) : null}
+
+        {cardUnlock ? (
+          <div className="lucky-draw-unlock-backdrop" onClick={() => setCardUnlock(null)} role="presentation">
+            <section
+              aria-label="解锁原图"
+              className={`lucky-draw-unlock-panel is-${cardUnlock.phase}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button aria-label="关闭" className="lucky-draw-composer-close" onClick={() => setCardUnlock(null)} type="button">×</button>
+              {cardUnlock.phase === "loading" ? (
+                <div className="lucky-draw-unlock-loading">
+                  <LoaderCircle className="spin" size={28} />
+                  <p>正在准备支付订单…</p>
+                </div>
+              ) : null}
+              {cardUnlock.phase === "pay" ? (
+                <div className="lucky-draw-unlock-pay">
+                  <h2>解锁高清原图</h2>
+                  <p className="draw-card-subtitle">
+                    {cardUnlock.styleName ? `「${cardUnlock.styleName}」` : "当前卡片"}原图 · ¥{((Number(cardUnlock.amountCents || 100)) / 100).toFixed(0)}
+                  </p>
+                  <div className="lucky-draw-unlock-qr">
+                    <img alt="微信支付二维码" src={cardUnlock.qrDataUrl} />
+                  </div>
+                  <p className="lucky-draw-unlock-hint">
+                    <span className="scan-upload-pulse" aria-hidden="true" />
+                    <span>请使用微信扫码支付，支付完成后自动加载原图</span>
+                  </p>
+                </div>
+              ) : null}
+              {cardUnlock.phase === "success" ? (
+                <div className="lucky-draw-unlock-result">
+                  <div className="lucky-draw-unlock-original">
+                    <img alt="解锁后的高清原图" src={cardUnlock.originalUrl} />
+                  </div>
+                  <div className="lucky-draw-unlock-download">
+                    <h2>原图已解锁</h2>
+                    <p className="draw-card-subtitle">使用手机微信扫码，在手机上查看并保存原图</p>
+                    <div className="lucky-draw-unlock-qr">
+                      <img alt="原图下载二维码" src={cardUnlock.downloadQrDataUrl} />
+                    </div>
+                    <p className="lucky-draw-unlock-tip">打开后长按图片即可保存到手机相册</p>
+                  </div>
+                </div>
+              ) : null}
+              {cardUnlock.phase === "error" ? (
+                <div className="lucky-draw-unlock-error">
+                  <AlertTriangle size={28} />
+                  <h2>操作未完成</h2>
+                  <p>{cardUnlock.error || "请稍后再试。"}</p>
+                  <button className="draw-card-primary" onClick={() => setCardUnlock(null)} type="button">关闭</button>
+                </div>
+              ) : null}
+            </section>
+          </div>
+        ) : null}
+
+        {cardActionNotice ? (
+          <div className="lucky-draw-unlock-backdrop" role="presentation">
+            <section aria-live="polite" className="lucky-draw-card-notice" role="status">
+              {cardActionNotice.busy ? <LoaderCircle className="spin" size={24} /> : <AlertTriangle size={24} />}
+              <p>{cardActionNotice.message}</p>
+              {!cardActionNotice.busy ? (
+                <button className="draw-card-primary" onClick={() => setCardActionNotice(null)} type="button">知道了</button>
+              ) : null}
+            </section>
+          </div>
+        ) : null}
       </section>
 
       {showAuthModal ? (
@@ -3563,6 +3892,7 @@ function LuckyDrawPage() {
           onAuthenticated={handleAuthAuthenticated}
           onClose={() => {
             pendingAfterAuthRef.current = false;
+            pendingRemakeRef.current = null;
             setShowAuthModal(false);
           }}
         />

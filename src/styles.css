@@ -15246,3 +15246,176 @@ textarea {
     width: 140px;
   }
 }
+
+/* ---------- 抽卡卡片：解锁原图与用此风格再做一张 ---------- */
+.lucky-draw-unlock-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 9, 11, 0.62);
+  backdrop-filter: blur(8px);
+}
+
+.lucky-draw-unlock-panel {
+  position: relative;
+  display: grid;
+  width: min(520px, 100%);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 26px 22px 22px;
+  border: 1px solid rgba(239, 225, 198, 0.16);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
+    rgba(20, 22, 28, 0.96);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f3ede1;
+}
+
+.lucky-draw-unlock-panel.is-success {
+  width: min(760px, 100%);
+}
+
+.lucky-draw-unlock-panel h2 {
+  margin: 0;
+  color: #fff8eb;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.lucky-draw-unlock-loading,
+.lucky-draw-unlock-error,
+.lucky-draw-unlock-pay {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 10px 0 4px;
+  text-align: center;
+}
+
+.lucky-draw-unlock-loading p,
+.lucky-draw-unlock-error p {
+  margin: 0;
+  color: rgba(248, 241, 228, 0.82);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.lucky-draw-unlock-qr {
+  display: grid;
+  place-items: center;
+  width: 212px;
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+.lucky-draw-unlock-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lucky-draw-unlock-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: rgba(248, 241, 228, 0.82);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.lucky-draw-unlock-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 20px;
+  align-items: center;
+  padding-top: 6px;
+}
+
+.lucky-draw-unlock-original {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lucky-draw-unlock-original img {
+  display: block;
+  width: 100%;
+  max-height: 64vh;
+  object-fit: contain;
+}
+
+.lucky-draw-unlock-download {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.lucky-draw-unlock-download .lucky-draw-unlock-qr {
+  width: 188px;
+}
+
+.lucky-draw-unlock-tip {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(243, 211, 154, 0.32);
+  border-radius: 14px;
+  background: rgba(243, 211, 154, 0.08);
+  color: #ffe8be;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lucky-draw-card-notice {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(360px, 100%);
+  padding: 24px 20px 20px;
+  border: 1px solid rgba(239, 225, 198, 0.16);
+  border-radius: 22px;
+  background: rgba(20, 22, 28, 0.96);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  color: #f3ede1;
+  text-align: center;
+}
+
+.lucky-draw-card-notice p {
+  margin: 0;
+  color: rgba(248, 241, 228, 0.86);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+@media (max-width: 720px) {
+  .lucky-draw-unlock-backdrop {
+    padding: 12px;
+  }
+
+  .lucky-draw-unlock-panel {
+    padding: 22px 16px 18px;
+  }
+
+  .lucky-draw-unlock-result {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .lucky-draw-unlock-original img {
+    max-height: 46vh;
+  }
+}

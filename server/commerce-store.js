@@ -229,6 +229,16 @@ export function createCommerceStore({ dbPath }) {
       FOREIGN KEY (account_id) REFERENCES commerce_accounts(id) ON DELETE CASCADE
     );
 
+    -- 抽卡卡片单张付费解锁原图（1 元）的权益记录。
+    CREATE TABLE IF NOT EXISTS commerce_draw_original_unlocks (
+      account_id TEXT NOT NULL,
+      job_id TEXT NOT NULL,
+      payment_intent_id TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (account_id, job_id),
+      FOREIGN KEY (account_id) REFERENCES commerce_accounts(id) ON DELETE CASCADE
+    );
+
     -- Original-image rights are granted either per shared resource or by an
     -- account's current paid total. Paid access is deliberately calculated at
     -- read time so a refunded payment cannot leave a stale global unlock.
@@ -701,6 +711,12 @@ export function createCommerceStore({ dbPath }) {
     const safeAccountId = String(accountId || "");
     const safeJobId = String(jobId || "");
     if (!safeAccountId || !safeJobId) return false;
+    if (db.prepare(`
+      SELECT 1
+      FROM commerce_draw_original_unlocks
+      WHERE account_id = ? AND job_id = ?
+      LIMIT 1
+    `).get(safeAccountId, safeJobId)) return true;
     return Boolean(db.prepare(`
       SELECT 1
       FROM orders o
@@ -712,6 +728,17 @@ export function createCommerceStore({ dbPath }) {
         AND i.job_id = ?
       LIMIT 1
     `).get(safeAccountId, safeAccountId, safeJobId));
+  }
+
+  function unlockDrawOriginal({ accountId, jobId, paymentIntentId = "" }) {
+    const safeAccountId = String(accountId || "");
+    const safeJobId = String(jobId || "");
+    if (!safeAccountId || !safeJobId) return false;
+    db.prepare(`
+      INSERT OR IGNORE INTO commerce_draw_original_unlocks (account_id, job_id, payment_intent_id, created_at)
+      VALUES (?, ?, ?, ?)
+    `).run(safeAccountId, safeJobId, String(paymentIntentId || ""), nowIso());
+    return true;
   }
 
   // 已提交定制但尚未付款（商家未确认收款）：用于给出更准确的下载提示。
@@ -2045,6 +2072,10 @@ export function createCommerceStore({ dbPath }) {
         WHERE id = ?
       `).run(String(transactionId || ""), now, nowIso(), intent.id);
       if (intent.kind === "physical_order") redeemPhysicalOrderOriginals(intent.accountId, intent.targetOrderId, now);
+      if (intent.kind === "draw_original_unlock") {
+        const jobId = String(intent.metadata?.jobId || "").trim();
+        if (jobId) unlockDrawOriginal({ accountId: intent.accountId, jobId, paymentIntentId: intent.id });
+      }
       if (intent.kind === "coin_purchase") {
         const coinCount = Math.max(0, Math.trunc(Number(intent.metadata?.coinCount || intent.amountCents / 100 || 0)));
         if (coinCount > 0) {
@@ -3094,6 +3125,7 @@ export function createCommerceStore({ dbPath }) {
     listOriginalDownloadAllowanceAdjustments,
     hasPaidCustomizedOrder,
     hasPurchasedDrawOriginal,
+    unlockDrawOriginal,
     hasPurchasedBookOriginal,
     hasPaidPhysicalOrder,
     isOriginalImageRedeemed,

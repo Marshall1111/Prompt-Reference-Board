@@ -242,9 +242,11 @@ const DEFAULT_PUBLIC_EXPERIENCE_TYPE = "draw-card";
 const DEFAULT_SUBJECT_CLASSIFIER_MODEL = "gpt-5.6-luna";
 const DEFAULT_SUBJECT_CLASSIFIER_BASE_URL = "https://api.openai.com/v1";
 const SUBJECT_CLASSIFIER_TIMEOUT_MS = 30000;
+const SUBJECT_CLASSIFIER_IMAGE_MAX_DIMENSION = 768;
+const SUBJECT_CLASSIFIER_IMAGE_JPEG_QUALITY = 72;
 const SUBJECT_CLASSIFIER_CONFIDENCE_THRESHOLD = 0.55;
-const BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS = Math.min(120000, Math.max(5000, Number(process.env.BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS) || 30000));
-const BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS = 200;
+const BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS = Math.min(120000, Math.max(5000, Number(process.env.BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS) || 25000));
+const BLIND_BOX_STYLE_PROMPT_SUMMARY_CHARS = 60;
 const LUCKY_DRAW_STYLE_COUNT = 5;
 const BLIND_BOX_TOP_STYLE_LIMIT = LUCKY_DRAW_STYLE_COUNT;
 const BLIND_BOX_RANKED_STYLE_LIMIT = LUCKY_DRAW_STYLE_COUNT * 2 + 2;
@@ -1023,15 +1025,36 @@ function getDefaultSubjectClassifierId(classifiers) {
   return classifiers[0]?.id || "";
 }
 
+function getSubjectClassifierSiteKey(classifier) {
+  const raw = String(classifier?.baseUrl || "").trim();
+  if (!raw) return `id:${String(classifier?.id || "")}`;
+  try {
+    const url = new URL(raw);
+    return `${url.protocol}//${url.host}`.toLowerCase();
+  } catch {
+    return raw.replace(/\/+$/, "").toLowerCase();
+  }
+}
+
 function getSubjectClassifierChain(requestedId = "") {
   const classifiers = getSubjectClassifierConfigs();
   if (!classifiers.length) return [];
 
   const selectedId = String(requestedId || getDefaultSubjectClassifierId(classifiers)).trim();
   const selected = classifiers.find((classifier) => classifier.id === selectedId) || classifiers[0];
-  return [selected]
-    .concat(classifiers.filter((classifier) => classifier.id !== selected.id))
-    .filter((classifier, index, list) => list.findIndex((item) => item.id === classifier.id) === index);
+  const ordered = [selected].concat(classifiers.filter((classifier) => classifier.id !== selected.id));
+  const seenIds = new Set();
+  const seenSites = new Set();
+  return ordered.filter((classifier) => {
+    if (!classifier) return false;
+    const id = String(classifier.id || "");
+    if (seenIds.has(id)) return false;
+    const siteKey = getSubjectClassifierSiteKey(classifier);
+    if (siteKey && seenSites.has(siteKey)) return false;
+    seenIds.add(id);
+    if (siteKey) seenSites.add(siteKey);
+    return true;
+  });
 }
 
 function normalizeDetectedSubject(value) {
@@ -1094,6 +1117,35 @@ function extractResponseText(payload) {
   return parts.join("\n").trim();
 }
 
+async function buildSubjectClassifierImagePayload(file) {
+  const fallback = {
+    mimeType: file.mimetype || "image/jpeg",
+    base64: Buffer.from(file.buffer).toString("base64")
+  };
+  try {
+    const sharp = await loadSharpModule();
+    if (!sharp) return fallback;
+    const resized = await sharp(file.buffer)
+      .rotate()
+      .resize({
+        width: SUBJECT_CLASSIFIER_IMAGE_MAX_DIMENSION,
+        height: SUBJECT_CLASSIFIER_IMAGE_MAX_DIMENSION,
+        fit: "inside",
+        withoutEnlargement: true
+      })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: SUBJECT_CLASSIFIER_IMAGE_JPEG_QUALITY, mozjpeg: true })
+      .toBuffer();
+    return {
+      mimeType: "image/jpeg",
+      base64: resized.toString("base64")
+    };
+  } catch (error) {
+    console.warn("Subject classifier image resize failed, using original image.", error?.message || error);
+    return fallback;
+  }
+}
+
 function parseSubjectClassificationResult(text) {
   const rawText = String(text || "").trim();
   if (!rawText) {
@@ -1131,7 +1183,7 @@ async function classifyUploadedSubject(file, options = {}) {
   }
 
   const traceId = String(options?.traceId || "").trim();
-  const base64Image = Buffer.from(file.buffer).toString("base64");
+  const classifierImage = await buildSubjectClassifierImagePayload(file);
 
   for (const classifier of classifiers) {
     const controller = new AbortController();
@@ -1167,7 +1219,7 @@ async function classifyUploadedSubject(file, options = {}) {
                 },
                 {
                   type: "input_image",
-                  image_url: `data:${file.mimetype || "image/jpeg"};base64,${base64Image}`
+                  image_url: `data:${classifierImage.mimeType};base64,${classifierImage.base64}`
                 }
               ]
             }
@@ -1476,18 +1528,17 @@ async function selectBlindBoxStyle(file, styles, options = {}) {
 
   const traceId = String(options?.traceId || "").trim();
   const preference = normalizeBlindBoxPreference(options?.preference);
-  const base64Image = Buffer.from(file.buffer).toString("base64");
   const recentStyleTitles = candidates
     .filter((style) => recentStyleIds.has(String(style.id)))
     .map((style) => String(style.title || "").trim())
     .filter(Boolean);
   const prompt = buildBlindBoxSelectionPrompt(buildBlindBoxStyleCatalog(candidates), preference, recentStyleTitles);
+  const classifierImage = await buildSubjectClassifierImagePayload(file);
+  const styleMap = new Map(candidates.map((style) => [String(style.id), style]));
+  const controllers = classifiers.map(() => new AbortController());
 
-  for (const classifier of classifiers) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS);
+  const attemptSelection = async (classifier, index) => {
     const startedAtMs = nowMs();
-
     try {
       const response = await fetch(`${classifier.baseUrl.replace(/\/+$/, "")}/responses`, {
         method: "POST",
@@ -1504,13 +1555,13 @@ async function selectBlindBoxStyle(file, styles, options = {}) {
                 { type: "input_text", text: prompt },
                 {
                   type: "input_image",
-                  image_url: `data:${file.mimetype || "image/jpeg"};base64,${base64Image}`
+                  image_url: `data:${classifierImage.mimeType};base64,${classifierImage.base64}`
                 }
               ]
             }
           ]
         }),
-        signal: controller.signal
+        signal: controllers[index].signal
       });
 
       const payload = await response.json().catch(() => ({}));
@@ -1523,56 +1574,85 @@ async function selectBlindBoxStyle(file, styles, options = {}) {
       const parsed = parseBlindBoxSelectionResult(extractResponseText(payload), allowedStyleIds);
       if (!parsed.rankedStyleIds.length) throw new Error("empty_style_selection");
 
-      const styleMap = new Map(candidates.map((style) => [String(style.id), style]));
       const rankedStyles = parsed.rankedStyleIds.map((styleId) => styleMap.get(styleId)).filter(Boolean);
       const chosenStyles = pickBlindBoxStyles(candidates, rankedStyles, parsed.subject, recentStyleIds);
-      const result = {
-        style: chosenStyles[0] || fallbackStyles[0] || null,
-        styles: chosenStyles,
-        subject: parsed.subject,
-        confidence: parsed.confidence,
-        providerId: classifier.id,
-        provider: classifier.name,
-        model: classifier.model,
-        durationMs: elapsedMs(startedAtMs),
-        rankedStyleIds: parsed.rankedStyleIds,
-        reason: parsed.reason || "matched",
-        fallbackUsed: false
+      return {
+        ok: true,
+        classifier,
+        result: {
+          style: chosenStyles[0] || fallbackStyles[0] || null,
+          styles: chosenStyles,
+          subject: parsed.subject,
+          confidence: parsed.confidence,
+          providerId: classifier.id,
+          provider: classifier.name,
+          model: classifier.model,
+          durationMs: elapsedMs(startedAtMs),
+          rankedStyleIds: parsed.rankedStyleIds,
+          reason: parsed.reason || "matched",
+          fallbackUsed: false
+        }
       };
-
-      logDrawCardTelemetry("blind_box_selection_succeeded", {
-        traceId,
-        providerId: result.providerId,
-        provider: result.provider,
-        model: result.model,
-        subject: result.subject,
-        confidence: result.confidence,
-        candidateCount: candidates.length,
-        rankedStyleIds: result.rankedStyleIds,
-        chosenStyleIds: chosenStyles.map((style) => String(style.id)),
-        recentStyleIds: Array.from(recentStyleIds),
-        reason: result.reason,
-        preference,
-        selectionMs: result.durationMs
-      });
-
-      return result;
     } catch (error) {
-      logDrawCardTelemetry("blind_box_selection_failed", {
-        traceId,
-        providerId: classifier.id,
-        provider: classifier.name,
-        model: classifier.model,
-        candidateCount: candidates.length,
-        selectionMs: elapsedMs(startedAtMs),
-        message: error?.name === "AbortError" ? "timeout" : String(error?.message || "unknown_error")
-      });
-    } finally {
-      clearTimeout(timeout);
+      return { ok: false, classifier, error, durationMs: elapsedMs(startedAtMs) };
     }
+  };
+
+  const winner = await new Promise((resolve) => {
+    let pending = classifiers.length;
+    let settled = false;
+    classifiers.forEach((classifier, index) => {
+      const timeout = setTimeout(() => controllers[index].abort(), BLIND_BOX_STYLE_SELECTION_TIMEOUT_MS);
+      attemptSelection(classifier, index).then((outcome) => {
+        clearTimeout(timeout);
+        if (settled) return;
+        if (outcome.ok) {
+          settled = true;
+          controllers.forEach((controller, otherIndex) => {
+            if (otherIndex !== index) controller.abort();
+          });
+          resolve(outcome.result);
+          return;
+        }
+        logDrawCardTelemetry("blind_box_selection_failed", {
+          traceId,
+          providerId: classifier.id,
+          provider: classifier.name,
+          model: classifier.model,
+          candidateCount: candidates.length,
+          selectionMs: outcome.durationMs,
+          message: outcome.error?.name === "AbortError" ? "timeout" : String(outcome.error?.message || "unknown_error")
+        });
+        pending -= 1;
+        if (pending === 0) {
+          settled = true;
+          resolve(null);
+        }
+      });
+    });
+  });
+
+  if (!winner) {
+    return { ...fallbackResult, reason: "all_failed" };
   }
 
-  return { ...fallbackResult, reason: "all_failed" };
+  logDrawCardTelemetry("blind_box_selection_succeeded", {
+    traceId,
+    providerId: winner.providerId,
+    provider: winner.provider,
+    model: winner.model,
+    subject: winner.subject,
+    confidence: winner.confidence,
+    candidateCount: candidates.length,
+    rankedStyleIds: winner.rankedStyleIds,
+    chosenStyleIds: winner.styles.map((style) => String(style.id)),
+    recentStyleIds: Array.from(recentStyleIds),
+    reason: winner.reason,
+    preference,
+    selectionMs: winner.durationMs
+  });
+
+  return winner;
 }
 
 function inferLegacyStyleSubjectType(style) {
@@ -4650,6 +4730,235 @@ app.get("/api/draw-card/sessions/:sessionId/reference", requireWebAccount, async
 
 app.get("/api/draw-card/sessions/:sessionId", requireWebAccount, async (req, res) => {
   return handleGetPublicExperienceSession(req, res, "draw-card");
+});
+
+app.post("/api/draw-card/sessions/:sessionId/torn", requireWebAccount, async (req, res) => {
+  const config = getPublicExperienceConfig("draw-card");
+  try {
+    const updated = await withDrawCardSessionSyncLock(req.params.sessionId, async () => {
+      const session = await readDrawCardSession(req.params.sessionId);
+      if (!session || normalizePublicExperienceType(session.experienceType) !== config.experienceType) {
+        throw createHttpError(404, config.missingSessionMessage);
+      }
+      assertVisitorOwnsSession(req, session, config);
+      if (session.tornAt) return session;
+      return saveDrawCardSession({ ...session, tornAt: new Date().toISOString() });
+    });
+    res.json({ sessionId: updated.sessionId, torn: Boolean(updated.tornAt), tornAt: updated.tornAt || null });
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || "同步撕开状态失败，请稍后再试。" });
+  }
+});
+
+const DRAW_ORIGINAL_UNLOCK_PRICE_CENTS = 100;
+const DRAW_ORIGINAL_DOWNLOAD_TTL_MS = 30 * 60 * 1000;
+const drawOriginalDownloadSessions = new Map();
+
+function pruneDrawOriginalDownloadSessions(now = Date.now()) {
+  for (const [token, entry] of drawOriginalDownloadSessions) {
+    if (!entry || entry.expiresAtMs <= now) drawOriginalDownloadSessions.delete(token);
+  }
+}
+
+async function resolveDrawCardOriginalJob(jobId) {
+  const safeJobId = String(jobId || "").trim();
+  if (!safeJobId) throw createHttpError(404, "原图不存在。");
+  const job = await readImageJob(safeJobId);
+  if (!job || normalizePublicExperienceType(job.experienceType) !== "draw-card" || String(job.status) !== "succeeded") {
+    throw createHttpError(404, "原图不存在或尚未生成完成。");
+  }
+  const file = await resolveJobImageFile(job);
+  if (!file) throw createHttpError(404, "原图文件不存在。");
+  return { job, file };
+}
+
+async function sendDrawOriginalFile(res, file, cacheControl = "private, max-age=300") {
+  const extension = path.extname(file).toLowerCase();
+  res.setHeader("Content-Disposition", `inline; filename="${path.basename(file)}"`);
+  res.setHeader("Cache-Control", cacheControl);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.type(mimeForExtension(extension) || "application/octet-stream");
+  await new Promise((resolve, reject) => {
+    res.sendFile(file, (error) => (error ? reject(error) : resolve()));
+  });
+}
+
+app.post("/api/draw-originals/unlock", requireWebAccount, async (req, res) => {
+  const config = getPublicExperienceConfig("draw-card");
+  try {
+    const sessionId = String(req.body?.sessionId || "").trim();
+    const jobId = String(req.body?.jobId || "").trim();
+    const session = await readDrawCardSession(sessionId);
+    if (!session || normalizePublicExperienceType(session.experienceType) !== config.experienceType) {
+      throw createHttpError(404, config.missingSessionMessage);
+    }
+    assertVisitorOwnsSession(req, session, config);
+    const item = (Array.isArray(session.items) ? session.items : []).find((entry) => String(entry?.jobId || "") === jobId);
+    if (!item) throw createHttpError(404, "未找到对应的抽卡卡片。");
+    await resolveDrawCardOriginalJob(jobId);
+
+    const accountId = req.webAccount.id;
+    if (commerceStore.hasPurchasedDrawOriginal(accountId, jobId)) {
+      return res.json({ unlocked: true, jobId, amountCents: DRAW_ORIGINAL_UNLOCK_PRICE_CENTS });
+    }
+
+    const intent = commerceStore.createPaymentIntent({
+      accountId,
+      outTradeNo: generateWechatOutTradeNo("DO"),
+      kind: "draw_original_unlock",
+      amountCents: DRAW_ORIGINAL_UNLOCK_PRICE_CENTS,
+      expiresAt: new Date(Date.now() + ORDER_PAYMENT_EXPIRE_MS).toISOString(),
+      metadata: {
+        jobId,
+        sessionId,
+        styleId: String(item.styleId || ""),
+        styleName: String(item.styleName || "")
+      }
+    });
+    const payment = await createWechatNativePayment({ intent, description: "抽卡原图解锁" });
+    res.status(201).json({
+      unlocked: false,
+      jobId,
+      amountCents: DRAW_ORIGINAL_UNLOCK_PRICE_CENTS,
+      intentId: intent.id,
+      expiresAt: intent.expiresAt,
+      payment
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || error.message || "创建支付订单失败，请稍后再试。" });
+  }
+});
+
+app.get("/api/draw-originals/unlock/:intentId", requireWebAccount, async (req, res) => {
+  try {
+    const intent = commerceStore.readPaymentIntent(String(req.params.intentId || ""));
+    if (!intent || intent.kind !== "draw_original_unlock" || String(intent.accountId) !== String(req.webAccount.id)) {
+      throw createHttpError(404, "支付订单不存在。");
+    }
+    const jobId = String(intent.metadata?.jobId || "");
+    const unlocked = Boolean(jobId) && commerceStore.hasPurchasedDrawOriginal(req.webAccount.id, jobId);
+    res.json({
+      intentId: intent.id,
+      jobId,
+      status: intent.status,
+      paid: intent.status === "paid" || unlocked,
+      unlocked,
+      paidAt: intent.paidAt || null,
+      expiresAt: intent.expiresAt || null
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || error.message || "查询支付状态失败，请稍后再试。" });
+  }
+});
+
+app.post("/api/draw-originals/:jobId/download-sessions", requireWebAccount, async (req, res) => {
+  try {
+    const jobId = String(req.params.jobId || "").trim();
+    if (!commerceStore.hasPurchasedDrawOriginal(req.webAccount.id, jobId)) {
+      throw createHttpError(403, "请先支付 1 元解锁原图。");
+    }
+    await resolveDrawCardOriginalJob(jobId);
+    const now = Date.now();
+    pruneDrawOriginalDownloadSessions(now);
+    const token = randomBytes(18).toString("base64url");
+    const expiresAtMs = now + DRAW_ORIGINAL_DOWNLOAD_TTL_MS;
+    drawOriginalDownloadSessions.set(token, { jobId, expiresAtMs });
+    res.status(201).json({ token, expiresAt: new Date(expiresAtMs).toISOString() });
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || error.message || "生成下载二维码失败，请稍后再试。" });
+  }
+});
+
+app.get("/api/draw-originals/download/:token", async (req, res) => {
+  try {
+    pruneDrawOriginalDownloadSessions();
+    const token = String(req.params.token || "").trim();
+    const entry = token ? drawOriginalDownloadSessions.get(token) : null;
+    if (!entry) throw createHttpError(404, "下载二维码已过期，请在电脑上重新生成。");
+    const { file } = await resolveDrawCardOriginalJob(entry.jobId);
+    await sendDrawOriginalFile(res, file, "private, no-store");
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || error.message || "加载原图失败，请稍后再试。" });
+  }
+});
+
+app.get("/api/draw-originals/:jobId/image", requireWebAccount, async (req, res) => {
+  try {
+    const jobId = String(req.params.jobId || "").trim();
+    if (!commerceStore.hasPurchasedDrawOriginal(req.webAccount.id, jobId)) {
+      throw createHttpError(403, "请先支付 1 元解锁原图。");
+    }
+    const { file } = await resolveDrawCardOriginalJob(jobId);
+    await sendDrawOriginalFile(res, file);
+  } catch (error) {
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || error.message || "加载原图失败，请稍后再试。" });
+  }
+});
+
+app.post("/api/draw-card/sessions/:sessionId/remake", requireWebAccount, async (req, res) => {
+  const config = getPublicExperienceConfig("draw-card");
+  try {
+    const session = await readDrawCardSession(req.params.sessionId);
+    if (!session || normalizePublicExperienceType(session.experienceType) !== config.experienceType) {
+      throw createHttpError(404, config.missingSessionMessage);
+    }
+    assertVisitorOwnsSession(req, session, config);
+    if (!req.webAccount?.isRegistered) {
+      return res.status(401).json({ message: "请先登录后再开始制作。" });
+    }
+    const jobId = String(req.body?.jobId || "").trim();
+    const item = (Array.isArray(session.items) ? session.items : []).find((entry) => String(entry?.jobId || "") === jobId);
+    if (!item || !item.styleId) throw createHttpError(404, "未找到对应的卡片风格。");
+    const job = await readImageJob(jobId);
+    if (!job || String(job.status) !== "succeeded") throw createHttpError(409, "该卡片尚未生成完成。");
+
+    const reference = await readPublicExperienceSessionReference(session);
+    const buffer = await readFile(reference.file);
+    const file = {
+      originalname: path.basename(reference.file),
+      mimetype: reference.mimeType,
+      size: buffer.length,
+      buffer
+    };
+    const visitor = await getVisitorState(req);
+    const estimatedCost = await estimateDrawCardQuotaCost({
+      experienceType: config.experienceType,
+      selectedStyleIds: [item.styleId],
+      requestedDrawCount: 1,
+      blindBox: false
+    });
+    enforcePublicRateLimits(req);
+    if (Number(req.webAccount.creditBalance || 0) < estimatedCost) {
+      throw createHttpError(409, `本次需要 ${estimatedCost} 枚币，当前剩余 ${Number(req.webAccount.coinBalance || req.webAccount.creditBalance || 0)} 枚币。`, "币不足，可定制冰箱贴获得更多币。");
+    }
+    await enforceVisitorRunningJobLimit(visitor.visitorId, config);
+
+    const nextSession = await createDrawCardSession(file, visitor, {
+      experienceType: config.experienceType,
+      traceId: req.get("x-draw-trace-id") || randomUUID(),
+      requestStartedAtMs: Date.now(),
+      selectedStyleIds: [item.styleId],
+      requestedDrawCount: 1,
+      requestedSubjectType: session.requestedSubjectType || "",
+      blindBox: false,
+      blindBoxPreference: "",
+      accountId: req.webAccount.id,
+      recentBlindBoxStyleIds: []
+    });
+    res.status(202).json(toPublicDrawCardSession(nextSession));
+  } catch (error) {
+    if (error.message === "UNSUPPORTED_IMAGE_TYPE") {
+      return res.status(400).json({ message: "请上传 JPG、PNG 或 WebP 图片。" });
+    }
+    console.error(error);
+    res.status(error.status || 500).json({ message: error.publicMessage || error.message || config.unavailableMessage });
+  }
 });
 
 app.post("/api/fridge-magnet/sessions", requireWebAccount, beginDrawCardRequestTelemetry, upload.single("image"), async (req, res) => {
@@ -16024,6 +16333,7 @@ function normalizeDrawCardSession(session) {
         .sort((a, b) => a.order - b.order)
     : [];
   const summary = summarizeDrawCardJobStatuses(normalizedItems);
+  const tornAt = String(session?.tornAt || "");
   return {
     sessionId: String(session?.sessionId || ""),
     traceId: String(session?.traceId || ""),
@@ -16035,6 +16345,8 @@ function normalizeDrawCardSession(session) {
     createdAt: session?.createdAt || null,
     updatedAt: session?.updatedAt || null,
     completedAt: session?.completedAt || null,
+    tornAt: tornAt || null,
+    torn: Boolean(tornAt),
     failedReason: String(session?.failedReason || ""),
     quotaChargedAt: session?.quotaChargedAt || null,
     quotaChargedCount,
@@ -16101,6 +16413,8 @@ function toPublicDrawCardSession(session) {
     createdAt: current.createdAt,
     updatedAt: current.updatedAt,
     completedAt: current.completedAt,
+    torn: current.torn,
+    tornAt: current.tornAt,
     failedReason: current.failedReason,
     charged: current.charged,
     quotaChargedAt: current.quotaChargedAt,

@@ -184,18 +184,20 @@ i{font-style:normal}
 .fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}   /* all the confetti on one canvas: 240 moving elements would each be a layer of their own */
 
 /* ---------- chrome ---------- */
-.again{position:fixed;left:50%;bottom:max(24px,5vh);z-index:5;translate:-50% 0;white-space:nowrap;-webkit-tap-highlight-color:transparent;font:inherit;font-size:15px;font-weight:700;padding:12px 22px;border-radius:999px;background:linear-gradient(135deg,#f1dfc3,#b98f58);color:#111214;cursor:pointer;
-  border:1px solid transparent;box-shadow:0 1px 0 rgb(255 255 255/.35) inset,0 10px 24px -12px rgb(0 0 0/.65);
-  transition:opacity .3s var(--ease-out),scale .16s var(--ease-out)}
-@starting-style{.again{opacity:0}}
-.again:active{scale:.97}
-.again:focus-visible{outline:2px solid #f3d39a;outline-offset:3px}
 .mute{-webkit-tap-highlight-color:transparent;position:fixed;right:16px;top:16px;z-index:6;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid rgba(239,225,198,.18);border-radius:50%;background:rgba(255,255,255,.08);color:var(--ink);cursor:pointer;transition:scale .16s cubic-bezier(.23,1,.32,1),background-color .16s}
 .mute:active{scale:.94}
 .mute:focus-visible{outline:2px solid #f3d39a;outline-offset:3px}
 .mute .off,.mute[aria-pressed="true"] .on{display:none}
 .mute[aria-pressed="true"] .off{display:block}
 @media (hover:hover) and (pointer:fine){.mute:hover{background:rgba(255,255,255,.16)}}
+.card-actions{position:fixed;left:50%;top:0;z-index:8;translate:-50% 0;width:min(330px,calc(100vw - 36px));display:flex;flex-direction:column;gap:10px;-webkit-tap-highlight-color:transparent}
+.card-actions[hidden]{display:none}
+.card-action{width:100%;height:48px;border-radius:999px;border:0;font:700 15px/1 system-ui,sans-serif;letter-spacing:.02em;cursor:pointer;transition:scale .16s var(--ease-out),filter .16s var(--ease-out),background-color .16s}
+.card-action:active{scale:.97}
+.card-action:focus-visible{outline:2px solid #f3d39a;outline-offset:3px}
+.card-action.primary{background:linear-gradient(135deg,#f6e4c4,#c99a55);color:#17130d;box-shadow:0 12px 28px -14px rgb(0 0 0/.7),inset 0 1px 0 rgb(255 255 255/.45)}
+.card-action.secondary{background:rgba(20,21,24,.78);color:#f3ede1;border:1px solid rgba(243,237,225,.28);backdrop-filter:blur(12px);box-shadow:0 12px 28px -16px rgb(0 0 0/.7)}
+@media (hover:hover) and (pointer:fine){.card-action.primary:hover{filter:brightness(1.05)}.card-action.secondary:hover{background:rgba(38,40,46,.88)}}
 @media (pointer:coarse){   /* phones: a card's thickness needs only one edge layer at this size, and the pack's colour shimmer is a filter redrawn on every tilt */
   .slab:nth-child(-n+2){display:none}
   .orb .body{filter:none}
@@ -234,14 +236,17 @@ i{font-style:normal}
   <canvas class="fx" id="fx" aria-hidden="true"></canvas>
   <div class="pending-status" id="pending" role="status" aria-live="polite" hidden><i></i><span>抽卡进行中</span></div>
 </main>
-<button class="again" id="again" type="button" hidden>再抽一包</button>
+<div class="card-actions" id="card-actions" role="group" aria-label="卡片操作" hidden>
+  <button class="card-action primary" id="card-unlock" type="button">1元解锁原图</button>
+  <button class="card-action secondary" id="card-remake" type="button">用此风格再做一张</button>
+</div>
 <button class="mute" id="mute" type="button" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><g class="on"><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.8a7.5 7.5 0 0 1 0 10.4"/></g><g class="off"><path d="m15.5 9.5 5 5m0-5-5 5"/></g></g></svg></button>
 <p class="sr" id="live" aria-live="polite"></p>
 
 <script src="/foil-pack/art.js"></script>
 <script>
 const $ = s => document.querySelector(s);
-const scene = $('#scene'), pack = $('#pack'), flap = $('#flap'), hit = $('#hit'), ground = $('#ground'), again = $('#again'), live = $('#live'), pendingEl = $('#pending');
+const scene = $('#scene'), pack = $('#pack'), flap = $('#flap'), hit = $('#hit'), ground = $('#ground'), live = $('#live'), pendingEl = $('#pending'), actionsEl = $('#card-actions'), unlockBtn = $('#card-unlock'), remakeBtn = $('#card-remake');
 const body = [...pack.querySelectorAll(':scope > .skin')], bodyLip = pack.querySelector('.lips .lip');
 const boxOf = ([l, t, w]) => `left:${l}%;top:${t}%;width:${w}%`;
 const rig = ({ body, eyes, mouth, joy }) => `<img class="body" src="${body}" alt="">${eyes.map(e => `<i class="eye" style="${boxOf(e)}"><img class="pupil" src="${e[3]}" alt=""></i>`).join('')}<img class="smile" style="${boxOf(mouth)}" src="${mouth[3]}" alt="">${joy ? `<img class="joy" style="${boxOf(joy)}" src="${joy[3]}" alt="">` : ''}`;
@@ -297,7 +302,7 @@ const squeeze = new Spring(0, .3, .45), glow = new Spring(0, .5);   // the clenc
 const rays = $('#rays'), flow = $('#flow');
 let anchor = { y: 0, rz: 0 };   // where the pack last held the flow
 const pointer = { x: innerWidth / 2, y: innerHeight / 2, in: false };
-let state, settle, jag, fall, fly, drag, wasDrag = false, viaKey = false, cards = [], bits = [], spreadAt = 0;
+let state, settle, jag, fall, fly, drag, wasDrag = false, cards = [], bits = [], spreadAt = 0, actionCard = null;
 let calm = false, t = 0, last = performance.now(), openedAt = 0, blinkAt = 2.5, nudgeAt = 5, PW, PH, skin;
 const fx = $('#fx'), fxc = fx.getContext('2d'), BIT = [new Path2D(), new Path2D(), new Path2D('M0-6 1.3-1.3 6 0 1.3 1.3 0 6-1.3 1.3-6 0-1.3-1.3Z')];   // a dot, a strip, a sparkle
 BIT[0].arc(0, 0, 4.5, 0, 7); BIT[1].roundRect(-3.5, -6, 7, 12, 2);
@@ -314,6 +319,7 @@ function applySkin(color) {
 function clearCards() {
   for (const c of cards) c.el.remove();
   cards = [];
+  actionCard = null; actionsEl.hidden = true;
   bits = [];
   if (fxUsed) { fxc.setTransform(1, 0, 0, 1, 0, 0); fxc.clearRect(0, 0, fx.width, fx.height); fxUsed = false; }
   if (settle) { clearTimeout(settle); settle = 0; }
@@ -327,7 +333,7 @@ function enter(color) {
   state = 'enter';
   drained = false;
   scene.classList.remove('pending');
-  pendingEl.hidden = true; again.hidden = true;
+  pendingEl.hidden = true;
   applySkin(color);
   path();
   for (const s of body) s.style.clipPath = '';
@@ -342,7 +348,7 @@ function enter(color) {
   settle = setTimeout(() => state = 'idle', reduce ? 0 : 950);
 }
 
-/* waiting while the five images are generated: a grey pouch you cannot tear, with a "再抽一包" button so a new draw can start right away */
+/* waiting while the five images are generated: a grey pouch you cannot tear, while the sidebar's "新建抽卡" can start a new draw */
 function enterPending() {
   document.documentElement.classList.remove('booting');
   clearCards();
@@ -361,7 +367,6 @@ function enterPending() {
   edition.textContent = 'Standby';
   hit.disabled = true; hit.setAttribute('aria-disabled', 'true');
   pendingEl.hidden = false;
-  again.hidden = false; again.textContent = '再抽一包';
   fall = fly = drag = null; spreadAt = 0; tear.last = 0; tear.dir = 1;
   for (const s of [tear.p, tear.th, tear.ph, squeeze, glow, ...Object.values(P)]) s.x = s.to = s.v = 0;
   for (const s of Object.values(P)) s.set(.7, .28);
@@ -433,7 +438,6 @@ function start() { if (!pack.classList.contains('hurt')) sfx?.eep(); flap.classL
 function finish(response) { tear.p.set(response); tear.p.to = 1; tear.th.to = rand(14, 30); tear.ph.to = -rand(20, 44); }
 
 hit.addEventListener('pointerdown', e => {
-  viaKey = false;
   if (e.button || drag) return;   // the main button and the first finger only
   if (state === 'enter') {   // grabbed out of the air: it stops flying and it's yours
     clearTimeout(settle); state = 'idle'; squeeze.v -= 6;
@@ -476,7 +480,6 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) hit.add
 hit.addEventListener('click', e => {
   if (wasDrag && e.detail) return wasDrag = false;
   if (state !== 'idle') return;
-  viaKey = e.detail === 0;
   if (!tear.p.to) tear.dir = Math.random() < .5 ? -1 : 1;   // a press tears it for you, from either side
   start(); finish(tear.p.to ? .18 : .55);   // press it again, or press one already half torn, and it rips the rest of the way, fast, the way it was going
 });
@@ -524,7 +527,8 @@ function orbit(c) {
 function fan(c) {
   const n = cards.length, m = c.slot - (n - 1) / 2, vw = innerWidth;
   const maxW = Math.max(...cards.map(x => x.baseW)), maxH = Math.max(...cards.map(x => x.baseH));
-  if (innerHeight > vw * 1.15) {   // a tall screen has height to spare and no width: two up, one in the middle, two down, as if tossed on a table, big enough that every character shows
+  if (n === 1) return { x: 0, y: -innerHeight * .03, z: 0, rz: 0, s: clamp(Math.min((vw - 46) / maxW, innerHeight * .68 / maxH), .6, 1.05) };
+  if (innerHeight > vw * 1.15 && n === 5) {   // a tall screen has height to spare and no width: two up, one in the middle, two down, as if tossed on a table, big enough that every character shows
     const s = Math.min((vw - 34) / 2 / maxW, (innerHeight - 150) / 2.72 / maxH, 1), dw = maxW * s, dh = maxH * s, [X, Y, rz] = [[-1, -1, -4], [1, -1, 4], [0, 0, 0], [-1, 1, 3], [1, 1, -3]][c.slot];
     return { x: X * (dw / 2 + 5), y: -15 + Y * dh * .86, z: X || Y ? 0 : 40, rz, s };
   }
@@ -565,7 +569,7 @@ function spawn(shuffleOrder = true) {
     el.style.setProperty('--cw', box.w.toFixed(2) + 'px');
     el.style.setProperty('--ch', box.h.toFixed(2) + 'px');
     scene.append(el);
-    const c = { el, d, i, slot: DATA.length - 1 - i, baseW: box.w, baseH: box.h, face: el.querySelector('.face'), eyes: [...el.querySelectorAll('.eye')], blinkAt: t + rand(.6, 3.2), phase: 'in', hover: false, hx: .5, hy: .5,
+    const c = { el, d, i, slot: DATA.length - 1 - i, baseW: box.w, baseH: box.h, face: el.querySelector('.face'), eyes: [...el.querySelectorAll('.eye')], blinkAt: t + rand(.6, 3.2), phase: 'in', hover: false, hx: .5, hy: .5, pinUntil: 0,
       p: pose({ x: P.x.x, y: P.y.x + PH * ((Math.max(...jag.map(q => q[1])) + .8 + 38.2) / 100 - .5), z: 3.5 - i * 1.75, rx: 0, ry: 0, rz: P.rz.x, s: .94 }, .55, .22) };
     el.tabIndex = 0;   // the keyboard visits them too: picked, a card lifts and smiles just as it does under the pointer
     el.addEventListener('focus', () => c.kb = el.matches(':focus-visible'));
@@ -676,7 +680,10 @@ function frame(now) {
   }
   for (const c of cards) if (c.phase === 'orbit') orbit(c);
   [...cards].sort((a, b) => a.p.z.x - b.p.z.x).forEach((c, i) => c.rank = i + 1);   // the ones nearest you are drawn on top
-  const hot = pointer.in || pointer.tap ? aimed() : null, tall = innerHeight > innerWidth * 1.15; pointer.tap = false;
+  const hot = pointer.in || pointer.tap ? aimed() : null, tall = innerHeight > innerWidth * 1.15;
+  const tapped = pointer.tap ? (pointer.tapEl ? cards.find(c => c.el === pointer.tapEl) || hot : hot) : null;
+  pointer.tap = false; pointer.tapEl = null;
+  if (tapped && t >= tapped.pinUntil) for (const other of cards) if (other !== tapped) other.pinUntil = 0;
   for (const c of cards) {
     const p = c.p, since = t - openedAt;
     if (c.phase === 'in' && !reduce && since > c.i * .022) { c.phase = 'shot'; p.s.to = 1; p.y.k = 0; p.y.c = 1.2; p.y.v = -rand(1250, 1450) * PH / 420; }
@@ -687,18 +694,36 @@ function frame(now) {
       c.el.style.opacity = '1';
     }
     if (c.phase === 'spread') {
-      if (c === hot) c.until = t + (pointer.touch ? 1.1 : 0);   // a tapped card stays up for a moment after the finger has gone
-      c.hover = c === hot || t < c.until || c.kb;
+      if (c === tapped) {   // 点一下放大居中并显示操作按钮；放大期间再点一下则立刻缩回去
+        if (t < c.pinUntil) { c.pinUntil = 0; c.until = 0; c.hoverBlockUntil = t + .6; }
+        else c.pinUntil = t + 8;
+      }
+      const pin = t < c.pinUntil, blocked = t < (c.hoverBlockUntil || 0);
+      if (c === hot && !blocked) c.until = t + (pointer.touch ? 1.1 : 0);   // a tapped card stays up for a moment after the finger has gone
+      c.hover = (!blocked && (c === hot || t < c.until)) || c.kb || pin;
       if (c.kb && c !== hot) { c.hx = .5 + Math.sin(t * 1.7) * .22 * motion; c.hy = .5 + Math.cos(t * 1.3) * .16 * motion; }   // picked with the keyboard, it shows off its foil by itself
       const f = c.f, w = t * .8 + c.i * 1.9, on = c.hover;
       if (on !== c.glad) { c.glad = on; c.el.classList.toggle('glad', on); if (on) sfx?.lift(c.slot); }
       if (motion && t > c.blinkAt) { c.blinkAt = t + rand(2.2, 5.5); blink(c.eyes, Math.random() < .25 ? 2 : 1); }   // now and then a double blink
-      p.x.to = f.x; p.s.to = f.s;
-      p.y.to = f.y + (on ? -16 : Math.sin(w * 1.2) * 5 * motion);
-      p.z.to = f.z + (on ? 110 : 0);
-      p.rz.to = on ? f.rz * .3 : f.rz;
-      p.rx.to = on ? (.5 - c.hy) * 36 : Math.cos(w * .9) * 4 * motion;
-      p.ry.to = on ? (c.hx - .5) * 40 : Math.sin(w) * 8 * motion;
+      if (pin) {
+        const z = 120, near = 1400 / (1400 - z), actionsH = 106, gap = 14, topPad = 16, bottomPad = 16;
+        const maxCardH = Math.max(160, innerHeight - topPad - bottomPad - actionsH - gap);
+        const scale = Math.min(innerWidth * .84 / (c.baseW * near), maxCardH / (c.baseH * near), 2.6);
+        const cardH = c.baseH * near * scale, groupTop = Math.max(topPad, (innerHeight - (cardH + gap + actionsH)) / 2);
+        p.x.to = 0; p.y.to = groupTop + cardH / 2 - innerHeight / 2; p.z.to = z;   // 放大卡片并整体上移，给下方按钮留出空间
+        p.s.to = scale;
+        p.rz.to = 0;
+        p.rx.to = (.5 - c.hy) * 18;
+        p.ry.to = (c.hx - .5) * 22;
+        c.actionsTop = groupTop + cardH + gap;
+      } else {
+        p.x.to = f.x; p.s.to = f.s;
+        p.y.to = f.y + (on ? -16 : Math.sin(w * 1.2) * 5 * motion);
+        p.z.to = f.z + (on ? 110 : 0);
+        p.rz.to = on ? f.rz * .3 : f.rz;
+        p.rx.to = on ? (.5 - c.hy) * 36 : Math.cos(w * .9) * 4 * motion;
+        p.ry.to = on ? (c.hx - .5) * 40 : Math.sin(w) * 8 * motion;
+      }
     }
     // inside the pack a card copies its tilt so it never pokes through the wrapper; once out, motion leans it like a card through air
     const loose = c.phase === 'spread' || c.phase === 'orbit' || c.phase === 'enter';
@@ -714,10 +739,19 @@ function frame(now) {
       }
     }
   }
+  const pinned = cards.find(c => c.phase === 'spread' && t < c.pinUntil) || null;
+  if (pinned) {
+    actionCard = pinned;
+    actionsEl.hidden = false;
+    const top = clamp(Number(pinned.actionsTop ?? innerHeight - 122), 10, Math.max(10, innerHeight - 118));
+    actionsEl.style.top = `${top.toFixed(1)}px`;
+  } else {
+    actionCard = null;
+    if (!actionsEl.hidden) actionsEl.hidden = true;
+  }
   if (state === 'open' && spreadAt && t > spreadAt + (reduce ? .1 : ORBIT + .3)) {
-    state = 'spread'; again.hidden = false;
+    state = 'spread';
     if (parent !== window) parent.postMessage({ type: 'lucky-pack:spread' }, location.origin);
-    if (viaKey) again.focus();
   }
 
   // confetti is paper in still air. gravity pulls it as hard as it pulls the pack; drag, which goes with the square of the speed, kills the pop in a moment
@@ -748,7 +782,7 @@ function frame(now) {
 
 const track = e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.in = true; pointer.touch = e.pointerType !== 'mouse'; };
 addEventListener('pointermove', track);
-addEventListener('pointerdown', e => { track(e); pointer.tap = true; });
+addEventListener('pointerdown', e => { track(e); pointer.tap = true; pointer.tapEl = e.target instanceof Element ? e.target.closest('.card') : null; });
 document.documentElement.addEventListener('pointerleave', () => pointer.in = false);
 addEventListener('blur', e => { letGo(e); pointer.in = false; });   // switched away: whatever was held gets let go of
 addEventListener('resize', () => { if (!innerWidth || !innerHeight) return; measure(); fit(); for (const c of cards) { const box = cardBox(c.d.ratio); c.baseW = box.w; c.baseH = box.h; c.el.style.setProperty('--cw', box.w.toFixed(2) + 'px'); c.el.style.setProperty('--ch', box.h.toFixed(2) + 'px'); if (c.f) c.f = fan(c); } if (state === 'idle' && tear.p.x > 0) clips(Math.min(1, tear.p.x)); });   // cards in the air or on the table glide to their new places
@@ -756,10 +790,6 @@ addEventListener('keydown', e => {   // along the row with the arrow keys, from 
   if (state !== 'spread' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
   const d = e.key === 'ArrowLeft' ? -1 : 1, at = cards.find(c => c.el === document.activeElement), slot = at ? clamp(at.slot + d, 0, cards.length - 1) : d > 0 ? 0 : cards.length - 1;
   cards.find(c => c.slot === slot).el.focus({ preventScroll: true }); e.preventDefault();
-});
-again.addEventListener('click', () => {
-  sfx?.tick();
-  if (parent !== window) parent.postMessage({ type: 'lucky-pack:again' }, location.origin);
 });
 
 /* rounded, bulging sides: strips stacked through the pouch's depth, each pushed out a little further toward the middle
@@ -1019,8 +1049,20 @@ function restoreSpread(color, options = {}) {
       c.landAt = t;
     }
   }
-  again.hidden = false; again.textContent = '再抽一包';
   live.textContent = '已撕开的铝箔包：' + DATA.map(d => d.name).join('，');
+}
+
+function triggerCardAction(action) {
+  if (!actionCard) return;
+  const c = actionCard, d = c.d;
+  c.pinUntil = 0; c.until = 0; c.hoverBlockUntil = t + .6;
+  actionCard = null; actionsEl.hidden = true;
+  sfx?.tick();
+  if (parent !== window) parent.postMessage({ type: 'lucky-pack:card-action', action, jobId: d.jobId || '', styleId: d.styleId || '', name: d.name || '' }, location.origin);
+}
+for (const [btn, action] of [[unlockBtn, 'unlock'], [remakeBtn, 'remake']]) {
+  btn.addEventListener('pointerdown', e => e.stopPropagation());
+  btn.addEventListener('click', e => { e.stopPropagation(); triggerCardAction(action); });
 }
 
 const ratioCache = new Map();
@@ -1029,17 +1071,17 @@ let loadingKey = '', loadingTorn = false, loadingSig = '', loadingToken = 0;
 let renderedKey = '', renderedTorn = false;
 function startWithCards(list, options = {}) {
   const valid = Array.isArray(list) ? list.filter(card => card && card.imageUrl).slice(0, 5) : [];
-  if (valid.length < 5) return;
+  if (valid.length < 1) return;
   const key = String(options.key || '');
   const torn = Boolean(options.torn);
-  const sig = valid.map(card => `${card.imageUrl}|${card.name || ''}`).join('::') + `|${options.color || ''}`;
+  const sig = valid.map(card => `${card.imageUrl}|${card.name || ''}|${card.jobId || ''}`).join('::') + `|${options.color || ''}`;
   if (key && key === renderedKey && mode === 'cards') return;   // 同一包重复通知（例如刚撕开后父页面回传 torn）不重复重建
   if (key && key === loadingKey && torn === loadingTorn && sig === loadingSig) return;
   const token = ++loadingToken;
   loadingKey = key; loadingTorn = torn; loadingSig = sig;
   pendingKey = '';
   Promise.all(valid.map((card, index) => {
-    const item = { name: card.name || `风格 ${index + 1}`, imageUrl: card.imageUrl };
+    const item = { name: card.name || `风格 ${index + 1}`, imageUrl: card.imageUrl, jobId: card.jobId || '', styleId: card.styleId || '' };
     if (ratioCache.has(item.imageUrl)) return Promise.resolve({ ...item, ratio: ratioCache.get(item.imageUrl) });
     return new Promise(resolve => {
       const img = new Image();

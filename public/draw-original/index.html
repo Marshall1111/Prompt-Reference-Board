@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111214">
+<title>抽卡高清原图</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(circle at 50% 0%, rgba(223, 198, 163, 0.16), transparent 42%),
+      linear-gradient(180deg, #0f1012 0%, #17181c 46%, #111214 100%);
+    color: #f3ede1;
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { width: min(560px, 100%); margin: 0 auto; display: grid; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; color: rgba(243, 237, 225, 0.82); font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
+  .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, #f1dfc3, #b98f58); color: #111214; font-weight: 800; }
+  .panel {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    border: 1px solid rgba(239, 225, 198, 0.14);
+    border-radius: 22px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)),
+      rgba(21, 22, 25, 0.78);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .state { display: grid; gap: 12px; justify-items: center; padding: 26px 8px; text-align: center; }
+  .state[hidden] { display: none; }
+  h1 { margin: 0; color: #fff8eb; font-size: 20px; line-height: 1.3; }
+  p { margin: 0; line-height: 1.65; color: rgba(248, 241, 228, 0.82); font-size: 14px; }
+  .spinner { width: 30px; height: 30px; border: 3px solid rgba(243, 211, 154, 0.25); border-top-color: #f3d39a; border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .original { display: block; width: 100%; height: auto; border-radius: 16px; background: rgba(255, 255, 255, 0.04); }
+  .media { display: grid; gap: 12px; }
+  .save-tip {
+    display: grid;
+    gap: 4px;
+    padding: 13px 14px;
+    border: 1px solid rgba(243, 211, 154, 0.32);
+    border-radius: 16px;
+    background: rgba(243, 211, 154, 0.08);
+    text-align: center;
+  }
+  .save-tip strong { color: #ffe8be; font-size: 16px; }
+  .save-tip span { color: rgba(248, 241, 228, 0.78); font-size: 13px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="brand"><span class="brand-mark">AI</span><span>AI 小画家 · 抽卡原图</span></div>
+  <section class="panel">
+    <div class="state" id="loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1>正在加载高清原图…</h1>
+      <p>请稍候，原图马上显示。</p>
+    </div>
+    <div class="state" id="expired" hidden>
+      <h1>原图链接已失效</h1>
+      <p>下载二维码已过期，请在电脑上重新生成二维码后再扫码。</p>
+    </div>
+    <div class="media" id="result" hidden>
+      <img alt="抽卡高清原图" class="original" id="original" />
+      <div class="save-tip">
+        <strong>长按上方图片保存到手机相册</strong>
+        <span>微信内长按图片，选择“保存图片”即可保存高清原图。</span>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  var token = new URLSearchParams(location.search).get("t") || "";
+  var loading = document.getElementById("loading");
+  var expired = document.getElementById("expired");
+  var result = document.getElementById("result");
+  var original = document.getElementById("original");
+
+  function showExpired() {
+    loading.hidden = true;
+    result.hidden = true;
+    expired.hidden = false;
+  }
+
+  if (!token) {
+    showExpired();
+  } else {
+    original.addEventListener("load", function () {
+      loading.hidden = true;
+      expired.hidden = true;
+      result.hidden = false;
+    });
+    original.addEventListener("error", showExpired);
+    original.src = "/api/draw-originals/download/" + encodeURIComponent(token);
+  }
+</script>
+</body>
+</html>
