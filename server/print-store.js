@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -159,6 +160,39 @@ export function createPrintStore({ dbPath }) {
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_print_presets_name ON print_presets(name);
   `);
+
+  // 从 data/print-presets.json 补齐/更新打印预设：数据库里没有的按 ID 新增，已有且种子更新则覆盖。
+  const presetSeedPath = path.join(path.dirname(path.resolve(dbPath)), "print-presets.json");
+  if (fs.existsSync(presetSeedPath)) {
+    try {
+      const seeds = JSON.parse(fs.readFileSync(presetSeedPath, "utf8"));
+      if (Array.isArray(seeds)) {
+        const readPreset = db.prepare("SELECT preset_id, updated_at FROM print_presets WHERE preset_id = ?");
+        const insertPreset = db.prepare("INSERT INTO print_presets (preset_id, name, config, created_at, updated_at) VALUES (?, ?, ?, ?, ?)");
+        const updatePreset = db.prepare("UPDATE print_presets SET name = ?, config = ?, updated_at = ? WHERE preset_id = ?");
+        for (const seed of seeds) {
+          const id = String(seed?.id || "").trim();
+          const name = String(seed?.name || "").trim();
+          if (!id || !name) continue;
+          const config = JSON.stringify(seed?.config && typeof seed.config === "object" ? seed.config : {});
+          const createdAt = String(seed?.createdAt || nowIso());
+          const updatedAt = String(seed?.updatedAt || createdAt);
+          try {
+            const existing = readPreset.get(id);
+            if (!existing) {
+              insertPreset.run(id, name, config, createdAt, updatedAt);
+            } else if (String(existing.updated_at || "") < updatedAt) {
+              updatePreset.run(name, config, updatedAt, id);
+            }
+          } catch {
+            // 单条种子异常（如名称冲突）不影响其他预设。
+          }
+        }
+      }
+    } catch {
+      // 种子文件损坏时忽略，避免阻塞服务启动。
+    }
+  }
 
   // 兼容旧库：后台需要随时查看明文令牌，缺列时补上（老设备该列为空）。
   const deviceColumns = db.prepare("PRAGMA table_info(print_devices)").all().map((column) => String(column.name || ""));
