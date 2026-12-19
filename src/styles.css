@@ -15164,6 +15164,12 @@ textarea {
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .lucky-draw-sidebar::-webkit-scrollbar {
+    display: none;
   }
 
   .lucky-draw-new-button {
@@ -15177,6 +15183,7 @@ textarea {
   }
 
   .lucky-draw-task-list {
+    flex: 0 0 auto;
     flex-direction: row;
     gap: 8px;
   }
@@ -15188,6 +15195,7 @@ textarea {
   }
 
   .lucky-draw-history-more {
+    flex: 0 0 auto;
     width: auto;
     padding: 8px 12px;
   }

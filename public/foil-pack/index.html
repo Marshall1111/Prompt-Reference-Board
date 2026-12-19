@@ -533,8 +533,8 @@ function fan(c) {
   const maxW = Math.max(...cards.map(x => x.baseW)), maxH = Math.max(...cards.map(x => x.baseH));
   if (n === 1) return { x: 0, y: -innerHeight * .03, z: 0, rz: 0, s: clamp(Math.min((vw - 46) / maxW, innerHeight * .68 / maxH), .6, 1.05) };
   if (innerHeight > vw * 1.15 && n === 5) {   // a tall screen has height to spare and no width: two up, one in the middle, two down, as if tossed on a table, big enough that every character shows
-    const s = Math.min((vw - 34) / 2 / maxW, (innerHeight - 150) / 2.72 / maxH, 1), dw = maxW * s, dh = maxH * s, [X, Y, rz] = [[-1, -1, -4], [1, -1, 4], [0, 0, 0], [-1, 1, 3], [1, 1, -3]][c.slot];
-    return { x: X * (dw / 2 + 5), y: -15 + Y * dh * .86, z: X || Y ? 0 : 40, rz, s };
+    const s = Math.min((vw - 34) / 2 / maxW, (innerHeight - 150) / 2.72 / maxH, 1), dw = maxW * s, dh = maxH * s, [X, Y, rz, z] = [[-1, -1, -4, 0], [1, -1, 4, 6], [0, 0, 0, 40], [-1, 1, 3, 12], [1, 1, -3, 18]][c.slot];
+    return { x: X * (dw / 2 + 5), y: -15 + Y * dh * .86, z, rz, s };
   }
   const s = clamp((vw - 48) / (maxW * (1 + (n - 1) * 1.08)), .6, 1), w = maxW * s, side = Math.min(w * 1.08, (vw - 40 - w) / (n - 1)), tight = side < w, ends = (n - 1) / 2, lean = ends * 7 * Math.PI / 180, near = 1400 / (1400 - ends * 40);
   // the end cards of a tight fan lean over and sit nearer you, so their corners reach further out than their width: draw the fan in until they stay on screen
@@ -683,7 +683,7 @@ function frame(now) {
     if (cards.every(c => c.p.y.x + ch * .36 < mouth)) unwind();
   }
   for (const c of cards) if (c.phase === 'orbit') orbit(c);
-  [...cards].sort((a, b) => a.p.z.x - b.p.z.x).forEach((c, i) => c.rank = i + 1);   // the ones nearest you are drawn on top
+  [...cards].sort((a, b) => (a.p.z.x - b.p.z.x) || (a.slot - b.slot)).forEach((c, i) => c.rank = i + 1);   // the ones nearest you are drawn on top
   const hot = pointer.in || pointer.tap ? aimed() : null, tall = innerHeight > innerWidth * 1.15;
   const tapped = pointer.tap ? (pointer.tapEl ? cards.find(c => c.el === pointer.tapEl) || hot : hot) : null;
   pointer.tap = false; pointer.tapEl = null;
