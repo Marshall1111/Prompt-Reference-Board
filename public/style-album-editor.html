@@ -119,30 +119,35 @@
   .page {
     position: absolute; top: 0; left: 0;
     width: 210mm; height: 297mm;
-    padding: 9mm; background: #fbfaf7; color: var(--ink);
+    padding: 3.5mm 9mm; background: #fbfaf7; color: var(--ink);
     display: flex; flex-direction: column;
     overflow: hidden; transform: scale(var(--page-scale)); transform-origin: top left;
     box-shadow: 0 4mm 14mm rgba(0, 0, 0, .28);
   }
   .head {
     display: flex; justify-content: space-between; align-items: flex-end;
-    border-bottom: .4mm solid var(--ink); padding-bottom: 2.6mm;
+    border-bottom: .4mm solid var(--ink); padding-bottom: 1.4mm;
   }
-  .kicker { font-size: 6.6pt; letter-spacing: .24em; color: #8a8377; text-transform: uppercase; }
+  .kicker { font-size: 5.6pt; letter-spacing: .24em; color: #8a8377; text-transform: uppercase; }
   .page h1 {
     font-family: "Songti SC", "Noto Serif SC", "SimSun", serif;
-    font-size: 21pt; font-weight: 700; letter-spacing: .05em; margin-top: 1.2mm; line-height: 1.1;
+    font-size: 16pt; font-weight: 700; letter-spacing: .05em; margin-top: .8mm; line-height: 1.1;
   }
-  .head-sub { font-size: 7.6pt; color: #6f6a60; letter-spacing: .06em; margin-top: 1.2mm; }
-  .page-no { text-align: right; color: #6f6a60; font-family: "Courier New", monospace; font-size: 6.8pt; line-height: 1.6; }
+  .head-sub { font-size: 6.4pt; color: #6f6a60; letter-spacing: .06em; margin-top: .8mm; }
+  .page-no {
+    display: flex; align-items: baseline; gap: 1.5mm;
+    text-align: right; color: #6f6a60; font-family: "Courier New", monospace;
+    font-size: 6pt; line-height: 1.2; white-space: nowrap;
+  }
   .page-no b {
-    display: block; font-family: Georgia, "Times New Roman", serif;
-    font-size: 25pt; line-height: 1; color: var(--ink); font-weight: 700;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 18pt; line-height: 1; color: var(--ink); font-weight: 700;
   }
   .grid {
     flex: 1 1 auto; min-height: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr);
-    gap: 3.2mm; padding: 3mm 0;
+    display: grid; grid-template-columns: repeat(3, 54mm); grid-template-rows: repeat(3, 86mm);
+    justify-content: center; align-content: center;
+    column-gap: 6mm; row-gap: 2.5mm; padding: 1.5mm 0;
   }
   .card {
     background: #fff; border: .3mm solid #e4ded4; border-radius: 1.4mm;
@@ -183,8 +188,8 @@
   .tag.pet { background: #fbe9df; color: #b5542f; font-weight: 700; }
   .page footer {
     display: flex; justify-content: space-between; align-items: center;
-    border-top: .3mm solid #ddd6ca; padding-top: 2.2mm;
-    font-size: 6.4pt; color: #8a8377; letter-spacing: .08em;
+    border-top: .3mm solid #ddd6ca; padding-top: 1.4mm;
+    font-size: 5.8pt; color: #8a8377; letter-spacing: .08em;
   }
   .page footer b { color: var(--ink); font-weight: 700; }
 
@@ -283,7 +288,7 @@
 <body>
 <header class="topbar">
   <button class="btn" id="btnBack" type="button" title="返回后台图库">← 返回</button>
-  <div class="brand">AI 小画家 · 风格图册编辑器<span>A4 · 每页 12 款</span></div>
+  <div class="brand">AI 小画家 · 风格图册编辑器<span>A4 · 每页 9 款 · 54×86mm</span></div>
   <div class="stats" id="stats">加载中…</div>
   <div class="spacer"></div>
   <label class="invite">商户
@@ -331,7 +336,7 @@
 (() => {
   'use strict';
 
-  const PAGE_SIZE = 12;
+  const PAGE_SIZE = 9;
   const PAGE_W = 210 * 96 / 25.4;
   const PAGE_H = 297 * 96 / 25.4;
   // 默认用商户邀请短码，二维码里 invite 参数由服务端按短码解析，效果与完整 token 相同。
@@ -553,7 +558,7 @@
     const names = catKeys.map((key) => state.catName.get(key) || MISC.name);
     const title = names.length === 1 ? names[0] : '风格精选';
     const sub = names.length === 1
-      ? `风格图册 · 第 ${pageNo} 页 · 每页 12 款`
+      ? `风格图册 · 第 ${pageNo} 页 · 每页 9 款`
       : `${names.slice(0, 3).join(' / ')} · 第 ${pageNo} 页`;
     const cards = [];
     for (let slot = 0; slot < PAGE_SIZE; slot += 1) {
@@ -568,12 +573,12 @@
             <h1>${esc(title)}</h1>
             <div class="head-sub">${esc(sub)}</div>
           </div>
-          <div class="page-no"><b>${pageNo}</b>共 ${total} 页<br>${state.order.length} 款</div>
+          <div class="page-no"><b>${pageNo}</b><span>共 ${total} 页 · ${state.order.length} 款</span></div>
         </header>
         <main class="grid">${cards.join('')}</main>
         <footer>
           <span><b>AI 小画家</b> · 扫码做同款 · 上传照片即可生成</span>
-          <span>第 ${pageNo} / ${String(total).padStart(2, '0')} 页 · A4 纵向</span>
+          <span>第 ${pageNo} / ${String(total).padStart(2, '0')} 页 · A4 纵向 · 成品 54×86mm</span>
         </footer>
       </div>
     </div>`;
