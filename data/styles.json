@@ -1,5 +1,20 @@
 [
   {
+    "id": "style_1797832094799",
+    "title": "圣诞贺卡",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797832094799/cover.webp",
+    "imageUpdatedAt": "2026-12-21T05:48:14.799Z",
+    "prompt": "输出一张独立的圣诞贺卡平面图，按原图的视角、主体数量、姿态、位置关系和标志性细节重新创作。\r\n \r\n把原图里的人物、宠物、角色或物品，统统画成又丑又搞笑的圣诞涂鸦角色。像用不顺手的那只手，拿快没墨的黑笔三秒赶完。保住最像它的轮廓和一个招牌细节，其余尽管画崩。严格保留原照片中的姿势、视线和神态，适当夸张最有趣的特征。胖的依然胖，臭脸的依然臭脸，眯眼的依然眯眼。\r\n不刻意美化，不套用固定卡通模板，不强行改变表情。一串打死结的圣诞彩灯把它缠了两圈，只有一颗红灯泡还亮着，塌掉的圣诞帽歪在一旁。线条断墨、抖动、接不上，画错了就补一笔。画得越好越失败，画得越烂越成功！\r\n \r\n让打结的灯线绕过标题，英文像随手写在涂鸦旁的便条。画可以很丑，字要看得清。\r\n \r\n贺卡只写以下六项英文，各一次，保留大小写与标点，长句可换行。标题用复古衬线体，祝福语用清晰手写体。根据画面自由安排文字位置、字号和配色，保证完整易读，不遮挡主体。\r\n \r\nMerry Christmas\r\nWishing you a Christmas filled with love, warmth and joy.",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
     "id": "style_1797810458649",
     "title": "日系手绘Q版",
     "tags": [
