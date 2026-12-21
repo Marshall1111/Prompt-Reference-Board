@@ -1,5 +1,65 @@
 [
   {
+    "id": "style_1797810458649",
+    "title": "日系手绘Q版",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797810458649/cover.webp",
+    "imageUpdatedAt": "2026-12-20T23:47:38.649Z",
+    "prompt": "同一张照片里主体的手绘转绘。\r\n\r\n粗纸纹、纤维颗粒与轻微印刷毛边透底、铺到画边。纸色与纸纹轻重随原片气质在中性纸系里微调一档；主体与小贴图都印在这层纸上。\r\n纸纹只留在承载层与留白：色块内是彩铅／蜡笔自带的细排线与轻颗粒，纸纹不软化勾线，整幅不发灰不发脏。\r\n\r\n日系手绘 Q 版壁纸：细浅棕墨线勾边，线带手绘轻微抖动与提按；彩铅／蜡笔＋淡彩平涂，色块内可见细排线与轻颗粒，脸颊与关节处有柔粉晕染。\r\n脸统一走这一档：超大纯黑圆眼占脸很大比例、粗上眼睑带几根长睫、下眼睑几根短线、小点鼻、极小嘴、两颊大片粉色晕染腮红上压几道细斜线。\r\n比例：头极大、身子与四肢缩得很短圆，肩、手臂、手、腿、鞋与衣领袖口下摆都画出来；头发是整片大色块、发梢平齐或带小缺角，发内用细线排线走出发丝方向，不做一缕缕写实发束。主体脚下一小片极淡椭圆影，只托住重心，不画场景地面。\r\n【主体 · 全部按上半原片现场读取】\r\n上半里的主体全部取用，数量、身份、是人是动物还是物，全由原片定。各自最认得出的 2–3 件识别物、发型外轮廓、帽饰／配饰、服装版型与关键细节、手持物、彼此朝向与呼应关系、只画原片可见的身体范围，逐一按本套质感重画后仍可指回上半；原片被画边切断的部分照原样切断。\r\n【表情与动作 · 身份锚，按原片逐一读取】\r\n上半里那一瞬各自的眼神方向、眉眼开合、嘴角、头部俯仰与侧转、手势、手臂位置、身体朝向、重心、彼此接触与遮挡关系，逐一读取后按本套 Q 版档转译，两相对看认得出是同一个表情、同一个动作。\r\n【质感档】的大眼、长睫、粉晕腮红统一的是画法，不统一表情内容：眼睫走向、视线、嘴形开合与腮红浓淡按各自那一瞬走，彼此本就不同。动作只做比例压缩与线型转译；被画边切断的肢体照原样切断。\r\n【小贴图】\r\n主体四周留白里散落极小的手绘小配图，画什么、长什么样、疏密与几档色由原片气质与细碎视觉材料转译。\r\n【色】\r\n色板只从原片提，档数、色相、明度、冷暖与点睛色落在哪几处全部按原片气质定；纸色、线色、发色肤色、衣饰、小贴图共用这一套，大面积克制，最跳一档只落在极小点睛处，纸色取最淡一档。",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
+    "id": "style_1797807721778",
+    "title": "波普复古漫画风",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797807721778/cover.webp",
+    "imageUpdatedAt": "2026-12-20T23:02:01.778Z",
+    "prompt": "将上传的一张照片为基础，制作一张复古波普漫画风创意海报。\r\n\t\r\n找出照片中最有辨识度的动作或器物形状，例如转动的圆、包装的折角或缝线的走向。把它提炼成大色块、弧线或虚线，让它组织背景和文字。使用奶油白纸底、三至四种糖果色、清楚的赛璐珞明暗和局部印刷网点。可加一两个与原动作有关的小图形，保留主体周围的阅读空间。\r\n\t\r\n写一个贴合场景的2至3词英文大标题和一句简短英文副句。大字采用圆润粗体，可沿动作错落、轻微倾斜或做双色叠印，确保缩小后也能读。底部留出小署名空间，画面只生成英文标题和副句，无边框、水印或标识。",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
+    "id": "style_1797806897033",
+    "title": "旅行冰箱贴",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797806897033/cover.webp",
+    "imageUpdatedAt": "2026-12-20T22:48:17.033Z",
+    "prompt": "将我的照片转换为一枚旅行纪念冰箱贴风格插画。\r\n\t\r\n整体采用 松弛、有趣、治愈的城市速写手绘风格，类似旅行手账与建筑草图结合的效果。保留照片中的主体人物和最具识别度的建筑、景观或城市地标元素，其余背景进行艺术化简化。\r\n\t\r\n画面特点：\r\n\t\r\n白色异形贴纸轮廓（die-cut sticker）\r\n手绘马克笔 + 钢笔速写风格\r\n建筑轮廓用粗黑线勾勒\r\n色彩扁平化处理，仅保留关键颜色\r\n略带儿童绘本和城市涂鸦感\r\n不追求真实透视，允许轻微夸张变形\r\n保留场景记忆点和城市特色\r\n人物简化为可爱的卡通比例\r\n留白充足，整体干净明亮\r\n具有文创冰箱贴和旅行纪念品质感\r\n\t\r\n背景处理原则：\r\n\t\r\n保留：\r\n\t\r\n地标建筑\r\n特色街景\r\n标志性植物\r\n特色交通工具\r\n招牌与城市符号\r\n\t\r\n删除：\r\n\t\r\n杂乱广告\r\n多余车辆\r\n电线杆\r\n杂乱人群\r\n不重要建筑细节\r\n\t\r\n风格关键词：\r\n\t\r\ntravel souvenir magnet, die-cut sticker, urban sketch, hand drawn architecture, sketchbook illustration, travel journal, playful drawing, black ink outline, marker rendering, simplified cityscape, whimsical architecture, lifestyle illustration, cozy atmosphere, colorful minimalism, architectural sketch, cartoon people, souvenir artwork, travel memory sticker\r\n\t\r\n画面质量：\r\n\t\r\nhigh quality illustration, clean composition, white background, collectible fridge magnet design, charming handmade texture, architectural storytelling。Extract only the most memorable visual elements from the photo and redesign them into a compact souvenir magnet composition, emphasizing storytelling rather than realism.",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
+    "id": "style_1797806831253",
+    "title": "美式复古单色手绘",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797806831253/cover.webp",
+    "imageUpdatedAt": "2026-12-20T22:47:11.253Z",
+    "prompt": "将我上传的实拍照片转化为美式复古单色手绘插画，保留原图的主体、场景特征、人物动态及构图关系，提炼最具辨识度的元素，简化复杂的环境细节。采用温暖的奶油米白色背景，全画面仅使用一种复古海洋蓝进行绘制。线条自然流畅，略带手绘的不规则感，结合少量纯色色块与细密排线，呈现复古丝网印刷质感。人物造型简约可爱，富有生活气息。在主体上方加入符合画面意境的简短英文标题，采用圆润饱满、自由俏皮的复古手写字体，呈自然弧形排列。根据场景适当点缀与场景相关的元素。整体采用小主体、大留白的极简构图，插画居中，包含文字在内的主体约占画面宽度的50%～55%，四周保留充足的呼吸空间。营造松弛、治愈、自由的美式度假氛围。禁止多色搭配、渐变、写实光影、复杂背景、立体效果及多余装饰。高清输出。",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
     "id": "style_1797669811080",
     "title": "钢笔水彩",
     "tags": [
@@ -1413,7 +1473,7 @@
     ],
     "subjectType": "both",
     "drawCardEnabled": true,
-    "drawCardWeight": 400,
+    "drawCardWeight": 100,
     "image": "/style-previews/style_1792236245515/cover-person.png",
     "imageUpdatedAt": "2026-11-06T21:07:45.463Z",
     "prompt": "A naïve outsider-art portrait, frontal head-and-shoulders view, hand-drawn on paper.\nAwkward, highly individual facial proportions, unusual eyes, unusual nose and mouth, peculiar expression, simplified shapes, imperfect anatomy, spontaneous and eccentric character.\nBold black felt-tip marker outlines, uneven line weight, slightly wobbly contours, blunt strokes, occasional overlapping lines. Bright saturated colors: orange, lemon yellow, vermilion red, grass green, cyan blue, magenta and black. Large, flat, opaque color blocks filled with broad felt-tip markers, subtle overlapping ink streaks and slightly uneven coverage, but clean, vivid surfaces. Simple solid-color background.\nRaw naïve folk-art expression, authentic outsider-art sensibility, unpolished and distinctly handmade. Strong graphic contrast, simple silhouettes, minimal but characterful details.",
@@ -1593,12 +1653,15 @@
     ],
     "subjectType": "both",
     "drawCardEnabled": true,
-    "drawCardWeight": 100,
-    "image": "/style-previews/style_1789301912565/cover.webp",
-    "imageUpdatedAt": "2026-09-13T12:18:32.565Z",
-    "prompt": "请将每张上传照片分别制作成一张独立的高级设计海报，单张输出，不多图拼接，不沿用其他照片的内容与设计。\r\n提取照片最具识别性的主体、轮廓、结构、姿态与叙事关系，重新判断并重构为色场基座式纸艺拼贴。删除绝大多数背景及无关细节，仅保留代表原物的视觉记忆点，以剪纸轮廓、纸片层叠、几何概括和少量纹理重新组织，让人一眼识别与原照的对应关系。禁止完整复制、逐物转绘。\r\n\t\r\n【色场与构图】\r\n采用split color-field composition：上方保留大片近白负空间，底部以一整块横向贯穿画幅的纯色基座封底；边界水平，无透视、桌沿或渐变。主体落在色域分界附近，可跨越两个色场。必要时在主体后方加入局部几何背景板，形成“近白留白、局部背景板、主体、纯色基座”的平面层叠。\r\n\t\r\n允许重新导演画面，通过删减、重组、裁切、尺度变化、位置调整与留白，改善原图杂乱、背景复杂或主体过小的问题。强调主体集中、关系清晰、大面积负空间、不对称平衡、块面比例与疏密节奏，宁少勿满。\r\n\t\r\n【纸艺材质】\r\n采用cut-paper collage逻辑，将人物、建筑、动物、植物、器物或景观概括为少量完整纸片形状。边缘略带手工裁切的不规则感，保留细腻纸粒、轻微叠层与印刷质感。空间依靠色块遮挡和前后层级，不依赖写实透视、立体阴影或复杂明暗。\r\n\t\r\n【配色】\r\n从原照提取2–4种最具辨识度与生命力的颜色，整理为柔和、明亮、干净的pastel色场。基座使用稳定主色，背景板与主体以相邻色或少量对比色建立层次。整体轻盈、温和、有生活感，避免灰脏、暗沉、过度莫兰迪化、高饱和撞色及廉价糖果感。\r\n\t\r\n【文字与气质】\r\n文字极少，不限语种，不预设标题或编号；从主体、地点、动作、情绪或隐喻提炼，安静置于插画留白、色场边界或版面边角，保持克制精致的编辑式图文关系。\r\n\t\r\n整体融合剪纸拼贴、上下色域分割、全宽纯色基座、局部背景色块、大面积留白与编辑排版。避免完整场景转绘、复杂背景、写实透视、渐变、厚重阴影、填满画面、卡通感、3D感及模板化拼贴。",
-    "useStyleImageAsReference": false,
-    "styleReferenceImages": []
+    "drawCardWeight": 200,
+    "image": "/style-previews/style_1789301912565/cover.png",
+    "imageUpdatedAt": "2026-12-20T23:34:31.403Z",
+    "prompt": "请将上传的图三照片制作成一张独立的高级设计海报，单张输出，不多图拼接，不沿用其他照片的内容与设计。\n提取照片最具识别性的主体、轮廓、结构、姿态与叙事关系，重新判断并重构为色场基座式纸艺拼贴。删除无关细节，保留背景中代表性视觉记忆点，参考图一图二的风格，以剪纸轮廓、纸片层叠、几何概括和少量纹理重新组织，让人一眼识别与原照的对应关系。禁止完整复制、逐物转绘。\n\t\n【色场与构图】\n采用split color-field composition：上方保留大片近白负空间，底部以一整块横向贯穿画幅的纯色基座封底；边界水平，无透视、桌沿或渐变。主体落在色域分界附近，可跨越两个色场。必要时在主体后方加入局部几何背景板，形成“近白留白、局部背景板、主体、纯色基座”的平面层叠。\n\t\n允许重新导演画面，通过删减、重组、裁切、尺度变化、位置调整与留白，改善原图杂乱、背景复杂或主体过小的问题。强调主体集中、关系清晰、大面积负空间、不对称平衡、块面比例与疏密节奏，宁少勿满。\n\t\n【纸艺材质】\n采用cut-paper collage逻辑，将人物、建筑、动物、植物、器物或景观概括为少量完整纸片形状。边缘略带手工裁切的不规则感，保留细腻纸粒、轻微叠层与印刷质感。空间依靠色块遮挡和前后层级，不依赖写实透视、立体阴影或复杂明暗。\n\t\n【配色】\n从原照提取2–4种最具辨识度与生命力的颜色，整理为柔和、明亮、干净的pastel色场。基座使用稳定主色，背景板与主体以相邻色或少量对比色建立层次。整体轻盈、温和、有生活感，避免灰脏、暗沉、过度莫兰迪化、高饱和撞色及廉价糖果感。\n\t\n【文字与气质】\n文字极少，不限语种，不预设标题或编号；从主体、地点、动作、情绪或隐喻提炼，安静置于插画留白、色场边界或版面边角，保持克制精致的编辑式图文关系。\n\t\n整体融合剪纸拼贴、上下色域分割、全宽纯色基座、局部背景色块、大面积留白与编辑排版。避免完整场景转绘、复杂背景、写实透视、渐变、厚重阴影、填满画面、卡通感、3D感及模板化拼贴。",
+    "useStyleImageAsReference": true,
+    "styleReferenceImages": [
+      "/style-previews/style_1789301912565/reference-1797808364628-0-uwbt5b.jpg",
+      "/style-previews/style_1789301912565/reference-1797808364630-1-oalng3.jpg"
+    ]
   },
   {
     "id": "style_1789199477317",
@@ -2227,21 +2290,6 @@
     "image": "/style-previews/style_1787704435062/cover-pet.png",
     "imageUpdatedAt": "2026-08-26T00:42:33.048Z",
     "prompt": "请将上传的任意照片转化为包豪斯式几何构成插画：保留有辨识度的轮廓、比例、方向和主体关系，将人物、建筑、植物、物品或空间场景简化为矩形、圆形、三角形、线段、色块与几何剪影。保留原图最关键的结构特征与主色，但控制在3-5种高对比颜色以内，以米白、灰黑等中性色作为大面积背景，搭配红、黄、蓝、绿等强调色。画面强调非对称平衡、网格秩序、比例关系、轴线与视觉动势，可加入少量细线、辅助线、圆点或结构标记强化设计感。整体细节极少，边缘利落，平涂无写实光影，带轻微纸张或丝网印刷颗粒。主体缩小置于版面中央或偏一侧，四周保持大量留白，下方或侧边搭配一行克制的衬线英文标题和极小副标题，形成现代建筑画册、展览海报般的高级极简排版。",
-    "useStyleImageAsReference": false,
-    "styleReferenceImages": []
-  },
-  {
-    "id": "style_1787624635710",
-    "title": "极简油毡版画",
-    "tags": [
-      "油毡版画"
-    ],
-    "subjectType": "both",
-    "drawCardEnabled": false,
-    "drawCardWeight": 100,
-    "image": "/style-previews/style_1787624635710/cover-person.png",
-    "imageUpdatedAt": "2026-08-25T02:40:53.819Z",
-    "prompt": "象牙白底色，图案为极简抽象LOGO，并自动匹配一个诗意英文标题和英文句子，衬线体。仅提取1个核心身份特征、1个环境关系，主体的优先级高于背景面积。参考仿Paul Catherall油毡版画风格，仅提取画面的主体特殊外轮廓，只保留主体的最低必要辨识度。将画面核心拆解简化为基础几何色块，高度符号抽象，摒弃写实细节。保留1个主色、1个深色结构色、1个浅色或中性色及最多1至2个关键强调色，英文标题和句子与主色同色。轻微水彩纸肌理，哑光象牙白底，限色低饱和撞色，无渐变、无写实习光影，大量留白，现代扁平艺术风格，文艺安静氛围。\n \n插画右下角摆放由下方艺术插画提取的小型配色色卡，色卡尺寸要小，不抢主体。画面不出现任何文字标语、签名、水印。",
     "useStyleImageAsReference": false,
     "styleReferenceImages": []
   },
