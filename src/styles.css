@@ -15028,11 +15028,18 @@ textarea {
   overflow: hidden;
 }
 
-.lucky-draw-style-entry {
+.lucky-draw-stage-actions {
   position: absolute;
   right: max(18px, env(safe-area-inset-right));
   bottom: max(18px, env(safe-area-inset-bottom));
   z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lucky-draw-style-entry,
+.lucky-draw-orientation-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -15044,22 +15051,26 @@ textarea {
   font: inherit;
   font-size: 0.86rem;
   font-weight: 700;
+  white-space: nowrap;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(14px);
   cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
-.lucky-draw-style-entry:hover {
+.lucky-draw-style-entry:hover,
+.lucky-draw-orientation-button:hover {
   border-color: rgba(243, 211, 154, 0.72);
   background: rgba(243, 211, 154, 0.18);
 }
 
-.lucky-draw-style-entry:active {
+.lucky-draw-style-entry:active,
+.lucky-draw-orientation-button:active {
   transform: scale(0.98);
 }
 
-.lucky-draw-style-entry:focus-visible {
+.lucky-draw-style-entry:focus-visible,
+.lucky-draw-orientation-button:focus-visible {
   outline: 2px solid #f3d39a;
   outline-offset: 2px;
 }
@@ -15231,6 +15242,104 @@ textarea {
 
   .lucky-draw-composer {
     padding: 16px;
+  }
+}
+
+/* 虚拟横屏：微信等无法原生旋转的浏览器内，将整个抽卡页顺时针旋转 90° */
+@media (orientation: portrait) {
+  .lucky-draw-studio.is-landscape {
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: 0;
+    width: 100vh;
+    height: 100vw;
+    width: 100dvh;
+    height: 100dvw;
+    min-height: 0;
+    max-height: none;
+    transform: rotate(90deg) translateY(-100%);
+    transform-origin: top left;
+  }
+}
+
+@media (max-width: 760px) {
+  .lucky-draw-studio.is-landscape {
+    flex-direction: row;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-sidebar {
+    flex: 0 0 224px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: max(16px, env(safe-area-inset-top)) 12px 16px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-new-button {
+    width: 100%;
+    flex: 0 0 auto;
+    padding: 11px 14px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-sidebar-heading {
+    display: block;
+    padding: 2px 6px 0;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-task-list {
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-task-item {
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 8px 10px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-history-more {
+    width: 100%;
+    padding: 9px 12px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-history-note {
+    white-space: normal;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-task-visual {
+    width: 46px;
+    height: 56px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-stack-thumb {
+    width: 46px;
+    height: 56px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-stack-thumb img {
+    width: 25px;
+    height: 35px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-mini-pack {
+    width: 30px;
+    height: 42px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-composer-backdrop {
+    padding: 20px;
+  }
+
+  .lucky-draw-studio.is-landscape .lucky-draw-composer {
+    padding: 20px;
   }
 }
 

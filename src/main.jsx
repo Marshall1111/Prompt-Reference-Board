@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useCallback } from "react";
-import { Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, CheckCircle2, Clipboard, Cpu, Download, Eye, GripVertical, HardDrive, Home, Image as ImageIcon, ImageUp, Layers3, ListTodo, LoaderCircle, MemoryStick, Pencil, Plus, QrCode, RefreshCw, Save, ScanLine, Search, Server, Settings, Share2, ShoppingBag, ShoppingCart, Sparkles, Store, Trash2, Upload, Video, Wifi, X, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, CheckCircle2, Clipboard, Cpu, Download, Eye, GripVertical, HardDrive, Home, Image as ImageIcon, ImageUp, Layers3, ListTodo, LoaderCircle, MemoryStick, Pencil, Plus, QrCode, RefreshCw, RotateCw, Save, ScanLine, Search, Server, Settings, Share2, ShoppingBag, ShoppingCart, Sparkles, Store, Trash2, Upload, Video, Wifi, X, XCircle } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import HTMLFlipBook from "react-pageflip";
 import { createLabeledQrPngDataUrl, createQrSvgDataUrl, downloadQrPng, downloadQrSvg } from "./qr-code";
@@ -3119,6 +3119,8 @@ function ScanPhotoUpload({ onFile }) {
 }
 
 function LuckyDrawPage() {
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const [landscapeMode, setLandscapeMode] = useState(false);
   const [initialPacks] = useState(() =>
     readStoredLuckyDrawSessionIds().slice(-LUCKY_DRAW_HISTORY_LIMIT).map((id) => ({ id, key: id, status: "idle", payload: null, cards: [] }))
   );
@@ -3290,6 +3292,22 @@ function LuckyDrawPage() {
   }, []);
 
   useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 760px)");
+    const sync = () => setIsCompactViewport(mediaQuery.matches);
+    sync();
+    mediaQuery.addEventListener("change", sync);
+    return () => mediaQuery.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const handleLandscapeHistory = (event) => {
+      setLandscapeMode(Boolean(event.state?.luckyDrawLandscape));
+    };
+    window.addEventListener("popstate", handleLandscapeHistory);
+    return () => window.removeEventListener("popstate", handleLandscapeHistory);
+  }, []);
+
+  useEffect(() => {
     storeLuckyDrawSessionIds(packs.map((pack) => pack.id));
   }, [packs]);
 
@@ -3445,6 +3463,18 @@ function LuckyDrawPage() {
   function openComposer() {
     setError("");
     setComposerOpen(true);
+  }
+
+  function toggleLandscapeMode() {
+    if (landscapeMode) {
+      if (window.history.state?.luckyDrawLandscape) window.history.back();
+      else setLandscapeMode(false);
+      return;
+    }
+    const currentState = window.history.state || {};
+    window.history.replaceState({ ...currentState, luckyDrawLandscape: false }, "", window.location.href);
+    window.history.pushState({ ...currentState, luckyDrawLandscape: true }, "", window.location.href);
+    setLandscapeMode(true);
   }
 
   function removePack(id) {
@@ -3715,7 +3745,7 @@ function LuckyDrawPage() {
   }
 
   return (
-    <main className="draw-card-shell theme-draw-card lucky-draw-studio">
+    <main className={`draw-card-shell theme-draw-card lucky-draw-studio${landscapeMode ? " is-landscape" : ""}`}>
       <div className="draw-card-ambient draw-card-ambient-a" />
       <div className="draw-card-ambient draw-card-ambient-b" />
       <aside className="lucky-draw-sidebar">
@@ -3798,10 +3828,23 @@ function LuckyDrawPage() {
           title="抽卡铝箔包"
         />
 
-        <button className="lucky-draw-style-entry" onClick={() => window.location.assign("/")} type="button">
-          <Layers3 size={16} />
-          <span>自选风格</span>
-        </button>
+        <div className="lucky-draw-stage-actions">
+          {isCompactViewport || landscapeMode ? (
+            <button
+              aria-pressed={landscapeMode}
+              className="lucky-draw-orientation-button"
+              onClick={toggleLandscapeMode}
+              type="button"
+            >
+              <RotateCw size={16} />
+              <span>{landscapeMode ? "退出横屏" : "横屏查看"}</span>
+            </button>
+          ) : null}
+          <button className="lucky-draw-style-entry" onClick={() => window.location.assign("/")} type="button">
+            <Layers3 size={16} />
+            <span>自选风格</span>
+          </button>
+        </div>
 
         {activePack?.status === "failed" ? (
           <div className="lucky-draw-failed-overlay">
