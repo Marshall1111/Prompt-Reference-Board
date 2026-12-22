@@ -1070,7 +1070,11 @@ for (const [btn, action] of [[unlockBtn, 'unlock'], [remakeBtn, 'remake']]) {
 }
 
 const ratioCache = new Map();
-let pendingKey = '';
+let pendingKey = '', pendingLabel = '';
+function setPendingLabel(text) {
+  const span = pendingEl.querySelector('span');
+  if (span) span.textContent = text;
+}
 let loadingKey = '', loadingTorn = false, loadingSig = '', loadingToken = 0;
 let renderedKey = '', renderedTorn = false;
 function startWithCards(list, options = {}) {
@@ -1112,12 +1116,25 @@ addEventListener('message', event => {
   const data = event.data && typeof event.data === 'object' ? event.data : {};
   if (data.type === 'lucky-pack:pending') {
     const packKey = String(data.packKey || '');
-    if (mode === 'pending' && pendingKey === packKey) return;
+    const label = String(data.label || '抽卡进行中');
+    if (mode === 'pending' && pendingKey === packKey) {
+      if (pendingLabel !== label) {
+        pendingLabel = label;
+        setPendingLabel(label);
+      }
+      return;
+    }
     pendingKey = packKey;
+    pendingLabel = label;
     loadingToken += 1; loadingKey = ''; loadingTorn = false; loadingSig = '';
     renderedKey = ''; renderedTorn = false;
+    setPendingLabel(label);
     enterPending();
   } else if (data.type === 'lucky-pack:init') {
+    if (mode === 'pending' && pendingLabel !== '加载中…') {
+      pendingLabel = '加载中…';
+      setPendingLabel(pendingLabel);
+    }
     startWithCards(data.cards, { key: data.packKey, torn: Boolean(data.torn), color: data.color });
   }
 });

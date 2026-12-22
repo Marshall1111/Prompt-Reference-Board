@@ -3120,7 +3120,7 @@ function ScanPhotoUpload({ onFile }) {
 
 function LuckyDrawPage() {
   const [initialPacks] = useState(() =>
-    readStoredLuckyDrawSessionIds().slice(-LUCKY_DRAW_HISTORY_LIMIT).map((id) => ({ id, key: id, status: "pending", payload: null, cards: [] }))
+    readStoredLuckyDrawSessionIds().slice(-LUCKY_DRAW_HISTORY_LIMIT).map((id) => ({ id, key: id, status: "idle", payload: null, cards: [] }))
   );
   const [packs, setPacks] = useState(initialPacks);
   const packsRef = useRef(packs);
@@ -3146,8 +3146,12 @@ function LuckyDrawPage() {
   const [cardActionNotice, setCardActionNotice] = useState(null);
   const pendingAfterAuthRef = useRef(false);
   const recoveryTimerIdsRef = useRef([]);
+  const packPollTimersRef = useRef(new Map());
+  const packPollInFlightRef = useRef(new Set());
+  const autoLoadAttemptedRef = useRef(new Set());
   const iframeRef = useRef(null);
   const iframeReadyRef = useRef(false);
+  const activePackStatusRef = useRef("");
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
   const activePack = packs.find((pack) => pack.key === activeId) || null;
@@ -3157,6 +3161,7 @@ function LuckyDrawPage() {
   const cards = activePack?.cards ?? NO_CARDS;
   const sessionPayload = activePack?.payload || null;
   const activePackStatus = activePack?.status || "";
+  activePackStatusRef.current = activePackStatus;
   const activeSkin = getLuckyDrawPackSkin(activePackId || activePack?.key || activeId);
   const activeTorn = Boolean(activePackId && tornIds.includes(activePackId));
   const orderedPacks = packs.map((pack, index) => ({ pack, index })).reverse();
@@ -3184,7 +3189,9 @@ function LuckyDrawPage() {
         window.location.origin
       );
     } else {
-      win.postMessage({ type: "lucky-pack:pending", packKey }, window.location.origin);
+      const status = activePackStatusRef.current;
+      const label = status === "pending" ? "抽卡进行中" : "加载中…";
+      win.postMessage({ type: "lucky-pack:pending", packKey, label }, window.location.origin);
     }
   };
 
@@ -3205,13 +3212,12 @@ function LuckyDrawPage() {
     const remoteSet = new Set(remoteIds);
     const localOnly = current.filter((pack) => pack.id && !remoteSet.has(pack.id));
     const tempPacks = current.filter((pack) => !pack.id);
-    const latestRemoteIds = new Set(remoteIds.slice(-LUCKY_DRAW_HISTORY_LIMIT));
     const remotePacks = remoteIds.map(
       (id) =>
         currentById.get(id) || {
           id,
           key: id,
-          status: latestRemoteIds.has(id) ? "pending" : "idle",
+          status: "idle",
           payload: null,
           cards: []
         }
@@ -3301,43 +3307,113 @@ function LuckyDrawPage() {
     return () => URL.revokeObjectURL(url);
   }, [referenceFile]);
 
-  const pendingPackKey = packs.filter((pack) => pack.status === "pending" && pack.id).map((pack) => pack.id).join("|");
+  function schedulePackPoll(id, delay) {
+    const existing = packPollTimersRef.current.get(id);
+    if (existing) window.clearTimeout(existing);
+    const timerId = window.setTimeout(() => {
+      packPollTimersRef.current.delete(id);
+      packPollInFlightRef.current.add(id);
+      Promise.resolve()
+        .then(() => pollPack(id))
+        .finally(() => packPollInFlightRef.current.delete(id));
+    }, delay);
+    packPollTimersRef.current.set(id, timerId);
+  }
+
+  async function pollPack(id) {
+    const pack = packsRef.current.find((item) => item.id === id);
+    if (!pack || pack.status !== "pending") return;
+    try {
+      const payload = await fetchPublicExperienceSession("/api/draw-card", id, "读取抽卡进度失败，请稍后再试。");
+      const latestPack = packsRef.current.find((item) => item.id === id);
+      if (!latestPack || latestPack.status !== "pending") return;
+      const classified = classifyLuckyDrawSessionPayload(payload);
+      const resolvedPacks = packsRef.current.map((item) => (item.id === id ? { ...item, ...classified } : item));
+      packsRef.current = resolvedPacks;
+      setPacks(resolvedPacks);
+      if (classified.status === "ready") {
+        if (classified.torn) addTornId(id);
+        else if (tornIdsRef.current.includes(id)) void markLuckyDrawSessionTorn(id);
+      }
+      if (classified.status === "pending") {
+        schedulePackPoll(id, id === activePackIdRef.current ? 2200 : 5000);
+      }
+    } catch (nextError) {
+      const latestPack = packsRef.current.find((item) => item.id === id);
+      if (!latestPack || latestPack.status !== "pending") return;
+      if (nextError?.status === 403 || nextError?.status === 404) {
+        removePack(id);
+        return;
+      }
+      schedulePackPoll(id, 3200);
+    }
+  }
+
+  async function loadPack(key, previousActiveKey = "") {
+    const pack = packsRef.current.find((item) => item.key === key);
+    if (!pack || !pack.id || pack.status !== "idle") return;
+    const loadingPacks = packsRef.current.map((item) => (item.key === key ? { ...item, status: "loading" } : item));
+    packsRef.current = loadingPacks;
+    setPacks(loadingPacks);
+    try {
+      const payload = await fetchPublicExperienceSession("/api/draw-card", pack.id, "读取历史抽卡失败，请稍后再试。");
+      const classified = classifyLuckyDrawSessionPayload(payload);
+      const resolvedPacks = packsRef.current.map((item) => (item.id === pack.id ? { ...item, ...classified } : item));
+      packsRef.current = resolvedPacks;
+      setPacks(resolvedPacks);
+      if (classified.status === "ready") {
+        if (classified.torn) addTornId(pack.id);
+        else if (tornIdsRef.current.includes(pack.id)) void markLuckyDrawSessionTorn(pack.id);
+      }
+    } catch (nextError) {
+      if (nextError?.status === 403 || nextError?.status === 404) {
+        removePack(pack.id);
+        return;
+      }
+      const revertedPacks = packsRef.current.map((item) => (item.id === pack.id ? { ...item, status: "idle" } : item));
+      packsRef.current = revertedPacks;
+      setPacks(revertedPacks);
+      if (activeIdRef.current === key) {
+        const fallback = revertedPacks.find((item) => item.key === previousActiveKey && item.key !== key) || null;
+        if (fallback) {
+          storeLuckyDrawSessionId(fallback.id || "");
+          setActiveId(fallback.key);
+        }
+      }
+      setCardActionNotice({ busy: false, message: nextError?.message || "读取历史抽卡失败，请稍后再试。" });
+    }
+  }
 
   useEffect(() => {
-    if (!pendingPackKey) return undefined;
-    let cancelled = false;
-    const timerIds = new Map();
-    const schedule = (id, delay) => {
-      const timerId = window.setTimeout(() => void poll(id), delay);
-      timerIds.set(id, timerId);
-    };
-    async function poll(id) {
-      if (cancelled) return;
-      try {
-        const payload = await fetchPublicExperienceSession("/api/draw-card", id, "读取抽卡进度失败，请稍后再试。");
-        if (cancelled) return;
-        const classified = classifyLuckyDrawSessionPayload(payload);
-        setPacks((current) => current.map((pack) => (pack.id === id ? { ...pack, ...classified } : pack)));
-        if (classified.status === "ready") {
-          if (classified.torn) addTornId(id);
-          else if (tornIdsRef.current.includes(id)) void markLuckyDrawSessionTorn(id);
-        }
-        if (classified.status === "pending") schedule(id, id === activePackIdRef.current ? 2200 : 5000);
-      } catch (nextError) {
-        if (cancelled) return;
-        if (nextError?.status === 403 || nextError?.status === 404) {
-          removePack(id);
-          return;
-        }
-        schedule(id, 3200);
+    const pendingIds = new Set(packs.filter((pack) => pack.status === "pending" && pack.id).map((pack) => pack.id));
+    for (const [id, timerId] of packPollTimersRef.current.entries()) {
+      if (!pendingIds.has(id)) {
+        window.clearTimeout(timerId);
+        packPollTimersRef.current.delete(id);
       }
     }
-    pendingPackKey.split("|").forEach((id) => schedule(id, 0));
+    pendingIds.forEach((id) => {
+      if (!packPollTimersRef.current.has(id) && !packPollInFlightRef.current.has(id)) {
+        schedulePackPoll(id, 0);
+      }
+    });
+  }, [packs]);
+
+  useEffect(() => {
+    const pack = packsRef.current.find((item) => item.key === activeId);
+    if (!pack || !pack.id || pack.status !== "idle") return;
+    if (autoLoadAttemptedRef.current.has(pack.key)) return;
+    autoLoadAttemptedRef.current.add(pack.key);
+    void loadPack(pack.key);
+  }, [activeId, activePackStatus]);
+
+  useEffect(() => {
     return () => {
-      cancelled = true;
-      timerIds.forEach((timerId) => window.clearTimeout(timerId));
+      packPollTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      packPollTimersRef.current.clear();
+      packPollInFlightRef.current.clear();
     };
-  }, [pendingPackKey, activeId]);
+  }, []);
 
   useEffect(() => {
     function handleMessage(event) {
@@ -3384,7 +3460,7 @@ function LuckyDrawPage() {
     }
   }
 
-  async function openPack(key) {
+  function openPack(key) {
     const pack = packsRef.current.find((item) => item.key === key);
     if (!pack) return;
     setComposerOpen(false);
@@ -3393,34 +3469,7 @@ function LuckyDrawPage() {
       const previousActiveKey = activeIdRef.current;
       storeLuckyDrawSessionId(pack.id || "");
       setActiveId(key);
-      const loadingPacks = packsRef.current.map((item) => (item.key === key ? { ...item, status: "loading" } : item));
-      packsRef.current = loadingPacks;
-      setPacks(loadingPacks);
-      try {
-        const payload = await fetchPublicExperienceSession("/api/draw-card", pack.id, "读取历史抽卡失败，请稍后再试。");
-        const classified = classifyLuckyDrawSessionPayload(payload);
-        const resolvedPacks = packsRef.current.map((item) => (item.id === pack.id ? { ...item, ...classified } : item));
-        packsRef.current = resolvedPacks;
-        setPacks(resolvedPacks);
-        if (classified.status === "ready") {
-          if (classified.torn) addTornId(pack.id);
-          else if (tornIdsRef.current.includes(pack.id)) void markLuckyDrawSessionTorn(pack.id);
-        }
-      } catch (nextError) {
-        if (nextError?.status === 403 || nextError?.status === 404) {
-          removePack(pack.id);
-          return;
-        }
-        const revertedPacks = packsRef.current.map((item) => (item.id === pack.id ? { ...item, status: "idle" } : item));
-        packsRef.current = revertedPacks;
-        setPacks(revertedPacks);
-        if (activeIdRef.current === key) {
-          const fallback = revertedPacks.find((item) => item.key === previousActiveKey) || revertedPacks[revertedPacks.length - 1] || null;
-          storeLuckyDrawSessionId(fallback?.id || "");
-          setActiveId(fallback?.key || "");
-        }
-        setCardActionNotice({ busy: false, message: nextError?.message || "读取历史抽卡失败，请稍后再试。" });
-      }
+      void loadPack(key, previousActiveKey);
       return;
     }
     if (key === activeId) return;
