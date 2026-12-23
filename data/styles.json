@@ -1,5 +1,35 @@
 [
   {
+    "id": "style_1797985250785",
+    "title": "彩色手绘拍立得",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797985250785/cover.webp",
+    "imageUpdatedAt": "2026-12-23T00:20:50.785Z",
+    "prompt": "white background with a hand-drawn black double-line polaroid frame. Inside, redraw the same people chest-up as a cute simple doodle: wobbly black marker outlines, big round heads, black dot eyes, tiny mouth matching their expression, pink blush. Same count, order, poses, gestures, hairstyles and outfits as the photo. Color the people only with flat soft marker fills using their real hair, skin and clothing colors; no shading, no background. Add a small red heart above and short \"!\" lines beside the faces. Bottom margin, handwritten lowercase: \"naive ★ doodles\".\r\nAVOID: divider line, gradients, realistic shading, extra text.",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
+    "id": "style_1797976437719",
+    "title": "童话木刻手绘",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1797976437719/cover.webp",
+    "imageUpdatedAt": "2026-12-22T21:53:57.719Z",
+    "prompt": "从原片里提取最具辨识度的主体、轮廓、姿势与叙事关系，重构成一两个清晰的大块：钝轮廓、略微夸张的比例、极简的边缘。不机械复刻细节、不转绘写实、不拼贴照片碎片；浓缩后仍保得住原物的身份、动作、功能与情感。\r\n \r\n- 结构场：从原片内容里取素材，造一片大面积低亮度或高对比度的结构场，作为包裹主体的容器、路径、框架或密度层。它像故事背景的外壳，从原片的空间与语义元素里长出来，形成遮挡、裁剪、吞噬与部分揭示，把叙事层次叠出来。\r\n​\r\n- 叙事视角：平面叙事视角＋图画书页面式层次；用俯视压缩、横向移动、正面构图、路径引导、比例跳跃或边缘裁剪组织阅读流程，不复刻原片透视。\r\n​\r\n- 三层色彩（色板从原片提，面积比与亮度顺序稳定）：\r\n大面积深色结构色压重量与边界；\r\n中等浅色或负空间留作呼吸；\r\n小面积高饱和情感色只走阅读路径与故事线索。\r\n最重要的信息落在几个粗体色块上——面部、姿势、路径、物体功能点、环境标记或叙事焦点；这些色块总被暗结构或光负形压住，所以鲜明却分布不均。色调可随主题情感微调，三层面积比与亮度顺序不变。\r\n​\r\n- 线条：只出现在功能点、路径点、边界点、纹理点、识别点；稀疏、手绘、笔触细微且略不精确。\r\n​\r\n- 质感：所有色块保持平整，同时保留干刷、颗粒、飞溅、纸质纹理、点描与细微错位，融合丝网印刷与蜡笔的手工质感。不做写实光影、不做复杂体积、不做平滑矢量边缘、不 3D 渲染、不做塑料质感、不网点化。\r\n \r\n【文字 · 英文手写艺术字】\r\n \r\n文字只落在负空间／呼吸区，与木刻画面印在同一层纸面上：不另起一层、不做纸签卡片、不加卡片边界与浮起感。不压面部、姿势、叙事焦点与那几个粗体色块，不进深色结构场最密处。\r\n \r\n- 一个英文主词，依这一瞬的气质与叙事当场凝出。\r\n​\r\n- 手绘书写艺术字：笔画粗细随书写压力变化、收笔带干刷飞白、基线轻微起伏、字母略错落与连笔，可大小写混排，字形本身带艺术字体设计感；与下半丝网印刷＋蜡笔的手工质感同源。不是植字衬线体、不是无衬线印刷粗体、不是矢量平滑字、不是喷枪字。\r\n​\r\n- 主字取三层色板里那档小面积高饱和情感色，或米白负空间色；被暗结构压住一截，和粗体色块共用「鲜明却分布不均」的逻辑。字号与下半那一两个大块同一量级但退半步，不抢主体。\r\n​\r\n- 主字旁或下跟一两行更轻更小的同套手写英文短句，写主体与环境、路径或时间的关系，从原片语义里长出来；字号压到主字的十几分之一以下，随性落笔、字距自然，可有一两处字母轻微错落与极轻双色叠印。\r\n​\r\n- 文字只用英文：全幅不出现中文、数字、编号、竖排字、斜杠双词与其他字组。不加框、不投影、不发光、不描边，不加辅助线、色卡、坐标、角标。\r\n \r\n【生成机制】\r\n \r\n全部文字现场生成一次即锁定，不预置词、不设词表、不举例，拼写逐字准确；换一张输入照片，主词、短句、字形走势与错落、文字落位、结构场与整套色板一起作废重生成，绝不复用旧版或输入图里已有的字样。\r\n \r\n【收尾】\r\n \r\n只做木刻风格手绘纸面，文字与画面同层。整幅只有一张原片、一张木刻图像与一处英文手写字组；不新增本稿以外的文字与图形，不加框、不投影、不发光。",
+    "useStyleImageAsReference": false,
+    "styleReferenceImages": []
+  },
+  {
     "id": "style_1797833397374",
     "title": "塔罗牌面",
     "tags": [
