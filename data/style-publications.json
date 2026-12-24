@@ -1,29 +1,5 @@
 [
   {
-    "publicationId": "f55c8b9505fce38f5ca12a76d40e25a6",
-    "jobId": "6f105ba2-b860-4031-95e0-430238aeb8d2",
-    "styleId": "style_1782987370930",
-    "styleName": "复古像素头像",
-    "prompt": "根据上传图片，提取3-5个最具辨识度的特征，重新设计为复古8-bit像素头像（主体居中，纯色背景）。主动抽象、夸张、Q版化，避免写实或1:1还原。\n像素风格：清晰像素块，黑色描边，大色块，强轮廓，极简五官，图标化。\n颜色：主体与背景高饱和撞色（背景色提取原画面中的主要颜色），避免固定配色。\n表情根据气质设计（呆萌/酷脸等），物品可不加人脸。\n禁止实景、3D、厚涂、插画感。输出高度抽象、像素感强的头像IP，非原图翻版。",
-    "tags": [
-      "儿童",
-      "推荐"
-    ],
-    "effectImageUrl": "/style-publications/f55c8b9505fce38f5ca12a76d40e25a6/effect.webp",
-    "referenceImageUrl": "/style-publications/f55c8b9505fce38f5ca12a76d40e25a6/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/6f105ba2-b860-4031-95e0-430238aeb8d2.png",
-    "sourceReferenceImageUrl": "/job-references/6f105ba2-b860-4031-95e0-430238aeb8d2/1-1787900022004.jpg",
-    "createdAt": "2026-08-29T07:29:26.660Z",
-    "updatedAt": "2026-08-31T12:43:30.875Z",
-    "effectGridImageUrl": "/style-publications/f55c8b9505fce38f5ca12a76d40e25a6/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "sortOrders": {
-      "推荐": 3,
-      "儿童": 11
-    }
-  },
-  {
     "publicationId": "525ed85fee7eddcc358b81b2043d5db9",
     "jobId": "0169e70c-288a-482d-9737-bfc49a78ef81",
     "styleId": "style_1787792827295",
@@ -42,7 +18,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "日常": 6
+      "日常": 5
     }
   },
   {
@@ -74,7 +50,6 @@
     "styleName": "马克笔涂鸦",
     "prompt": "每次使用用户上传的真实照片直接生成。图一中已经是马克笔涂鸦，只借用画法，图二照片决定画谁、画什么。  只画照片里的人或动物：人数、姿态、动作、头的朝向、发量轮廓、服装类型与主色，以及耳机、帽子、眼镜等配饰都跟随照片。参考图的人、球衣、号码、球、队徽和任何文字都不进入结果。  夸张 Q 版：头身比约 1:2，脖子几乎没有，肩很窄，手是没有关节的团块，手指最多三根短刺，鞋是大色块。脸只有四笔——两条粗斜眉、黑色方块眼、一撇鼻、一条嘴。头发是一整块几何形，边缘毛刺；白底里涂实心黑。配饰独立成块压在头发之上。  轮廓用石板灰蓝粗马克笔：线粗、钝、抖，粗细不匀，转角对不齐，线头出头，局部有积墨疙瘩；全图只有三四处真正的抬笔断口，整体保持连续，不画均匀虚线。  全图不超过四色：石板灰蓝的线、照片里本人的肤色、一个服装主色、黑。死平涂，无渐变、明暗、高光和投影。主要色块内部尽量填满，减少白点、白洞和白丝；白色主要来自色块之间以及画面周围的有意识留白。色块边缘保留手涂的不齐、抖动、轻微错位和少量溢出，内部保持安静完整。  每个物件用最少的笔画概括，不贴着真实轮廓描；超过三笔才画得出的细节不画，不画衣褶、鞋带、反光和食物颗粒。环境全部删掉，只留主体正在触碰或使用的一两件物件；如果是坐姿保留一条桌沿或支撑面线，不画整件家具。宠物同框时人和动物都要画。  明亮照片用白纸留白，昏暗或夜景照片用整幅手涂黑底，主体推向一侧并保留呼吸空间。构图不要塞满画面，动作或视线朝向的一侧适当多留白。  右下角加入一笔或少数几笔连成的潦草英文签名“Marshall”，字母挤压、省略、歪斜、带拖尾，只能看出大概，不要工整字体或清晰 Logo。整体像小孩速写本上撕下来的一页，有轻微纸纹和扫描噪点，不做成矢量、干净线稿、动漫、赛璐璐或贴纸。",
     "tags": [
-      "推荐",
       "幽默"
     ],
     "effectImageUrl": "/style-publications/8398e88ef5faddcdfbad8cfd47d14cdb/effect.webp",
@@ -82,12 +57,11 @@
     "sourceEffectImageUrl": "/generated-images/a3b69ea1-6e74-4d62-852e-a5986fe1e4cd.png",
     "sourceReferenceImageUrl": "/job-references/a3b69ea1-6e74-4d62-852e-a5986fe1e4cd/2-1787766661707.jpg",
     "createdAt": "2026-08-29T07:35:35.536Z",
-    "updatedAt": "2026-08-31T22:14:52.634Z",
+    "updatedAt": "2026-12-24T00:43:18.195Z",
     "effectGridImageUrl": "/style-publications/8398e88ef5faddcdfbad8cfd47d14cdb/effect-small.webp",
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 17,
       "幽默": 1
     }
   },
@@ -110,7 +84,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "日常": 8
+      "日常": 7
     }
   },
   {
@@ -121,7 +95,6 @@
     "prompt": "Transform this photo into a minimal hand-drawn illustration on cream textured paper background. Keep only the main subject's pose and silhouette, remove all background.主体居中，周围大量留白. Use thin black sketchy contour lines with a loose, imperfect hand-drawn feel. Fill with a few flat color blocks extracted from the original photo，色块不完全填满线条边界，要有手绘平涂的随意感。色块不超过5种颜色，减少阴影细节。low saturation, slightly irregular edges like marker.人物简化为基础形状，面部特征尽量少（点眼、简单的鼻子、小嘴），比例略显笨拙。如果有眼睛就保留眼镜 。A few minimal environment lines at the bottom. Large empty space around the subject. Add elegant English title text at the bottom in serif font. Nostalgic sketchbook aesthetic, no shading, no gradients, no realistic details.\n\nNegative: photorealistic, detailed background, facial features, eyes, nose, mouth, complex shading, 3D, vector art, clean perfect lines, digital painting, gradients, realistic texture, crowded, blurry, watermark",
     "tags": [
       "幽默",
-      "推荐",
       "日常"
     ],
     "effectImageUrl": "/style-publications/3af3d273dd36b83972b40de4bd51efc0/effect.webp",
@@ -129,14 +102,13 @@
     "sourceEffectImageUrl": "/generated-images/26b97128-7989-4074-a5a1-a3504677fffe.png",
     "sourceReferenceImageUrl": "/job-references/26b97128-7989-4074-a5a1-a3504677fffe/1-1787469369360.jpg",
     "createdAt": "2026-08-29T07:36:53.312Z",
-    "updatedAt": "2026-08-31T13:01:01.473Z",
+    "updatedAt": "2026-12-24T00:49:44.775Z",
     "effectGridImageUrl": "/style-publications/3af3d273dd36b83972b40de4bd51efc0/effect-small.webp",
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 29,
       "幽默": 10,
-      "日常": 12
+      "日常": 11
     }
   },
   {
@@ -159,8 +131,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 28,
-      "宠物": 25
+      "推荐": 34,
+      "宠物": 30
     }
   },
   {
@@ -184,9 +156,9 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 27,
+      "推荐": 33,
       "幽默": 9,
-      "日常": 10
+      "日常": 9
     }
   },
   {
@@ -209,7 +181,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "儿童": 18,
+      "儿童": 15,
       "幽默": 8
     }
   },
@@ -233,7 +205,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 10,
+      "宠物": 15,
       "幽默": 7
     }
   },
@@ -256,7 +228,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 24
+      "宠物": 29
     }
   },
   {
@@ -266,21 +238,19 @@
     "styleName": "拙朴丝印手绘",
     "prompt": "原图转为插画\n整体画风：极简拙朴手绘插画，造型高度概括符号化，比例笨拙可爱，仅保留核心识别特征；复古丝网印刷肌理，随性松弛，不追求完美精致\n线条上色：深蓝色歪扭轮廓线，粗细不均、断续断线，带手绘自然抖动动感，刻意粗糙不工整；单色系平涂纯色，无渐变、阴影、明暗过渡，低饱和度色彩，正面平视无透视\n背景处理：暖调米白底色，主体居中，大面积留白，无多余装饰",
     "tags": [
-      "宠物",
-      "推荐"
+      "宠物"
     ],
     "effectImageUrl": "/style-publications/ff93e2347a0fe6fe4369ceec8c77dfd2/effect.webp",
     "referenceImageUrl": "/style-publications/ff93e2347a0fe6fe4369ceec8c77dfd2/reference.webp",
     "sourceEffectImageUrl": "/generated-images/57b47359-8482-40ff-b540-31b17ca0fea9.png",
     "sourceReferenceImageUrl": "/job-references/57b47359-8482-40ff-b540-31b17ca0fea9/1-1785460195635.jpg",
     "createdAt": "2026-08-29T07:47:37.269Z",
-    "updatedAt": "2026-08-31T13:00:46.746Z",
+    "updatedAt": "2026-12-24T00:49:06.983Z",
     "effectGridImageUrl": "/style-publications/ff93e2347a0fe6fe4369ceec8c77dfd2/effect-small.webp",
     "effectGridWidth": 480,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 26,
-      "宠物": 23
+      "宠物": 28
     }
   },
   {
@@ -325,8 +295,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 25,
-      "宠物": 22
+      "推荐": 32,
+      "宠物": 27
     }
   },
   {
@@ -348,7 +318,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 19
+      "宠物": 24
     }
   },
   {
@@ -370,7 +340,7 @@
     "effectGridWidth": 426,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 16
+      "宠物": 21
     }
   },
   {
@@ -392,7 +362,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 32
+      "宠物": 37
     }
   },
   {
@@ -414,7 +384,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 15
+      "宠物": 20
     }
   },
   {
@@ -437,8 +407,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 24,
-      "日常": 7
+      "推荐": 10,
+      "日常": 6
     }
   },
   {
@@ -461,8 +431,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 23,
-      "宠物": 14
+      "推荐": 31,
+      "宠物": 19
     }
   },
   {
@@ -485,32 +455,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 6,
+      "推荐": 17,
       "儿童": 1
-    }
-  },
-  {
-    "publicationId": "31d34f95b047aa426c3b342e49e9a57e",
-    "jobId": "3c89efbe-eb17-4fc2-bd30-2ec4ab6e4b2f",
-    "styleId": "style_1787704435058",
-    "styleName": "平涂绘本插画",
-    "prompt": "请将上传的任意照片转化为平涂绘本插画：保留原图核心主体、姿态与代表性环境元素，大幅删减细节，将物体概括成简洁、柔和、略带稚拙感的轮廓与大色块；弱化写实光影、材质与立体感，根据原图提取主色并适当提高纯度和冷暖对比，使主体突出、色彩鲜明；加入少量纸张颗粒、蜡笔或印刷肌理，呈现现代绘本与艺术设计海报感。排版做成规整的矩形插画框，不要把背景完整铺满，让主体块和环境元素以自由、松散、不规则的留白和笔触自然组合，边缘参差；局部保留纤细植物、建筑、景物等向两侧自然展开，但所有重要元素完整可见。整体插画要舒适、有留白、元素完整，上方留出适当空白，下方加入简短英文或中文写意。整体要求：极简、平涂、抽象感、重点突出、鲜明、高对比、松弛、有趣。",
-    "tags": [
-      "儿童",
-      "推荐"
-    ],
-    "effectImageUrl": "/style-publications/31d34f95b047aa426c3b342e49e9a57e/effect.webp",
-    "referenceImageUrl": "/style-publications/31d34f95b047aa426c3b342e49e9a57e/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/3c89efbe-eb17-4fc2-bd30-2ec4ab6e4b2f.png",
-    "sourceReferenceImageUrl": "/job-references/3c89efbe-eb17-4fc2-bd30-2ec4ab6e4b2f/1-1787816256108.jpg",
-    "createdAt": "2026-08-29T08:15:29.875Z",
-    "updatedAt": "2026-08-31T13:05:28.480Z",
-    "effectGridImageUrl": "/style-publications/31d34f95b047aa426c3b342e49e9a57e/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "sortOrders": {
-      "推荐": 22,
-      "儿童": 16
     }
   },
   {
@@ -533,7 +479,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 13,
+      "宠物": 18,
       "幽默": 4
     }
   },
@@ -544,21 +490,19 @@
     "styleName": "笨拙韩式插图",
     "prompt": "请为我上传的每张照片制作一张独立的高端设计海报，不要多图拼贴，每张照片都要单独输出。\r\n\t\r\n从照片中提取了最具辨识度的主体、轮廓、姿势和叙事关系，将它们重构成一幅轻松笨拙的韩式平面编辑插图。保留原图的整体布局、物体关系和核心动作，但去除逼真的光影、透视和材质细节，将主体简化为圆润、简洁、略带夸张的几何形状，搭配粗糙、抖动、部分破损的手绘黑色轮廓和纯色填充，保持图像即刻可识别且不过于写实。\r\n\t\r\n构图保持一个清晰的视觉中心，其他元素作为辅助点缀，通过大小差异、错位、遮挡、细微裁剪和不完全对称性，营造出俏皮的节奏。背景采用大面积明亮的纯色和负空间来支撑主体，保留左右或部分完整的色块作为缓冲空间，避免杂乱场景，使图像更像精心设计的儿童图画书或独立编辑插图，而非卡通化的照片。\r\n\t\r\n色彩调色板从上方照片中提取最鲜艳、最易识别的颜色，将其转化为高色度、高纯度、有限数量的平面色块;你可以使用鲜艳的蓝色、红色、黄色、绿色、白色及其他色彩关系，带有孩童般的张力，但不会机械地套用固定的配色方案。背景与主体形成鲜明的区域对比，避免了渐变、阴影、浑浊的灰色、复杂的混合和塑料质感。\r\n\t\r\n文本遵循一种笨拙但设计意识强烈的编辑逻辑。从照片的主要主题、动作、情感或故事中提炼出一个简短的英文标题，搭配几个简短短语、宾语、地名、数字或俏皮的注释。主标题可能使用略带手写风格、粗细不均或倾斜的字体，而小文字则保持清晰克制;文本可以沿着主题轮廓、色块边缘、负空间区域或框架轴线对齐，也可以带有轻微旋转、错位、分割和交织，使文本感觉像插图本身的一部分，而非后来添加的排版。\r\n\t\r\n总体来说，呈现真实摄影的视觉氛围×笨拙的平面插画×轻松愉快的编辑设计——明亮、童真、友好、俏皮",
     "tags": [
-      "儿童",
-      "推荐"
+      "儿童"
     ],
     "effectImageUrl": "/style-publications/0494e1669be4ed5d4b3c18b8d8060e93/effect.webp",
     "referenceImageUrl": "/style-publications/0494e1669be4ed5d4b3c18b8d8060e93/reference.webp",
     "sourceEffectImageUrl": "/generated-images/39c0c431-b7b2-4de3-8594-079183d68b48.png",
     "sourceReferenceImageUrl": "/job-references/39c0c431-b7b2-4de3-8594-079183d68b48/1-1787793231948.jpg",
     "createdAt": "2026-08-29T08:16:10.362Z",
-    "updatedAt": "2026-08-29T08:16:10.362Z",
+    "updatedAt": "2026-12-24T00:49:49.887Z",
     "effectGridImageUrl": "/style-publications/0494e1669be4ed5d4b3c18b8d8060e93/effect-small.webp",
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 21,
-      "儿童": 15
+      "儿童": 13
     }
   },
   {
@@ -581,8 +525,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 20,
-      "儿童": 12
+      "推荐": 30,
+      "儿童": 10
     }
   },
   {
@@ -605,8 +549,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 19,
-      "宠物": 11
+      "推荐": 29,
+      "宠物": 16
     }
   },
   {
@@ -628,7 +572,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "宠物": 21
+      "宠物": 26
     }
   },
   {
@@ -650,7 +594,7 @@
     "effectGridWidth": 480,
     "effectGridHeight": 640,
     "sortOrders": {
-      "儿童": 17
+      "儿童": 14
     }
   },
   {
@@ -673,7 +617,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 1,
+      "推荐": 11,
       "儿童": 2
     }
   },
@@ -697,7 +641,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 15,
+      "推荐": 26,
       "儿童": 6
     }
   },
@@ -721,56 +665,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 7,
-      "宠物": 20
-    }
-  },
-  {
-    "publicationId": "7337f517f23c87e2ed46c4f5dc79eb8c",
-    "jobId": "4ed7eb71-3cf8-497b-bcae-2199345cab35",
-    "styleId": "style_1782608242639",
-    "styleName": "童趣剪纸插画",
-    "prompt": "Transform the entire image into a single decorative folk flat illustration with playful doodle elements. Preserve the main subject and overall composition, but simplify all objects into clean, flat shapes with minimal detail. Use a bold, whimsical color palette that is clearly different from the original image. Add a handmade, slightly imperfect feel, as if illustrated with cut-paper shapes and simple hand-drawn marks on white paper. Keep the background clean and bright, with a clear white-paper look. Make the final result cute, childlike, cohesive, charming, and whimsical.",
-    "tags": [
-      "儿童",
-      "推荐"
-    ],
-    "effectImageUrl": "/style-publications/7337f517f23c87e2ed46c4f5dc79eb8c/effect.webp",
-    "referenceImageUrl": "/style-publications/7337f517f23c87e2ed46c4f5dc79eb8c/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/4ed7eb71-3cf8-497b-bcae-2199345cab35.png",
-    "sourceReferenceImageUrl": "/job-references/4ed7eb71-3cf8-497b-bcae-2199345cab35/1-1783927773915.jpg",
-    "createdAt": "2026-08-29T10:16:57.148Z",
-    "updatedAt": "2026-08-29T23:44:08.852Z",
-    "effectGridImageUrl": "/style-publications/7337f517f23c87e2ed46c4f5dc79eb8c/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "sortOrders": {
-      "推荐": 8,
-      "儿童": 8
-    }
-  },
-  {
-    "publicationId": "c66f986db7193e1cc8dcd81e1e69022a",
-    "jobId": "98c1693c-6895-4676-927a-b5061768d936",
-    "styleId": "style_1782608242639",
-    "styleName": "童趣剪纸插画",
-    "prompt": "Transform the entire image into a single decorative folk flat illustration with playful doodle elements. Preserve the main subject and overall composition, but simplify all objects into clean, flat shapes with minimal detail. Use a bold, whimsical color palette that is clearly different from the original image. Add a handmade, slightly imperfect feel, as if illustrated with cut-paper shapes and simple hand-drawn marks on white paper. Keep the background clean and bright, with a clear white-paper look. Make the final result cute, childlike, cohesive, charming, and whimsical.",
-    "tags": [
-      "推荐",
-      "日常"
-    ],
-    "effectImageUrl": "/style-publications/c66f986db7193e1cc8dcd81e1e69022a/effect.webp",
-    "referenceImageUrl": "/style-publications/c66f986db7193e1cc8dcd81e1e69022a/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/98c1693c-6895-4676-927a-b5061768d936.png",
-    "sourceReferenceImageUrl": "/job-references/98c1693c-6895-4676-927a-b5061768d936/1-1784380801897.jpg",
-    "createdAt": "2026-08-29T10:17:09.097Z",
-    "updatedAt": "2026-08-29T23:44:07.156Z",
-    "effectGridImageUrl": "/style-publications/c66f986db7193e1cc8dcd81e1e69022a/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "sortOrders": {
-      "推荐": 9,
-      "日常": 4
+      "推荐": 18,
+      "宠物": 25
     }
   },
   {
@@ -793,8 +689,8 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "儿童": 9,
-      "旅行": 18
+      "儿童": 8,
+      "旅行": 8
     }
   },
   {
@@ -816,7 +712,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "日常": 5
+      "日常": 4
     }
   },
   {
@@ -840,9 +736,9 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "推荐": 18,
+      "推荐": 28,
       "日常": 3,
-      "旅行": 15
+      "旅行": 17
     }
   },
   {
@@ -864,7 +760,7 @@
     "createdAt": "2026-08-30T22:51:22.707Z",
     "updatedAt": "2026-08-31T07:10:58.417Z",
     "sortOrders": {
-      "旅行": 8
+      "旅行": 13
     }
   },
   {
@@ -886,7 +782,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "日常": 18
+      "日常": 17
     }
   },
   {
@@ -910,7 +806,7 @@
     "effectGridHeight": 640,
     "sortOrders": {
       "日常": 1,
-      "推荐": 11
+      "推荐": 21
     }
   },
   {
@@ -932,7 +828,7 @@
     "createdAt": "2026-08-31T07:09:57.804Z",
     "updatedAt": "2026-08-31T07:09:57.804Z",
     "sortOrders": {
-      "旅行": 3
+      "旅行": 7
     }
   },
   {
@@ -954,29 +850,7 @@
     "createdAt": "2026-08-31T07:10:05.729Z",
     "updatedAt": "2026-08-31T07:10:05.729Z",
     "sortOrders": {
-      "旅行": 5
-    }
-  },
-  {
-    "publicationId": "aa45590a6186325424fbc74de88dad12",
-    "jobId": "ed573774-bcbf-422f-b70f-6c4db73e66bd",
-    "styleId": "style_1788159987359",
-    "styleName": "扁平矢量插画",
-    "prompt": "提取照片中最具识别性的主体、轮廓、姿态与叙事关系，重构为一张 premium minimalist flat-vector travel poster 风格的场景化插画。不要机械描摹照片，而是根据原图的视觉个性，提炼一个最具代表性的主视觉焦点，并围绕它补充 2–4 个最能说明环境气质、日常方式、地方感或生活状态的辅助元素。\r\n\t\r\n构图应根据主体本身的气质重新组织，利用一个明确焦点、清晰前后层次、适度留白和安静有序的视觉节奏建立画面；可根据原图自然转化为街道、广场、岸边、庭院、通道、平台、植物场景、室内角落或带有生活线索的环境片段。\r\n\t\r\n主体始终是第一视觉中心，其余元素仅用于强化“这是这个地方 / 这个对象 / 这种情境”的独特性，避免拼贴式地标堆积、明信片式罗列和过度叙事。若画面需要人物，仅保留 3–6 个小尺度人物，并让其自然融入环境，不设单一主角。\r\n\t\r\n整体风格采用高级极简扁平矢量插画：日系文具感、精品贴纸插画、现代 editorial travel branding 气质，使用简洁几何形、柔和轮廓、统一线重、平涂色块和克制细节，画面清新、安静、精致、当代。避免写实、厚重阴影、水彩肌理、纸张纹理、复杂笔触、渐变、拥挤背景和过多细节。\r\n\t\r\n配色以柔和、通透、略微去饱和的高级色系为基础，可从原图中提炼综合色温进行调整，但整体保持轻盈统一。以浅粉蓝、雾蓝、天空蓝、空气感冷调蓝营造主氛围，再以象牙白、奶油白、浅米色、柔和灰绿、建筑中性色保持平衡；仅允许少量 dusty rose 或 muted blush 作为微小点缀，用于花、服饰、小标识、遮阳篷或局部装饰，使画面既有呼吸感又不失精致层次。\r\n\t\r\n从原图的地点、对象名称、主题词、状态或氛围中提炼一个简短标题，置于留白充足的位置，并搭配一句简短、克制、具有气质的 tagline。文字应保持 understated、editorial、spacious、premium 的排版气质，不压过画面；必要时可加入少量小字信息、坐标式注释或微型说明，使文字像高级旅行品牌或精品明信片中的视觉标识，自然融入构图，而不是后期贴上的标题栏。",
-    "tags": [
-      "旅行"
-    ],
-    "effectImageUrl": "/style-publications/aa45590a6186325424fbc74de88dad12/effect.webp",
-    "effectGridImageUrl": "/style-publications/aa45590a6186325424fbc74de88dad12/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "referenceImageUrl": "/style-publications/aa45590a6186325424fbc74de88dad12/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/ed573774-bcbf-422f-b70f-6c4db73e66bd.png",
-    "sourceReferenceImageUrl": "/job-references/ed573774-bcbf-422f-b70f-6c4db73e66bd/1-1788153952586.jpg",
-    "createdAt": "2026-08-31T07:10:13.783Z",
-    "updatedAt": "2026-08-31T07:10:13.783Z",
-    "sortOrders": {
-      "旅行": 14
+      "旅行": 10
     }
   },
   {
@@ -1000,8 +874,8 @@
     "createdAt": "2026-08-31T10:57:49.900Z",
     "updatedAt": "2026-08-31T22:32:26.822Z",
     "sortOrders": {
-      "推荐": 10,
-      "儿童": 13,
+      "推荐": 20,
+      "儿童": 11,
       "幽默": 12
     }
   },
@@ -1025,8 +899,8 @@
     "createdAt": "2026-08-31T11:18:37.258Z",
     "updatedAt": "2026-08-31T11:18:37.258Z",
     "sortOrders": {
-      "推荐": 12,
-      "日常": 9
+      "推荐": 23,
+      "日常": 8
     }
   },
   {
@@ -1047,28 +921,6 @@
     "sourceReferenceImageUrl": "/job-references/d7cb9453-d604-4182-a4eb-28e0e146211b/1-1788175563663.jpg",
     "createdAt": "2026-08-31T11:27:38.247Z",
     "updatedAt": "2026-08-31T11:27:38.247Z",
-    "sortOrders": {
-      "旅行": 13
-    }
-  },
-  {
-    "publicationId": "88836a8f95e7ca1726de179efd47c60c",
-    "jobId": "5d565108-d43a-4b9c-a4b0-df544e9f7597",
-    "styleId": "style_1787704435058",
-    "styleName": "平涂绘本插画",
-    "prompt": "请将上传的任意照片转化为平涂绘本插画：保留原图核心主体、姿态与代表性环境元素，大幅删减细节，将物体概括成简洁、柔和、略带稚拙感的轮廓与大色块；弱化写实光影、材质与立体感，根据原图提取主色并适当提高纯度和冷暖对比，使主体突出、色彩鲜明；加入少量纸张颗粒、蜡笔或印刷肌理，呈现现代绘本与艺术设计海报感。排版做成规整的矩形插画框，不要把背景完整铺满，让主体块和环境元素以自由、松散、不规则的留白和笔触自然组合，边缘参差；局部保留纤细植物、建筑、景物等向两侧自然展开，但所有重要元素完整可见。整体插画要舒适、有留白、元素完整，上方留出适当空白，下方加入简短英文或中文写意。整体要求：极简、平涂、抽象感、重点突出、鲜明、高对比、松弛、有趣。",
-    "tags": [
-      "旅行"
-    ],
-    "effectImageUrl": "/style-publications/88836a8f95e7ca1726de179efd47c60c/effect.webp",
-    "effectGridImageUrl": "/style-publications/88836a8f95e7ca1726de179efd47c60c/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "referenceImageUrl": "/style-publications/88836a8f95e7ca1726de179efd47c60c/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/5d565108-d43a-4b9c-a4b0-df544e9f7597.png",
-    "sourceReferenceImageUrl": "/job-references/5d565108-d43a-4b9c-a4b0-df544e9f7597/1-1788175535820.jpg",
-    "createdAt": "2026-08-31T11:27:52.216Z",
-    "updatedAt": "2026-08-31T11:27:52.216Z",
     "sortOrders": {
       "旅行": 16
     }
@@ -1092,7 +944,7 @@
     "createdAt": "2026-08-31T11:30:23.746Z",
     "updatedAt": "2026-08-31T11:30:23.746Z",
     "sortOrders": {
-      "旅行": 17
+      "旅行": 18
     }
   },
   {
@@ -1114,7 +966,7 @@
     "createdAt": "2026-08-31T11:31:05.614Z",
     "updatedAt": "2026-08-31T11:31:05.614Z",
     "sortOrders": {
-      "儿童": 19
+      "儿童": 16
     }
   },
   {
@@ -1137,8 +989,8 @@
     "createdAt": "2026-08-31T13:29:31.860Z",
     "updatedAt": "2026-08-31T13:29:31.860Z",
     "sortOrders": {
-      "推荐": 14,
-      "旅行": 2
+      "推荐": 25,
+      "旅行": 6
     }
   },
   {
@@ -1160,7 +1012,7 @@
     "createdAt": "2026-08-31T21:40:12.822Z",
     "updatedAt": "2026-08-31T21:40:12.822Z",
     "sortOrders": {
-      "宠物": 26
+      "宠物": 31
     }
   },
   {
@@ -1182,7 +1034,7 @@
     "createdAt": "2026-08-31T21:41:42.815Z",
     "updatedAt": "2026-08-31T21:41:42.815Z",
     "sortOrders": {
-      "宠物": 27
+      "宠物": 32
     }
   },
   {
@@ -1205,8 +1057,8 @@
     "createdAt": "2026-08-31T21:43:40.525Z",
     "updatedAt": "2026-08-31T21:43:40.525Z",
     "sortOrders": {
-      "推荐": 30,
-      "旅行": 9
+      "推荐": 35,
+      "旅行": 14
     }
   },
   {
@@ -1229,8 +1081,8 @@
     "createdAt": "2026-08-31T21:45:14.779Z",
     "updatedAt": "2026-08-31T21:45:14.779Z",
     "sortOrders": {
-      "推荐": 5,
-      "儿童": 10
+      "推荐": 15,
+      "儿童": 9
     }
   },
   {
@@ -1252,7 +1104,7 @@
     "createdAt": "2026-08-31T21:49:20.423Z",
     "updatedAt": "2026-08-31T21:49:20.423Z",
     "sortOrders": {
-      "儿童": 20
+      "儿童": 17
     }
   },
   {
@@ -1274,7 +1126,7 @@
     "createdAt": "2026-08-31T21:49:38.387Z",
     "updatedAt": "2026-08-31T21:49:38.387Z",
     "sortOrders": {
-      "宠物": 28
+      "宠物": 33
     }
   },
   {
@@ -1296,7 +1148,7 @@
     "createdAt": "2026-08-31T21:50:02.223Z",
     "updatedAt": "2026-08-31T21:50:02.223Z",
     "sortOrders": {
-      "日常": 13
+      "日常": 12
     }
   },
   {
@@ -1318,29 +1170,7 @@
     "createdAt": "2026-08-31T21:50:16.171Z",
     "updatedAt": "2026-08-31T21:50:16.171Z",
     "sortOrders": {
-      "宠物": 18
-    }
-  },
-  {
-    "publicationId": "02f078242b428ddf3991128810e61958",
-    "jobId": "544dd2fd-b929-433f-af21-0a56092a38f4",
-    "styleId": "style_1782538556729",
-    "styleName": "真实场景卡通拼贴",
-    "prompt": "将照片转化为一幅卡通人物叠加真实场景照片的混搭插画\r\n \r\n核心风格（重点）\r\n \r\n采用「2D 扁平卡通 + 写实照片」混搭的拼贴手法；背景保留真实照片质感（街景、建筑、城市等高清实景，色调略微降饱和）；人物与装饰元素则用扁平卡通风绘制，二者形成鲜明又和谐的\"贴纸 / 叠加\"效果；整体呈现清新、治愈、故事绘本般的氛围。\r\n \r\n卡通人物画风\r\n \r\n扁平2D动画风，线条干净利落、轮廓粗黑描边（bold outline）；造型简洁可爱，比例略Q版，表情自然生动、轻松愉快；色彩明亮饱和，服饰配色活泼（如亮黄、天蓝、粉色等）；人物姿态自然，融入场景（如坐在长椅 / 凳子上、行走、互动）。\r\n \r\n装饰元素（卡通风叠加）\r\n \r\n卡通云朵：白色蓬松的扁平卡通云点缀天空；\r\n卡通植物：明亮的绿色灌木、草丛，搭配黄白小花，框住画面边缘；\r\n小动物：可爱的卡通小鸟、小猫等点缀；\r\n漂浮的彩色小圆点（黄、粉、绿）等图形装饰，散布画面增添活泼感。\r\n \r\n文字标题（重点特色）\r\n \r\n顶部添加大号粗体气泡字（bubble letter）标题，标题适配画面内容；字体圆润可爱、明黄色填充、黑色描边，带轻微投影效果。\r\n \r\n色彩与光线\r\n \r\n整体明亮阳光、清新治愈，营造晴朗夏日般的氛围；卡通元素鲜艳活泼，与写实背景的柔和质感形成趣味对比。",
-    "tags": [
-      "旅行"
-    ],
-    "effectImageUrl": "/style-publications/02f078242b428ddf3991128810e61958/effect.webp",
-    "effectGridImageUrl": "/style-publications/02f078242b428ddf3991128810e61958/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "referenceImageUrl": "/style-publications/02f078242b428ddf3991128810e61958/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/544dd2fd-b929-433f-af21-0a56092a38f4.png",
-    "sourceReferenceImageUrl": "/job-references/544dd2fd-b929-433f-af21-0a56092a38f4/1-1788213268221.jpg",
-    "createdAt": "2026-08-31T21:55:26.341Z",
-    "updatedAt": "2026-08-31T21:55:26.341Z",
-    "sortOrders": {
-      "旅行": 10
+      "宠物": 23
     }
   },
   {
@@ -1362,7 +1192,7 @@
     "createdAt": "2026-08-31T21:55:58.265Z",
     "updatedAt": "2026-08-31T21:55:58.265Z",
     "sortOrders": {
-      "儿童": 21
+      "儿童": 18
     }
   },
   {
@@ -1406,7 +1236,7 @@
     "createdAt": "2026-08-31T21:59:24.228Z",
     "updatedAt": "2026-08-31T21:59:24.228Z",
     "sortOrders": {
-      "宠物": 17
+      "宠物": 22
     }
   },
   {
@@ -1428,7 +1258,7 @@
     "createdAt": "2026-08-31T22:02:52.943Z",
     "updatedAt": "2026-08-31T22:02:52.943Z",
     "sortOrders": {
-      "宠物": 29
+      "宠物": 34
     }
   },
   {
@@ -1450,29 +1280,7 @@
     "createdAt": "2026-08-31T22:10:59.572Z",
     "updatedAt": "2026-08-31T22:11:22.673Z",
     "sortOrders": {
-      "日常": 11
-    }
-  },
-  {
-    "publicationId": "8c44cb5ad15c159312b6e75f3f49f1f4",
-    "jobId": "8bc337ed-fd82-4bac-8128-0dad8d200eac",
-    "styleId": "style_1787704435062",
-    "styleName": "包豪斯式构成插画",
-    "prompt": "请将上传的任意照片转化为包豪斯式几何构成插画：保留有辨识度的轮廓、比例、方向和主体关系，将人物、建筑、植物、物品或空间场景简化为矩形、圆形、三角形、线段、色块与几何剪影。保留原图最关键的结构特征与主色，但控制在3-5种高对比颜色以内，以米白、灰黑等中性色作为大面积背景，搭配红、黄、蓝、绿等强调色。画面强调非对称平衡、网格秩序、比例关系、轴线与视觉动势，可加入少量细线、辅助线、圆点或结构标记强化设计感。整体细节极少，边缘利落，平涂无写实光影，带轻微纸张或丝网印刷颗粒。主体缩小置于版面中央或偏一侧，四周保持大量留白，下方或侧边搭配一行克制的衬线英文标题和极小副标题，形成现代建筑画册、展览海报般的高级极简排版。",
-    "tags": [
-      "旅行"
-    ],
-    "effectImageUrl": "/style-publications/8c44cb5ad15c159312b6e75f3f49f1f4/effect.webp",
-    "effectGridImageUrl": "/style-publications/8c44cb5ad15c159312b6e75f3f49f1f4/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "referenceImageUrl": "/style-publications/8c44cb5ad15c159312b6e75f3f49f1f4/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/8bc337ed-fd82-4bac-8128-0dad8d200eac.png",
-    "sourceReferenceImageUrl": "/job-references/8bc337ed-fd82-4bac-8128-0dad8d200eac/1-1788214126744.jpg",
-    "createdAt": "2026-08-31T22:11:09.517Z",
-    "updatedAt": "2026-08-31T22:11:09.517Z",
-    "sortOrders": {
-      "旅行": 12
+      "日常": 10
     }
   },
   {
@@ -1494,7 +1302,7 @@
     "createdAt": "2026-08-31T22:16:57.224Z",
     "updatedAt": "2026-08-31T22:16:57.224Z",
     "sortOrders": {
-      "宠物": 30
+      "宠物": 35
     }
   },
   {
@@ -1516,7 +1324,7 @@
     "createdAt": "2026-08-31T22:18:00.539Z",
     "updatedAt": "2026-08-31T22:18:00.539Z",
     "sortOrders": {
-      "宠物": 31
+      "宠物": 36
     }
   },
   {
@@ -1539,8 +1347,8 @@
     "createdAt": "2026-08-31T22:21:32.725Z",
     "updatedAt": "2026-08-31T22:21:32.725Z",
     "sortOrders": {
-      "推荐": 16,
-      "宠物": 1
+      "推荐": 27,
+      "宠物": 2
     }
   },
   {
@@ -1562,7 +1370,7 @@
     "createdAt": "2026-08-31T22:43:26.379Z",
     "updatedAt": "2026-08-31T22:43:26.379Z",
     "sortOrders": {
-      "日常": 14
+      "日常": 13
     }
   },
   {
@@ -1584,7 +1392,7 @@
     "createdAt": "2026-08-31T22:54:24.058Z",
     "updatedAt": "2026-08-31T22:54:24.058Z",
     "sortOrders": {
-      "儿童": 14
+      "儿童": 12
     }
   },
   {
@@ -1608,7 +1416,7 @@
     "updatedAt": "2026-09-01T06:42:53.854Z",
     "sortOrders": {
       "旅行": 1,
-      "推荐": 2
+      "推荐": 19
     }
   },
   {
@@ -1630,7 +1438,7 @@
     "createdAt": "2026-09-01T07:14:00.682Z",
     "updatedAt": "2026-09-01T07:14:00.682Z",
     "sortOrders": {
-      "旅行": 11
+      "旅行": 15
     }
   },
   {
@@ -1675,8 +1483,8 @@
     "createdAt": "2026-09-01T07:18:48.918Z",
     "updatedAt": "2026-09-01T07:20:37.542Z",
     "sortOrders": {
-      "推荐": 31,
-      "旅行": 4
+      "推荐": 36,
+      "旅行": 9
     }
   },
   {
@@ -1686,7 +1494,6 @@
     "styleName": "笨拙蜡笔肖像",
     "prompt": "将上传的真实照片重绘为粗蜡笔时尚编辑插画。低黄度象牙白纸面、笨拙形体、亮色跳点与不稳定手写字共同构成松弛时髦的作者感。\r\n\t\r\n照片是唯一内容源，保留人物、朝向、姿态动作、服装大轮廓与穿搭。道具仅保留身上穿戴或手中握持的一个关键物件。依原照景别裁切，半身照不为填满方形补画腿脚。人物组最大宽高不超过画幅 62%，偏离中心放置，保留至少 35% 连续象牙白纸面（F2F0E8）。原照中桌椅、建筑、植物和地面等环境全部清空退出，保持干净纸底。\r\n\t\r\n形体压成 4–7 个不对称大色块，大片区域平涂或整块留纸，形成画得很重与几乎没画的密度反差，避免全身均匀颗粒。脸部彻底符号化为单色小纸片，脸上固定只有 3–5 个图形（黑短块为眼、一笔为鼻、一笔为嘴），无眼白虹膜、鼻翼唇形和皮肤明暗，绝不生成写实肖像。手掌概括为团块，小标图案省略。\r\n\t\r\n线条来自磨秃近黑蜡笔（171922），全图保留 3–5 处越线与粗粝意外。提炼 2–3 个服装低饱和色，加入一处电光蓝（0B93F9）或柠檬黄（F2EE50）作为唯一高饱和跳色（占 5%–10%）。\r\n\t\r\n从姿态穿搭提取 3 个大写英文单词，粗钝手写。组成一大两小的主副编辑文字组，贴近人物侧边留白，不出现三角散点排布或单词卡版式。无任何环境、品牌、logo 与水印。",
     "tags": [
-      "推荐",
       "日常"
     ],
     "effectImageUrl": "/style-publications/b48b61316d02c3862bfca84d26703cd7/effect.webp",
@@ -1697,10 +1504,9 @@
     "sourceEffectImageUrl": "/generated-images/e3e4f520-25c9-449a-93e8-a614dbde49a0.png",
     "sourceReferenceImageUrl": "/job-references/e3e4f520-25c9-449a-93e8-a614dbde49a0/1-1788297698359.jpg",
     "createdAt": "2026-09-01T21:26:22.623Z",
-    "updatedAt": "2026-09-01T21:26:22.623Z",
+    "updatedAt": "2026-12-24T00:50:21.319Z",
     "sortOrders": {
-      "推荐": 32,
-      "日常": 15
+      "日常": 14
     }
   },
   {
@@ -1722,7 +1528,7 @@
     "createdAt": "2026-09-01T21:26:38.044Z",
     "updatedAt": "2026-09-01T21:26:38.044Z",
     "sortOrders": {
-      "宠物": 33
+      "宠物": 38
     }
   },
   {
@@ -1744,7 +1550,7 @@
     "createdAt": "2026-09-01T21:30:42.514Z",
     "updatedAt": "2026-09-01T21:30:42.514Z",
     "sortOrders": {
-      "儿童": 22
+      "儿童": 19
     }
   },
   {
@@ -1767,8 +1573,8 @@
     "createdAt": "2026-09-01T22:09:16.136Z",
     "updatedAt": "2026-09-01T22:09:16.136Z",
     "sortOrders": {
-      "推荐": 13,
-      "旅行": 6
+      "推荐": 24,
+      "旅行": 11
     }
   },
   {
@@ -1790,7 +1596,7 @@
     "createdAt": "2026-09-01T22:10:47.854Z",
     "updatedAt": "2026-09-01T22:10:47.854Z",
     "sortOrders": {
-      "日常": 16
+      "日常": 15
     }
   },
   {
@@ -1856,7 +1662,7 @@
     "createdAt": "2026-09-01T22:43:51.536Z",
     "updatedAt": "2026-09-01T22:53:20.101Z",
     "sortOrders": {
-      "儿童": 24
+      "儿童": 21
     }
   },
   {
@@ -1878,7 +1684,7 @@
     "createdAt": "2026-09-01T22:50:45.622Z",
     "updatedAt": "2026-09-01T22:56:17.367Z",
     "sortOrders": {
-      "儿童": 25
+      "儿童": 22
     }
   },
   {
@@ -1900,7 +1706,7 @@
     "createdAt": "2026-09-01T22:51:23.561Z",
     "updatedAt": "2026-09-01T22:57:16.558Z",
     "sortOrders": {
-      "儿童": 26
+      "儿童": 23
     }
   },
   {
@@ -1922,29 +1728,7 @@
     "createdAt": "2026-09-01T22:58:47.113Z",
     "updatedAt": "2026-09-01T23:01:39.852Z",
     "sortOrders": {
-      "日常": 19
-    }
-  },
-  {
-    "publicationId": "3996a20f9e82b497ca615034e0fe83d8",
-    "jobId": "171e5b2d-3f16-42ed-96b4-4609c564241f",
-    "styleId": "style_1780636102242",
-    "styleName": "旅行卡通(异形邮寄)",
-    "prompt": "真实照片中提取最有识别度的主体元素。以及背景中明显的地标元素。将主体和背景标志性元素转化为一个简约的冰箱贴式图标。\r\n1、保留人物的核心轮廓和标志性特征；\r\n2、造型简洁，干净，像旅行纪念品冰箱贴；\r\n3、有轻微立体感和投影；\r\n4、边缘清晰，白色或浅色描边；\r\n5、细节适度简化，不要画得太复杂；\r\n6、图标位于上半部分居中偏上位置；\r\n7、图标尺寸较小且精致，周围保留大量留白。\r\n8、主体简化为卡通扁平风格\r\n9、最重要：人物五官合理、身体结构正常，无残缺、无崩坏。\r\n10、如果全身构图会导致脸太小、五官失真，请优先保证脸部识别度，可改为半身或大半身构图，不必强求完整全身。\r\n11、主体元素和背景标志性元素的大小可以调整到合适、美观的比例。\r\n【背景颜色】纯白色背景\r\n【整体气质】风格清爽，干净，明亮，有城市漫游感。强调识别度，色彩记忆点和小红书旅行打卡氛围。\r\n【避免】\r\n不要做成普通拼贴。\r\n不要把上半部分画得复杂。\r\n不要添加多余装饰元素。\r\n不要脸部崩坏。\r\n\r\n请确保主体完整，背景为纯白色，整体适合做冰箱贴展示。\r\n\r\n负面限制：\r\n- 不要脸部崩坏\r\n- 不要复杂背景\r\n- 不要灰背景，不要渐变背景，背景必须纯白\r\n- 不要普通拼贴海报感\r\n\r\n最终效果：\r\n一个简约、清爽、纯白背景、人物高度可识别、适合做冰箱贴展示的旅行纪念品图标。",
-    "tags": [
-      "旅行"
-    ],
-    "effectImageUrl": "/style-publications/3996a20f9e82b497ca615034e0fe83d8/effect.webp",
-    "effectGridImageUrl": "/style-publications/3996a20f9e82b497ca615034e0fe83d8/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "referenceImageUrl": "/style-publications/3996a20f9e82b497ca615034e0fe83d8/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/171e5b2d-3f16-42ed-96b4-4609c564241f.png",
-    "sourceReferenceImageUrl": "/job-references/171e5b2d-3f16-42ed-96b4-4609c564241f/1-1788303868362.jpg",
-    "createdAt": "2026-09-01T23:05:32.693Z",
-    "updatedAt": "2026-09-01T23:05:32.693Z",
-    "sortOrders": {
-      "旅行": 25
+      "日常": 18
     }
   },
   {
@@ -1966,7 +1750,7 @@
     "createdAt": "2026-09-03T09:41:47.686Z",
     "updatedAt": "2026-09-03T09:41:47.686Z",
     "sortOrders": {
-      "日常": 17
+      "日常": 16
     }
   },
   {
@@ -1989,28 +1773,6 @@
     "updatedAt": "2026-09-03T09:42:13.636Z",
     "sortOrders": {
       "儿童": 7
-    }
-  },
-  {
-    "publicationId": "4e9737d1a557c9617e2747890c5eba3d",
-    "jobId": "826ac330-75a9-47ad-9e22-fe9cb1b143a0",
-    "styleId": "style_1788566779746",
-    "styleName": "模块化解构",
-    "prompt": "竖版高级设计海报，提取最具识别性的主体、轮廓、结构、姿态与叙事关系，重构为方块化、模块化几何解构插画。不完整复制，也不写实描摹，删去无关细节，只保留最能代表身份与气质的视觉记忆点，以几何概括、形状叠压与拼贴重组重建形象，使人一眼对应上方照片。造型强调方块感、模块感、几何切分与完整大块面。拆分不要过碎，不要切成大量零散小块，而以更少、更大、更完整的矩形、方形、圆角方块、椭圆、三角形和不规则块面组织主体。人物可为方形面部、清晰下颌线与块面五官；建筑转为方整体量、立面分区、窗洞节奏与结构转折；动物、植物、器物和景观同样提炼为方块秩序的几何形体。允许适度夸张，但须成熟克制简洁，避免琐碎、幼稚和拼得太散。采用扁平色块+拼贴构成+现代主义几何语言。色块如纸片拼接，形成鲜明而有秩序的剪贴感；复杂背景删除，只留少量必要形状，不形成第二中心。构图保持小尺度主体/大面积留白，按主体方向、比例、重心与结构走势自由安排，可偏心、贴边或局部裁切，主次清晰、疏密有致，重视正负形、块面轻重与留白呼吸。材质为温和纸张颗粒与轻微版画印刷感，色块上保留细腻纸感、柔和噪点与轻微印刷质感，接近纸本拼贴或艺术印刷。避免光滑矢量、3D渲染、照片滤镜和过度精修。配色从上方照片提取2–4种最有辨识度、最能体现气质的颜色，整理为更高级系统，可提亮提纯去灰，转为奶油白、杏色、蜜桃粉、珊瑚橙、雾蓝、灰绿、鼠尾草绿、暖棕、柔紫等轻盈现代耐看色块。主色鲜明不刺眼，辅色温柔有层次，气质干净、温暖、时髦、亲和，避免土黄、脏灰、暗褐、荧光色、廉价糖果感和杂乱配色。文字少量介入，不限语种，可依主体身份、地点、情绪或象征提炼短标题、小注、编号或说明。文字应小、轻、克制，落在留白或边角，与图形形成精致图文关系，不做商业标题堆砌。整体由大块面几何解构、克制拼贴、柔和高阶配色、纸本颗粒、大面积留白与编辑排版构成统一语言。无论人物、建筑、动物、植物、器物或景观，都保持清晰身份与模块化几何秩序。避免写实描摹、过碎切割、幼稚拼贴、复杂透视、过密细节、卡通感、3D感、模板海报与廉价文创感",
-    "tags": [
-      "旅行"
-    ],
-    "effectImageUrl": "/style-publications/4e9737d1a557c9617e2747890c5eba3d/effect.webp",
-    "effectGridImageUrl": "/style-publications/4e9737d1a557c9617e2747890c5eba3d/effect-small.webp",
-    "effectGridWidth": 427,
-    "effectGridHeight": 640,
-    "referenceImageUrl": "/style-publications/4e9737d1a557c9617e2747890c5eba3d/reference.webp",
-    "sourceEffectImageUrl": "/generated-images/826ac330-75a9-47ad-9e22-fe9cb1b143a0.png",
-    "sourceReferenceImageUrl": "/job-references/826ac330-75a9-47ad-9e22-fe9cb1b143a0/1-1788566598133.jpg",
-    "createdAt": "2026-09-05T00:06:36.488Z",
-    "updatedAt": "2026-09-05T00:06:36.488Z",
-    "sortOrders": {
-      "旅行": 21
     }
   },
   {
@@ -2054,7 +1816,7 @@
     "createdAt": "2026-09-10T23:30:52.763Z",
     "updatedAt": "2026-09-10T23:30:52.763Z",
     "sortOrders": {
-      "旅行": 22
+      "旅行": 21
     }
   },
   {
@@ -2120,7 +1882,7 @@
     "createdAt": "2026-09-11T21:19:39.044Z",
     "updatedAt": "2026-09-11T21:19:39.044Z",
     "sortOrders": {
-      "旅行": 23
+      "旅行": 22
     }
   },
   {
@@ -2164,7 +1926,7 @@
     "createdAt": "2026-09-12T06:56:19.899Z",
     "updatedAt": "2026-11-08T23:12:51.023Z",
     "sortOrders": {
-      "宠物": 36
+      "宠物": 41
     }
   },
   {
@@ -2186,7 +1948,7 @@
     "createdAt": "2026-09-12T06:58:23.429Z",
     "updatedAt": "2026-09-12T06:58:23.429Z",
     "sortOrders": {
-      "旅行": 24
+      "旅行": 23
     }
   },
   {
@@ -2208,7 +1970,7 @@
     "createdAt": "2026-09-12T07:15:26.501Z",
     "updatedAt": "2026-09-12T07:15:26.501Z",
     "sortOrders": {
-      "儿童": 23
+      "儿童": 20
     }
   },
   {
@@ -2230,7 +1992,7 @@
     "createdAt": "2026-09-12T07:17:18.606Z",
     "updatedAt": "2026-09-12T07:17:18.606Z",
     "sortOrders": {
-      "宠物": 12
+      "宠物": 17
     }
   },
   {
@@ -2252,7 +2014,7 @@
     "createdAt": "2026-09-12T08:02:08.161Z",
     "updatedAt": "2026-09-12T08:02:08.161Z",
     "sortOrders": {
-      "儿童": 27
+      "儿童": 24
     }
   },
   {
@@ -2274,7 +2036,7 @@
     "createdAt": "2026-09-12T08:02:35.447Z",
     "updatedAt": "2026-09-12T08:02:35.447Z",
     "sortOrders": {
-      "日常": 20
+      "日常": 19
     }
   },
   {
@@ -2296,7 +2058,7 @@
     "createdAt": "2026-09-12T08:02:41.857Z",
     "updatedAt": "2026-09-12T08:02:41.857Z",
     "sortOrders": {
-      "旅行": 26
+      "旅行": 24
     }
   },
   {
@@ -2318,7 +2080,7 @@
     "createdAt": "2026-09-12T08:02:46.975Z",
     "updatedAt": "2026-09-12T08:02:46.975Z",
     "sortOrders": {
-      "日常": 21
+      "日常": 20
     }
   },
   {
@@ -2340,7 +2102,7 @@
     "createdAt": "2026-09-12T08:02:56.729Z",
     "updatedAt": "2026-09-12T08:02:56.729Z",
     "sortOrders": {
-      "日常": 22
+      "日常": 21
     }
   },
   {
@@ -2362,7 +2124,7 @@
     "createdAt": "2026-09-12T08:06:37.382Z",
     "updatedAt": "2026-09-12T08:06:37.382Z",
     "sortOrders": {
-      "日常": 23
+      "日常": 22
     }
   },
   {
@@ -2384,7 +2146,7 @@
     "createdAt": "2026-09-13T12:18:47.597Z",
     "updatedAt": "2026-09-13T12:18:47.597Z",
     "sortOrders": {
-      "儿童": 28
+      "儿童": 25
     }
   },
   {
@@ -2406,7 +2168,7 @@
     "createdAt": "2026-09-13T12:28:59.198Z",
     "updatedAt": "2026-09-13T12:28:59.198Z",
     "sortOrders": {
-      "宠物": 34
+      "宠物": 39
     }
   },
   {
@@ -2428,7 +2190,7 @@
     "createdAt": "2026-09-13T12:31:11.112Z",
     "updatedAt": "2026-09-13T12:31:11.112Z",
     "sortOrders": {
-      "宠物": 35
+      "宠物": 40
     }
   },
   {
@@ -2450,7 +2212,7 @@
     "createdAt": "2026-09-13T12:38:24.118Z",
     "updatedAt": "2026-09-13T12:38:24.118Z",
     "sortOrders": {
-      "儿童": 29
+      "儿童": 26
     }
   },
   {
@@ -2472,7 +2234,7 @@
     "createdAt": "2026-09-15T23:34:17.842Z",
     "updatedAt": "2026-09-15T23:34:17.842Z",
     "sortOrders": {
-      "儿童": 30
+      "儿童": 27
     }
   },
   {
@@ -2494,7 +2256,7 @@
     "createdAt": "2026-09-16T00:49:37.887Z",
     "updatedAt": "2026-09-16T00:49:37.887Z",
     "sortOrders": {
-      "儿童": 31
+      "儿童": 28
     }
   },
   {
@@ -2516,7 +2278,7 @@
     "createdAt": "2026-09-18T05:46:25.324Z",
     "updatedAt": "2026-09-18T05:46:25.324Z",
     "sortOrders": {
-      "儿童": 32
+      "儿童": 29
     }
   },
   {
@@ -2582,7 +2344,7 @@
     "createdAt": "2026-10-01T01:18:48.568Z",
     "updatedAt": "2026-10-01T01:18:48.568Z",
     "sortOrders": {
-      "旅行": 27
+      "旅行": 4
     }
   },
   {
@@ -2604,7 +2366,7 @@
     "createdAt": "2026-11-05T20:39:00.171Z",
     "updatedAt": "2026-11-05T20:39:00.171Z",
     "sortOrders": {
-      "宠物": 2
+      "宠物": 3
     }
   },
   {
@@ -2626,7 +2388,7 @@
     "createdAt": "2026-11-05T21:12:22.076Z",
     "updatedAt": "2026-11-05T21:12:22.076Z",
     "sortOrders": {
-      "宠物": 6
+      "宠物": 10
     }
   },
   {
@@ -2714,7 +2476,7 @@
     "createdAt": "2026-11-08T23:12:05.474Z",
     "updatedAt": "2026-11-08T23:12:55.100Z",
     "sortOrders": {
-      "宠物": 4
+      "宠物": 8
     }
   },
   {
@@ -2736,7 +2498,7 @@
     "createdAt": "2026-11-08T23:20:14.324Z",
     "updatedAt": "2026-11-08T23:20:14.324Z",
     "sortOrders": {
-      "宠物": 9
+      "宠物": 14
     }
   },
   {
@@ -2758,7 +2520,7 @@
     "createdAt": "2026-11-09T04:13:04.887Z",
     "updatedAt": "2026-11-09T04:13:04.887Z",
     "sortOrders": {
-      "儿童": 33
+      "儿童": 30
     }
   },
   {
@@ -2780,7 +2542,7 @@
     "createdAt": "2026-11-09T04:25:46.546Z",
     "updatedAt": "2026-11-09T04:25:46.546Z",
     "sortOrders": {
-      "儿童": 34
+      "儿童": 31
     }
   },
   {
@@ -2802,7 +2564,7 @@
     "createdAt": "2026-11-09T04:31:31.689Z",
     "updatedAt": "2026-11-09T04:31:31.689Z",
     "sortOrders": {
-      "宠物": 5
+      "宠物": 9
     }
   },
   {
@@ -2825,8 +2587,8 @@
     "createdAt": "2026-11-13T22:22:59.167Z",
     "updatedAt": "2026-11-13T22:22:59.167Z",
     "sortOrders": {
-      "推荐": 4,
-      "宠物": 3
+      "推荐": 12,
+      "宠物": 6
     }
   },
   {
@@ -2848,7 +2610,7 @@
     "createdAt": "2026-11-15T13:16:48.458Z",
     "updatedAt": "2026-11-15T13:16:48.458Z",
     "sortOrders": {
-      "宠物": 37
+      "宠物": 42
     }
   },
   {
@@ -2870,7 +2632,7 @@
     "createdAt": "2026-11-15T13:23:55.955Z",
     "updatedAt": "2026-11-15T13:23:55.955Z",
     "sortOrders": {
-      "宠物": 7
+      "宠物": 11
     }
   },
   {
@@ -2892,7 +2654,7 @@
     "createdAt": "2026-11-15T13:44:46.080Z",
     "updatedAt": "2026-11-15T13:44:46.080Z",
     "sortOrders": {
-      "宠物": 8
+      "宠物": 12
     }
   },
   {
@@ -2914,7 +2676,7 @@
     "createdAt": "2026-11-15T13:44:54.852Z",
     "updatedAt": "2026-11-15T13:44:54.852Z",
     "sortOrders": {
-      "日常": 24
+      "日常": 23
     }
   },
   {
@@ -2936,7 +2698,7 @@
     "createdAt": "2026-11-16T03:13:43.693Z",
     "updatedAt": "2026-11-16T03:13:43.693Z",
     "sortOrders": {
-      "日常": 25
+      "日常": 24
     }
   },
   {
@@ -2959,8 +2721,8 @@
     "createdAt": "2026-11-16T05:52:22.228Z",
     "updatedAt": "2026-11-16T05:52:22.228Z",
     "sortOrders": {
-      "推荐": 33,
-      "儿童": 35
+      "推荐": 14,
+      "儿童": 32
     }
   },
   {
@@ -2982,7 +2744,7 @@
     "createdAt": "2026-11-17T01:18:50.980Z",
     "updatedAt": "2026-11-17T01:18:50.980Z",
     "sortOrders": {
-      "儿童": 36
+      "儿童": 33
     }
   },
   {
@@ -3004,7 +2766,7 @@
     "createdAt": "2026-11-18T08:17:34.077Z",
     "updatedAt": "2026-11-18T08:17:34.077Z",
     "sortOrders": {
-      "旅行": 7
+      "旅行": 12
     }
   },
   {
@@ -3026,7 +2788,7 @@
     "createdAt": "2026-11-18T10:32:19.212Z",
     "updatedAt": "2026-11-18T10:32:19.212Z",
     "sortOrders": {
-      "宠物": 38
+      "宠物": 43
     }
   },
   {
@@ -3048,7 +2810,7 @@
     "createdAt": "2026-11-19T01:02:19.926Z",
     "updatedAt": "2026-11-19T01:02:19.926Z",
     "sortOrders": {
-      "日常": 26
+      "日常": 25
     }
   },
   {
@@ -3058,7 +2820,6 @@
     "styleName": "冰箱门卫",
     "prompt": "治愈系毛绒玩具写真，图一中软萌小动物毛绒公仔，保留动物原生特征，造型圆润蓬松；戴着绿色塑料袋头套+绿色方框眼镜，表情无辜搞怪，正举着一把绿色玩具枪对准镜头，俏皮又带点小酷；纯色米白色背景，简洁干净，暖调柔和自然光，光线均匀打在公仔身上，突出蓬松柔软的毛绒质感，画面软乎乎的，充满可爱搞怪的氛围感，高清细节，毛发根根分明，质感细腻，整体风格治愈又俏皮。画面上方标题“不许吃”，手写Q萌字体，可爱饱满，字体白色描边",
     "tags": [
-      "推荐",
       "宠物"
     ],
     "effectImageUrl": "/style-publications/f8aed544fc9e7b5f8d4b05b17fc2a1eb/effect.webp",
@@ -3069,10 +2830,9 @@
     "sourceEffectImageUrl": "/generated-images/032e26c8-2312-4bef-a486-75de6631e815.png",
     "sourceReferenceImageUrl": "/job-references/032e26c8-2312-4bef-a486-75de6631e815/1-1795395271302.jpg",
     "createdAt": "2026-11-23T01:06:02.682Z",
-    "updatedAt": "2026-11-23T01:06:02.682Z",
+    "updatedAt": "2026-12-24T00:49:32.770Z",
     "sortOrders": {
-      "推荐": 34,
-      "宠物": 39
+      "宠物": 44
     }
   },
   {
@@ -3082,7 +2842,8 @@
     "styleName": "圣诞复古宠物海报",
     "prompt": "生成一张竖版复古美式印刷海报，参考第二张图中的宠物作为唯一宠物主角，保持毛色、眼睛、圆睁眼神和呆萌表情，宠物半身出镜、正面可爱。佩戴圣诞节趣味头套道具。使用高饱和撞色纯色背景，色彩分区明显，点缀爪印、星星、小闪光等装饰元素。整体呈现复古油墨质感、做旧噪点颗粒、轻微纸张磨损纹理、旧海报印刷网点效果。画面文字包含标题：“MERRY CHRISTMAS ”。文字为复古美式粗体标题，位于海报上方或下方，排版清晰，带轻微油墨错位和磨损边缘。保持宠物主角身份、毛色、眼睛颜色与表情一致，宫格整齐、海报整体商业完成度高。",
     "tags": [
-      "宠物"
+      "宠物",
+      "推荐"
     ],
     "effectImageUrl": "/style-publications/981e3fbffc41335945537decf99a94d1/effect.webp",
     "effectGridImageUrl": "/style-publications/981e3fbffc41335945537decf99a94d1/effect-small.webp",
@@ -3092,9 +2853,10 @@
     "sourceEffectImageUrl": "/generated-images/ee2a0999-e19d-4288-91f7-9462d2a70f3e.png",
     "sourceReferenceImageUrl": "/job-references/ee2a0999-e19d-4288-91f7-9462d2a70f3e/1-1795395196520.jpg",
     "createdAt": "2026-11-23T01:06:09.382Z",
-    "updatedAt": "2026-11-23T01:06:09.382Z",
+    "updatedAt": "2026-12-23T21:54:23.575Z",
     "sortOrders": {
-      "宠物": 40
+      "宠物": 1,
+      "推荐": 4
     }
   },
   {
@@ -3116,7 +2878,7 @@
     "createdAt": "2026-11-23T01:06:16.966Z",
     "updatedAt": "2026-11-23T01:06:16.966Z",
     "sortOrders": {
-      "宠物": 41
+      "宠物": 45
     }
   },
   {
@@ -3138,7 +2900,7 @@
     "createdAt": "2026-11-23T01:06:20.842Z",
     "updatedAt": "2026-11-23T01:06:20.842Z",
     "sortOrders": {
-      "宠物": 42
+      "宠物": 46
     }
   },
   {
@@ -3160,7 +2922,7 @@
     "createdAt": "2026-11-23T01:06:24.956Z",
     "updatedAt": "2026-11-23T01:06:24.956Z",
     "sortOrders": {
-      "宠物": 43
+      "宠物": 13
     }
   },
   {
@@ -3182,7 +2944,7 @@
     "createdAt": "2026-11-23T01:06:39.021Z",
     "updatedAt": "2026-11-23T01:06:39.021Z",
     "sortOrders": {
-      "宠物": 44
+      "宠物": 47
     }
   },
   {
@@ -3204,7 +2966,7 @@
     "createdAt": "2026-11-23T01:06:47.637Z",
     "updatedAt": "2026-11-23T01:06:47.637Z",
     "sortOrders": {
-      "宠物": 45
+      "宠物": 7
     }
   },
   {
@@ -3226,7 +2988,7 @@
     "createdAt": "2026-11-23T01:06:53.884Z",
     "updatedAt": "2026-11-23T01:06:53.884Z",
     "sortOrders": {
-      "宠物": 46
+      "宠物": 48
     }
   },
   {
@@ -3248,7 +3010,7 @@
     "createdAt": "2026-11-23T01:07:29.281Z",
     "updatedAt": "2026-11-23T01:07:29.281Z",
     "sortOrders": {
-      "宠物": 47
+      "宠物": 49
     }
   },
   {
@@ -3270,7 +3032,7 @@
     "createdAt": "2026-11-23T01:07:34.333Z",
     "updatedAt": "2026-11-23T01:07:34.333Z",
     "sortOrders": {
-      "宠物": 48
+      "宠物": 50
     }
   },
   {
@@ -3292,7 +3054,7 @@
     "createdAt": "2026-11-23T01:07:40.763Z",
     "updatedAt": "2026-11-23T01:07:40.763Z",
     "sortOrders": {
-      "宠物": 49
+      "宠物": 4
     }
   },
   {
@@ -3314,7 +3076,7 @@
     "createdAt": "2026-11-23T01:09:26.935Z",
     "updatedAt": "2026-11-23T01:09:26.935Z",
     "sortOrders": {
-      "宠物": 50
+      "宠物": 5
     }
   },
   {
@@ -3336,7 +3098,7 @@
     "createdAt": "2026-12-07T23:21:44.151Z",
     "updatedAt": "2026-12-07T23:21:44.151Z",
     "sortOrders": {
-      "推荐": 35
+      "推荐": 9
     }
   },
   {
@@ -3358,7 +3120,281 @@
     "createdAt": "2026-12-08T04:50:53.719Z",
     "updatedAt": "2026-12-08T04:50:53.719Z",
     "sortOrders": {
-      "推荐": 36
+      "推荐": 22
+    }
+  },
+  {
+    "publicationId": "2a04e0b65f3d8b5f04e7773d62759139",
+    "jobId": "931cf768-3f73-4905-ba63-928e098a1431",
+    "styleId": "style_1797832094799",
+    "styleName": "圣诞贺卡",
+    "prompt": "输出一张独立的圣诞贺卡平面图，按原图的视角、主体数量、姿态、位置关系和标志性细节重新创作。\r\n \r\n把原图里的人物、宠物、角色或物品，统统画成又丑又搞笑的圣诞涂鸦角色。像用不顺手的那只手，拿快没墨的黑笔三秒赶完。保住最像它的轮廓和一个招牌细节，其余尽管画崩。严格保留原照片中的姿势、视线和神态，适当夸张最有趣的特征。胖的依然胖，臭脸的依然臭脸，眯眼的依然眯眼。\r\n不刻意美化，不套用固定卡通模板，不强行改变表情。一串打死结的圣诞彩灯把它缠了两圈，只有一颗红灯泡还亮着，塌掉的圣诞帽歪在一旁。线条断墨、抖动、接不上，画错了就补一笔。画得越好越失败，画得越烂越成功！\r\n \r\n让打结的灯线绕过标题，英文像随手写在涂鸦旁的便条。画可以很丑，字要看得清。\r\n \r\n贺卡只写以下六项英文，各一次，保留大小写与标点，长句可换行。标题用复古衬线体，祝福语用清晰手写体。根据画面自由安排文字位置、字号和配色，保证完整易读，不遮挡主体。\r\n \r\nMerry Christmas\r\nWishing you a Christmas filled with love, warmth and joy.",
+    "tags": [
+      "推荐",
+      "旅行"
+    ],
+    "effectImageUrl": "/style-publications/2a04e0b65f3d8b5f04e7773d62759139/effect.webp",
+    "effectGridImageUrl": "/style-publications/2a04e0b65f3d8b5f04e7773d62759139/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/2a04e0b65f3d8b5f04e7773d62759139/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/931cf768-3f73-4905-ba63-928e098a1431.png",
+    "sourceReferenceImageUrl": "/job-references/931cf768-3f73-4905-ba63-928e098a1431/1-1797890243182.jpg",
+    "createdAt": "2026-12-23T21:55:36.176Z",
+    "updatedAt": "2026-12-23T21:55:36.176Z",
+    "sortOrders": {
+      "推荐": 1,
+      "旅行": 25
+    }
+  },
+  {
+    "publicationId": "d5da96cc3fa29845392de4a5115f30f8",
+    "jobId": "c9919345-4e10-430c-8778-d1ef355115fc",
+    "styleId": "style_1795777981017",
+    "styleName": "大便通畅",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“大便通畅”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "tags": [
+      "推荐"
+    ],
+    "effectImageUrl": "/style-publications/d5da96cc3fa29845392de4a5115f30f8/effect.webp",
+    "effectGridImageUrl": "/style-publications/d5da96cc3fa29845392de4a5115f30f8/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/d5da96cc3fa29845392de4a5115f30f8/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/c9919345-4e10-430c-8778-d1ef355115fc.png",
+    "sourceReferenceImageUrl": "/job-references/c9919345-4e10-430c-8778-d1ef355115fc/1-1795777922471.jpg",
+    "createdAt": "2026-12-23T21:58:30.838Z",
+    "updatedAt": "2026-12-23T21:58:30.838Z",
+    "sortOrders": {
+      "推荐": 5
+    }
+  },
+  {
+    "publicationId": "4496083533aa7e31eefbf89060b72c50",
+    "jobId": "8a5cf172-c894-4c7a-a36b-3e4a9901f9d5",
+    "styleId": "style_1795778761202",
+    "styleName": "准点下班",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“准点下班”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "tags": [
+      "推荐"
+    ],
+    "effectImageUrl": "/style-publications/4496083533aa7e31eefbf89060b72c50/effect.webp",
+    "effectGridImageUrl": "/style-publications/4496083533aa7e31eefbf89060b72c50/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/4496083533aa7e31eefbf89060b72c50/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/8a5cf172-c894-4c7a-a36b-3e4a9901f9d5.png",
+    "sourceReferenceImageUrl": "/job-references/8a5cf172-c894-4c7a-a36b-3e4a9901f9d5/1-1796623620810.jpg",
+    "createdAt": "2026-12-23T21:59:01.786Z",
+    "updatedAt": "2026-12-23T21:59:01.786Z",
+    "sortOrders": {
+      "推荐": 6
+    }
+  },
+  {
+    "publicationId": "d1d1d204fe497492e4c3d262ffe3e916",
+    "jobId": "4fdc4cec-d227-4a3c-b01a-756b1811dfcf",
+    "styleId": "style_1795778355530",
+    "styleName": "记得开心",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“记得开心”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "tags": [
+      "推荐"
+    ],
+    "effectImageUrl": "/style-publications/d1d1d204fe497492e4c3d262ffe3e916/effect.webp",
+    "effectGridImageUrl": "/style-publications/d1d1d204fe497492e4c3d262ffe3e916/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/d1d1d204fe497492e4c3d262ffe3e916/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/4fdc4cec-d227-4a3c-b01a-756b1811dfcf.png",
+    "sourceReferenceImageUrl": "/job-references/4fdc4cec-d227-4a3c-b01a-756b1811dfcf/1-1796715804636.jpg",
+    "createdAt": "2026-12-23T21:59:28.333Z",
+    "updatedAt": "2026-12-23T21:59:28.333Z",
+    "sortOrders": {
+      "推荐": 7
+    }
+  },
+  {
+    "publicationId": "76598485fc54fbfa04fdb02af3cf9e9f",
+    "jobId": "776a9199-d480-413c-ab94-6230e2d93713",
+    "styleId": "style_1795778597394",
+    "styleName": "睡个好觉",
+    "prompt": "方形文创祝福小卡，Risograph 孔版印刷质感，粗黑轮廓线，高饱和撞色平涂，无柔和渐变，复古年画符咒边框，四角卷草、星星、小福标装饰，画面主体为参考照片里的宠物，严格保留宠物脸型、毛色、眼睛特征与呆萌神态，扁平化卡通丑萌化造型，肢体松弛有趣，纯色块分区背景，印刷网点颗粒，轻微油墨错位与纸张做旧，顶部花体装饰小字，画面中心带花边装饰的粗体趣味吉祥中文大字“睡个好觉”。字体清晰无断墨，手绘装饰字体，笔画厚实连贯，减少断墨和飞白，文字边缘可有轻微复古印刷质感但保持清楚可读，厚毛毡实体卡片质感，市集独立文创，线条粗犷有力，有限套色，色彩浓烈，搭配不同趣味祝福文案\r\n \r\n负面提示词：\r\n写实照片，写实毛发，柔和渐变，细腻阴影，立体渲染，3D，油画，水墨，复杂透视，模糊，五官变形，低饱和灰调，真实皮肤，柔和描边，过多混色，照片质感。",
+    "tags": [
+      "推荐"
+    ],
+    "effectImageUrl": "/style-publications/76598485fc54fbfa04fdb02af3cf9e9f/effect.webp",
+    "effectGridImageUrl": "/style-publications/76598485fc54fbfa04fdb02af3cf9e9f/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/76598485fc54fbfa04fdb02af3cf9e9f/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/776a9199-d480-413c-ab94-6230e2d93713.png",
+    "sourceReferenceImageUrl": "/job-references/776a9199-d480-413c-ab94-6230e2d93713/1-1797603429108.jpg",
+    "createdAt": "2026-12-23T22:00:12.829Z",
+    "updatedAt": "2026-12-23T22:00:12.829Z",
+    "sortOrders": {
+      "推荐": 8
+    }
+  },
+  {
+    "publicationId": "a036aba5680fe180b56ee601afe3acdd",
+    "jobId": "20adafc6-a977-4f2f-9940-95bae9aaa6ec",
+    "styleId": "style_1797832094799",
+    "styleName": "圣诞贺卡",
+    "prompt": "输出一张独立的圣诞贺卡平面图，按原图的视角、主体数量、姿态、位置关系和标志性细节重新创作。\r\n \r\n把原图里的人物、宠物、角色或物品，统统画成又丑又搞笑的圣诞涂鸦角色。像用不顺手的那只手，拿快没墨的黑笔三秒赶完。保住最像它的轮廓和一个招牌细节，其余尽管画崩。严格保留原照片中的姿势、视线和神态，适当夸张最有趣的特征。胖的依然胖，臭脸的依然臭脸，眯眼的依然眯眼。\r\n不刻意美化，不套用固定卡通模板，不强行改变表情。一串打死结的圣诞彩灯把它缠了两圈，只有一颗红灯泡还亮着，塌掉的圣诞帽歪在一旁。线条断墨、抖动、接不上，画错了就补一笔。画得越好越失败，画得越烂越成功！\r\n \r\n让打结的灯线绕过标题，英文像随手写在涂鸦旁的便条。画可以很丑，字要看得清。\r\n \r\n贺卡只写以下六项英文，各一次，保留大小写与标点，长句可换行。标题用复古衬线体，祝福语用清晰手写体。根据画面自由安排文字位置、字号和配色，保证完整易读，不遮挡主体。\r\n \r\nMerry Christmas\r\nWishing you a Christmas filled with love, warmth and joy.",
+    "tags": [
+      "推荐",
+      "儿童"
+    ],
+    "effectImageUrl": "/style-publications/a036aba5680fe180b56ee601afe3acdd/effect.webp",
+    "effectGridImageUrl": "/style-publications/a036aba5680fe180b56ee601afe3acdd/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/a036aba5680fe180b56ee601afe3acdd/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/20adafc6-a977-4f2f-9940-95bae9aaa6ec.png",
+    "sourceReferenceImageUrl": "/job-references/20adafc6-a977-4f2f-9940-95bae9aaa6ec/1-1797832231731.jpg",
+    "createdAt": "2026-12-23T22:04:17.082Z",
+    "updatedAt": "2026-12-23T22:04:17.082Z",
+    "sortOrders": {
+      "推荐": 3,
+      "儿童": 34
+    }
+  },
+  {
+    "publicationId": "0ac5a5430f16629757865d570e7b1742",
+    "jobId": "9c5b4dbe-bc31-404f-9800-1bc463bb80d7",
+    "styleId": "style_1797832094799",
+    "styleName": "圣诞贺卡",
+    "prompt": "输出一张独立的圣诞贺卡平面图，按原图的视角、主体数量、姿态、位置关系和标志性细节重新创作。\r\n \r\n把原图里的人物、宠物、角色或物品，统统画成又丑又搞笑的圣诞涂鸦角色。像用不顺手的那只手，拿快没墨的黑笔三秒赶完。保住最像它的轮廓和一个招牌细节，其余尽管画崩。严格保留原照片中的姿势、视线和神态，适当夸张最有趣的特征。胖的依然胖，臭脸的依然臭脸，眯眼的依然眯眼。\r\n不刻意美化，不套用固定卡通模板，不强行改变表情。一串打死结的圣诞彩灯把它缠了两圈，只有一颗红灯泡还亮着，塌掉的圣诞帽歪在一旁。线条断墨、抖动、接不上，画错了就补一笔。画得越好越失败，画得越烂越成功！\r\n \r\n让打结的灯线绕过标题，英文像随手写在涂鸦旁的便条。画可以很丑，字要看得清。\r\n \r\n贺卡只写以下六项英文，各一次，保留大小写与标点，长句可换行。标题用复古衬线体，祝福语用清晰手写体。根据画面自由安排文字位置、字号和配色，保证完整易读，不遮挡主体。\r\n \r\nMerry Christmas\r\nWishing you a Christmas filled with love, warmth and joy.",
+    "tags": [
+      "推荐",
+      "宠物"
+    ],
+    "effectImageUrl": "/style-publications/0ac5a5430f16629757865d570e7b1742/effect.webp",
+    "effectGridImageUrl": "/style-publications/0ac5a5430f16629757865d570e7b1742/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/0ac5a5430f16629757865d570e7b1742/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/9c5b4dbe-bc31-404f-9800-1bc463bb80d7.png",
+    "sourceReferenceImageUrl": "/job-references/9c5b4dbe-bc31-404f-9800-1bc463bb80d7/1-1797832019877.jpg",
+    "createdAt": "2026-12-23T22:04:23.043Z",
+    "updatedAt": "2026-12-23T22:04:23.043Z",
+    "sortOrders": {
+      "推荐": 2,
+      "宠物": 51
+    }
+  },
+  {
+    "publicationId": "3ec2fa252ee259374f05610f73f49f2d",
+    "jobId": "c79c8f2f-c742-404b-8f00-429013d01ea5",
+    "styleId": "style_1797806897033",
+    "styleName": "旅行冰箱贴",
+    "prompt": "将我的照片转换为一枚旅行纪念冰箱贴风格插画。\r\n\t\r\n整体采用 松弛、有趣、治愈的城市速写手绘风格，类似旅行手账与建筑草图结合的效果。保留照片中的主体人物和最具识别度的建筑、景观或城市地标元素，其余背景进行艺术化简化。\r\n\t\r\n画面特点：\r\n\t\r\n白色异形贴纸轮廓（die-cut sticker）\r\n手绘马克笔 + 钢笔速写风格\r\n建筑轮廓用粗黑线勾勒\r\n色彩扁平化处理，仅保留关键颜色\r\n略带儿童绘本和城市涂鸦感\r\n不追求真实透视，允许轻微夸张变形\r\n保留场景记忆点和城市特色\r\n人物简化为可爱的卡通比例\r\n留白充足，整体干净明亮\r\n具有文创冰箱贴和旅行纪念品质感\r\n\t\r\n背景处理原则：\r\n\t\r\n保留：\r\n\t\r\n地标建筑\r\n特色街景\r\n标志性植物\r\n特色交通工具\r\n招牌与城市符号\r\n\t\r\n删除：\r\n\t\r\n杂乱广告\r\n多余车辆\r\n电线杆\r\n杂乱人群\r\n不重要建筑细节\r\n\t\r\n风格关键词：\r\n\t\r\ntravel souvenir magnet, die-cut sticker, urban sketch, hand drawn architecture, sketchbook illustration, travel journal, playful drawing, black ink outline, marker rendering, simplified cityscape, whimsical architecture, lifestyle illustration, cozy atmosphere, colorful minimalism, architectural sketch, cartoon people, souvenir artwork, travel memory sticker\r\n\t\r\n画面质量：\r\n\t\r\nhigh quality illustration, clean composition, white background, collectible fridge magnet design, charming handmade texture, architectural storytelling。Extract only the most memorable visual elements from the photo and redesign them into a compact souvenir magnet composition, emphasizing storytelling rather than realism.",
+    "tags": [
+      "旅行"
+    ],
+    "effectImageUrl": "/style-publications/3ec2fa252ee259374f05610f73f49f2d/effect.webp",
+    "effectGridImageUrl": "/style-publications/3ec2fa252ee259374f05610f73f49f2d/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/3ec2fa252ee259374f05610f73f49f2d/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/c79c8f2f-c742-404b-8f00-429013d01ea5.png",
+    "sourceReferenceImageUrl": "/job-references/c79c8f2f-c742-404b-8f00-429013d01ea5/1-1797806788474.jpg",
+    "createdAt": "2026-12-23T22:07:35.138Z",
+    "updatedAt": "2026-12-23T22:07:35.138Z",
+    "sortOrders": {
+      "旅行": 3
+    }
+  },
+  {
+    "publicationId": "23865e50c9047b8baebe01fba33f5334",
+    "jobId": "3f0f3a14-7d4c-48d2-a937-f3c91dd63630",
+    "styleId": "style_1797807721778",
+    "styleName": "波普复古漫画风",
+    "prompt": "将上传的一张照片为基础，制作一张复古波普漫画风创意海报。\r\n\t\r\n找出照片中最有辨识度的动作或器物形状，例如转动的圆、包装的折角或缝线的走向。把它提炼成大色块、弧线或虚线，让它组织背景和文字。使用奶油白纸底、三至四种糖果色、清楚的赛璐珞明暗和局部印刷网点。可加一两个与原动作有关的小图形，保留主体周围的阅读空间。\r\n\t\r\n写一个贴合场景的2至3词英文大标题和一句简短英文副句。大字采用圆润粗体，可沿动作错落、轻微倾斜或做双色叠印，确保缩小后也能读。底部留出小署名空间，画面只生成英文标题和副句，无边框、水印或标识。",
+    "tags": [
+      "旅行",
+      "推荐"
+    ],
+    "effectImageUrl": "/style-publications/23865e50c9047b8baebe01fba33f5334/effect.webp",
+    "effectGridImageUrl": "/style-publications/23865e50c9047b8baebe01fba33f5334/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/23865e50c9047b8baebe01fba33f5334/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/3f0f3a14-7d4c-48d2-a937-f3c91dd63630.png",
+    "sourceReferenceImageUrl": "/job-references/3f0f3a14-7d4c-48d2-a937-f3c91dd63630/1-1797807627347.jpg",
+    "createdAt": "2026-12-23T22:11:20.564Z",
+    "updatedAt": "2026-12-24T00:46:35.075Z",
+    "sortOrders": {
+      "旅行": 2,
+      "推荐": 16
+    }
+  },
+  {
+    "publicationId": "546a5b7f346492777eef3f3ec4d9bfbc",
+    "jobId": "43d1e912-6f6f-4804-b294-887648649bd1",
+    "styleId": "style_1797218039297",
+    "styleName": "复古演出海报",
+    "prompt": "以同一照片制作对应的风格化效果。\r\n\t\r\n以人物原照为底稿制作横幅复古演出海报。选一种能衬出人物轮廓的有色无涂层纸铺满背景，保留纸本色作为印刷中的第一色。可从原照的衣服、墙面、路面或植被取色，也可以选与服装形成冷暖对照的背景色；黑白原照根据动作和光影决定色相。将人物的头发、衣褶和最深阴影归纳成一块深墨版，以另一种亮墨刻出颧骨、鼻梁、手指和织物的受光边缘。脸部与背景明度拉开，让眼神和动作在缩小观看时依然清楚。顶部用对比鲜明的窄粗字排出片名，底部用几根短横线稳住重心。街景只留两三个大形。用粗网点、断墨和轻微套色偏移做出印刷边缘，整张作品的色彩控制在纸色和两种油墨之内。\r\n\t\r\n先确定纸张的底色，再决定最暗的一笔放在哪里。把构图缩到缩略图大小观看时，最大的明暗形应当先被看见，其次才是边缘的细节。在主体朝向或延伸的一侧留出余地，边角处的内容宁可自然退去，使视线能在主形与空白之间往返。靠近视觉中心的边缘分出硬软，遇到逆光或浅色背景时让一小段轮廓消失，再靠邻近的暗部把形状接回来。纸纹的尺度保持细小一致，亮处偶尔露出纤维，深处让材料本身的纹路盖过纸底。\r\n\t\r\n以输入照片为依据，先辨认主体最有特点的比例、方向。人物要保持原有姿势与视线，建筑和景观要保留主轮廓，静物要保留外形与表面可识别的结构。把精细描写集中到一两个最能说明主题的位置，其余部分允许概括。主色覆盖最大的面积，辅助色连贯地穿过两三个较小区域，最鲜明的颜色只在需要强调时出现。光从统一的方向落下，接触处比悬空处更实，阴影边缘随距离逐渐放松。\r\n\t\r\n以独立印刷品的正面成品作为画幅。先划定版心和外边距，再摆放主图、标题与细小的说明元素。标题使用英文。文字行宽顺应可用空间，英文标题只出现一次；用字号、位置和空白说明阅读顺序。主图已经有细节的地方少放文字，标题周围也保留完整的纸面。颜色相接处允许极轻微的油墨积聚，细线与粗笔在同一页上仍各有分量。检查四个角的视觉重量，边缘的小记号只服务于平衡，最后呈现完整的一张作品，画面直接到纸边。",
+    "tags": [
+      "旅行"
+    ],
+    "effectImageUrl": "/style-publications/546a5b7f346492777eef3f3ec4d9bfbc/effect.webp",
+    "effectGridImageUrl": "/style-publications/546a5b7f346492777eef3f3ec4d9bfbc/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/546a5b7f346492777eef3f3ec4d9bfbc/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/43d1e912-6f6f-4804-b294-887648649bd1.png",
+    "sourceReferenceImageUrl": "/job-references/43d1e912-6f6f-4804-b294-887648649bd1/1-1797217946581.jpg",
+    "createdAt": "2026-12-23T22:12:03.992Z",
+    "updatedAt": "2026-12-23T22:12:03.992Z",
+    "sortOrders": {
+      "旅行": 5
+    }
+  },
+  {
+    "publicationId": "a40a9479b4ecc9d221e4ef482169947e",
+    "jobId": "cc71b7de-3037-4713-ae7b-4c1c6433ba38",
+    "styleId": "style_1796374738399",
+    "styleName": "复古手绘漫画报",
+    "prompt": "以天蓝色纸面为底，居中安排紧凑的插画徽章。标题位于横向23%—77%、纵向7%—27%；主体与场景框整体位于横向20%—80%、纵向29%—88%。标题含投影约占画面宽54%，不超过56%；插画组约占宽58%，不超过60%。两侧保持大片蓝色留白，场景仅在徽章内部简化呈现，不横向铺满。这些坐标只是排版要求，不要画出辅助线或数字。\r\n插画采用复古商业漫画风格：有粗细变化的黑色轮廓、简化平涂色块、少量细排线和半色调网点。保留主体辨识度与关键颜色，避免写实、3D和夸大的动漫眼睛。用奶油色边缘的不规则折角剪纸框包围场景，内部为金黄色或简化背景；少量前景可突破边缘，但整体仍在指定范围内。辅助配色为奶油色、黑色、金黄、番茄红与青绿。\r\n根据照片内容生成简短英文标题，使用厚重流畅的复古花体、奶油色填充和向右下偏移的黑色实心投影，保持笔画干净、阴影适度。标题放在徽章上方，不做横跨全宽的大字。徽章右上侧加入小型奶油色飘带，写简短相关副标题。只点缀少量星芒、短射线和角落小网点，不填满两侧留白。\r\n背景保持干净天蓝色，仅添加细微纸张颗粒，不要深色污渍、重划痕、斑驳脏感或严重磨损边缘。在下半区纵向95%附近居中添加小而清晰的署名“Made by PetPaint”，与插画保持间距。不添加其他署名、水印或虚构地名。整体呈现蓝色留白中的复古贴纸海报，文字、图案和轻微印刷质感保持平衡。",
+    "tags": [
+      "推荐",
+      "旅行"
+    ],
+    "effectImageUrl": "/style-publications/a40a9479b4ecc9d221e4ef482169947e/effect.webp",
+    "effectGridImageUrl": "/style-publications/a40a9479b4ecc9d221e4ef482169947e/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/a40a9479b4ecc9d221e4ef482169947e/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/cc71b7de-3037-4713-ae7b-4c1c6433ba38.png",
+    "sourceReferenceImageUrl": "/job-references/cc71b7de-3037-4713-ae7b-4c1c6433ba38/1-1796375592325.jpg",
+    "createdAt": "2026-12-24T00:52:29.963Z",
+    "updatedAt": "2026-12-24T00:52:29.963Z",
+    "sortOrders": {
+      "推荐": 13,
+      "旅行": 26
+    }
+  },
+  {
+    "publicationId": "ee242a304784244e50c4145cc200dbf1",
+    "jobId": "0696601d-3a05-46ec-b1bf-a1e5b1341a88",
+    "styleId": "style_1796684787473",
+    "styleName": "独立小志插画",
+    "prompt": "同一取景整幅铺满，转成 Indie Cartoon × Neo‑naive Pop 独立漫画小志插画。背景信息砍到只剩三处必要结构，其余全部退成干净的大纯色色面：\r\n① 从原照提一档主色，平涂铺满四条边——从上边一直到底边、左右到边，没有砖缝线、没有纸纹、没有渐变、没有噪点；\r\n② 人物脚下留一块深一档的斜向色块当作\"站在哪儿\"的锚点，边界干净利落，不画逐级踏面与颗粒；\r\n③ 原环境里最认得出的那道结构只留一小段就断掉——扶手、墙沿、栏、台阶线皆可，不贯穿全幅；另可在人物肩后留两三行极短的墙缝暗示，点一下\"这是那面墙\"就停，往下不再延续。\r\n \r\n被删掉的位置由相邻色面直接接住。纯色背景不等于单色空底：主色、脚下深色、结构线色、衣服色、头发色至少分出四到五档明度差，色面把整个画面撑住；不许留白、不许露纸底、不许只剩一片孤立颜色、不许让主体孤零零浮着、不许背景消散、不许上下那条硬接跟着虚掉。\r\n \r\n【趣味人物 · 反差全落在人身上】\r\n人数一个不添不减，位置、朝向、视线、动作、服装与随身物件一律不变，不转身、不重新摆姿势、不改身份。头放大到比真人沉三分之一，圆脸；五官只留最低限度的简化符号——两道半睡的横向细长眼（眼白多、黑瞳小、上眼皮压着）、鼻缩成一小点、嘴抿成一道短横、两团低饱和圆腮红。表情一本正经、毫无笑意，冷幽默全靠这股绷着的劲儿，不瞪眼、不龇牙、不吐舌，不滑向甜美 Q 版或恐怖畸形。\r\n \r\n脖子以下反倒拉成长直筒或梯形，下摆几乎垂到下半区底边：身体越简，发型、领口、盘扣或纽扣、衣褶、鞋的厚边、手里那件东西的外廓越要留住，所有信息挤在上端，下面交给一大片安静的色。手指简化成几根圆钝小棍，仍做着原照里的那个动作。\r\n \r\n【情绪贴纸 · 依人物与环境当场设计，不套通用符号】\r\n先在心里把这张照片读两遍：\r\n读人——她/他在做什么、神态是困是绷是松、手里与身上有什么（手机、耳机线、杯、包、壳上那点颜色）；\r\n读环境——这是什么地方、往哪走、有没有别人、墙是什么颜色、光线偏冷还是偏闷。\r\n \r\n然后从这两组线索里各抽几处，生成 6–8 个极简小图形，每一个都能指回照片里真实存在的某一处；照片里没有对应的，就不画通用闪电、汗滴、星星、爱心。主情绪锚点只设一个，其余作回声与环境的注脚。\r\n \r\n贴纸全部是细黑手绘线稿，个别填一丁点酸黄、番茄红或米白；每个带一圈极细白边与极轻偏移，像随手贴上去，不做投影、不做 3D、不做立体高光。大小不一、略微歪斜、疏密不均、朝向跟着动作走，错落在头两侧、肩外、手的旁边、随身线的末端、脚下色块边缘；不排对称、不连成一串、不铺满。绝不压住脸、发型、手里物件、服装关键特征或两级文字，不形成第二视觉中心，也不是原场景里真实存在的物件。\r\n \r\n【文字 · 依人物与环境当场生成，全英文，两级】\r\n先取「人物状态 × 环境气质」的交集，再落笔：主标题 1–3 词，最好是一个能同时说中人和地方的双关或状态词，语气干、带一点冷幽默，不喊口号、不励志、不鸡汤；副行 ≤6 词，全大写、字距拉到快散开，用 / 轻隔两个名词短语，作一句图录式客观陈述——写环境、写处境、写这一刻，不虚构地点、日期、时间与奖项。不套上一张用过的句，不写招牌字，不加第三处文字，不加中文、日文、韩文、拼音与乱码，拼写逐字准确、清晰可读。\r\n \r\n字体骨架：字是给这张画现制的一套字母，不是随手签一笔，也不是贴条飘带喊一嗓子。直边、圆钝角、笔画差不多粗，可每个字宽窄故意不一样，像拿尺子比着又没比齐的活字；基线一上一下跳着走，个别字母歪三四度、沉半格，字距忽紧忽松，整行读得清却绝不排成一条死线。细黑线沿字的外缘勾一圈，勾到一半断一口、漏一点底白；字里填酸黄或米白，底下再错开半线垫一层主色的深一档，是套版没对准透出来的，不是投影。主标题搁在主色留出来的空处，不居中、不压脸、不碰头发，让最末一个字母被那道断掉的结构线切掉小半截；副行贴在结构线断口或侧缘色面里，颜色退到米白，低到要找才看见，却仍读得清。\r\n \r\n【质感与节奏】\r\n线是针管笔似的细黑线，走两步抖一下、停一下、断一小截，有的边干脆不封口，偶尔挨着补一道短重复线；不用粗重马克笔外框、不修光滑矢量曲线、更不拿密排线糊体积。纯色平涂，块与块直接碰上，允许轻微越界、漏一点底白、套色没对准，恰恰是那个味。不用柔和渐变、写实高光、细腻阴影塑形或 3D 质感；手要拙但画面得清楚，不模糊、不降分辨率、不压一层厚污渍。活气落在贴纸与线的节奏上，不靠往里塞原照没有的物件。\r\n \r\n【成图回检】\r\n仍是同一个人、同一个取景，纯色面撑满四边没有消散；每一个小贴纸都能指回照片里某一处；两级英文由人物与环境当场长出、拼写准确。\r\n \r\n【负面禁止】\r\n上半区出现文字图形或印刷墨、把照片重绘成插画或替换背景内容、上下取景与姿态不一致、下半留白或露纸底、下半压成一整片单色空底、背景消散让主体浮着、纯色区混入砖缝网格与噪点、贴纸套通用闪电汗滴星星模板、贴纸与照片细节无关或堆成第二视觉中心、贴纸压脸压手压文字、甜美 Q 版与恐怖畸形、统一瞪眼龇牙吐舌、粗重马克笔外框与光滑矢量曲线、密排线、渐变与塑料高光、写实光影与材质、3D 立体、复杂透视、模糊低分辨率与厚污渍、口号鸡汤文案、虚构地点日期、非英文字符与中英混排、乱码伪文字、署名 ID、Logo、水印、角标、边框与装饰性分隔线、文字进上半区或散落多处。",
+    "tags": [
+      "日常"
+    ],
+    "effectImageUrl": "/style-publications/ee242a304784244e50c4145cc200dbf1/effect.webp",
+    "effectGridImageUrl": "/style-publications/ee242a304784244e50c4145cc200dbf1/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/ee242a304784244e50c4145cc200dbf1/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/0696601d-3a05-46ec-b1bf-a1e5b1341a88.png",
+    "sourceReferenceImageUrl": "/job-references/0696601d-3a05-46ec-b1bf-a1e5b1341a88/1-1797630518332.jpg",
+    "createdAt": "2026-12-24T00:53:21.322Z",
+    "updatedAt": "2026-12-24T00:55:01.744Z",
+    "sortOrders": {
+      "日常": 26
     }
   }
 ]
