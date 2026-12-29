@@ -161,11 +161,29 @@
   background: rgba(255, 253, 247, 0.96);
 }
 
+.item-image-wrap {
+  position: relative;
+}
+
 .item-image {
+  display: block;
   width: 100%;
   height: 260rpx;
   border-radius: 16rpx;
   background: #e3f0ea;
+}
+
+.item-ai-badge {
+  position: absolute;
+  right: 10rpx;
+  bottom: 10rpx;
+  padding: 3rpx 10rpx;
+  border-radius: 999rpx;
+  background: rgba(17, 18, 20, 0.76);
+  color: #fffaf0;
+  font-size: 20rpx;
+  font-weight: 900;
+  line-height: 1.4;
 }
 
 .item-card text {

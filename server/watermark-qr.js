@@ -55,6 +55,16 @@ export async function renderQrSvgMarkup(url) {
   });
 }
 
+// 小程序等移动端场景：直接返回 PNG data URL，避免前端再引入二维码依赖。
+export async function renderQrPngDataUrl(url) {
+  return await QRCode.toDataURL(String(url || PUBLIC_PREVIEW_QR_ORIGIN), {
+    errorCorrectionLevel: "L",
+    margin: 2,
+    width: 720,
+    color: { dark: "#1c1a17", light: "#ffffff" }
+  });
+}
+
 // 绘制白底方块 + 深色模块，quiet 为四周留白宽度（像素）。
 export function renderPublicPreviewQr({ url, x, y, size, quiet, fill = "#0b0b0d" }) {
   const { moduleCount, path } = buildQrPath(String(url || PUBLIC_PREVIEW_QR_ORIGIN));

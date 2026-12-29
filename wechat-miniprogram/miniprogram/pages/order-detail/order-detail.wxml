@@ -53,9 +53,12 @@
 
       <view class="item-grid">
         <view wx:for="{{order.items}}" wx:key="jobId" class="item-card">
-          <image bindtap="previewItem" class="item-image" data-url="{{item.imageUrl}}" mode="aspectFill" src="{{item.thumbnailUrl || item.imageUrl}}" />
+          <view class="item-image-wrap">
+            <image bindtap="previewItem" class="item-image" data-url="{{item.imageUrl}}" mode="aspectFill" src="{{item.thumbnailUrl || item.imageUrl}}" />
+            <text class="item-ai-badge">AI生成</text>
+          </view>
           <text>{{item.styleName || '冰箱贴'}}</text>
-          <text class="meta">数量 x{{item.quantity}}</text>
+          <text class="meta">图片由AI生成，仅供参考 · 数量 x{{item.quantity}}</text>
         </view>
       </view>
 

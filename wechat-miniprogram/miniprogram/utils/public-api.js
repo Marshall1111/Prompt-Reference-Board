@@ -148,7 +148,9 @@ function request(options) {
           reject(new Error(UPLOAD_TOO_LARGE_MESSAGE));
           return;
         }
-        reject(new Error(payload.message || ("请求失败：" + response.statusCode)));
+        var requestError = new Error(payload.message || ("请求失败：" + response.statusCode));
+        requestError.status = response.statusCode;
+        reject(requestError);
       },
       fail: function (error) {
         reject(new Error(formatNetworkError(error, "request", requestUrl)));
@@ -181,7 +183,9 @@ function uploadFile(options) {
           reject(new Error(UPLOAD_TOO_LARGE_MESSAGE));
           return;
         }
-        reject(new Error(payload.message || ("上传失败：" + response.statusCode)));
+        var uploadError = new Error(payload.message || ("上传失败：" + response.statusCode));
+        uploadError.status = response.statusCode;
+        reject(uploadError);
       },
       fail: function (error) {
         reject(new Error(formatNetworkError(error, "uploadFile", uploadUrl)));

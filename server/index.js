@@ -30,7 +30,7 @@ import { createPrintSheetService } from "./print-sheet.js";
 import { CUSTOM_LAYOUT_MODE } from "../shared/custom-print-geometry.js";
 import { SERVER_SHEET_MODE, layoutCapacity } from "../shared/print-2up-layout.js";
 import { PUBLIC_PREVIEW_WATERMARK_LABEL } from "./watermark-label.js";
-import { buildPublicPreviewQrUrl, renderPublicPreviewQr, renderQrSvgMarkup } from "./watermark-qr.js";
+import { buildPublicPreviewQrUrl, renderPublicPreviewQr, renderQrPngDataUrl, renderQrSvgMarkup } from "./watermark-qr.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -3057,6 +3057,28 @@ app.post("/api/referrals/link", requireWebAccount, async (req, res, next) => {
   }
 });
 
+app.get("/api/public/style-qr", requireWebAccount, async (req, res, next) => {
+  try {
+    assertRegisteredAccount(req);
+    const styleId = String(req.query?.styleId || "").trim();
+    const styles = await readStyles();
+    const style = styles.find((item) => String(item.id || "") === styleId);
+    if (!style || !normalizeDrawCardEnabled(style.drawCardEnabled, true)) {
+      throw createHttpError(400, "该风格暂不支持抽卡，无法生成风格码。");
+    }
+    const referral = commerceStore.getOrCreateReferralLink(req.webAccount.id);
+    const inviteUrl = buildPublicPreviewQrUrl({ styleId: style.id, referralCode: referral.token });
+    res.json({
+      styleId: style.id,
+      styleName: String(style.name || style.title || ""),
+      inviteUrl,
+      dataUrl: await renderQrPngDataUrl(inviteUrl)
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/referrals/me", requireWebAccount, (req, res, next) => {
   try {
     assertRegisteredAccount(req);
@@ -4840,7 +4862,17 @@ app.post("/api/draw-originals/unlock", requireWebAccount, async (req, res) => {
         styleName: String(item.styleName || "")
       }
     });
-    const payment = await createWechatNativePayment({ intent, description: "抽卡原图解锁" });
+    const payment = isMiniProgramRequest(req)
+      ? {
+          ...(await createWechatJsapiPayment({
+            intent,
+            openId: getMiniProgramPaymentOpenId(req),
+            description: "抽卡原图解锁",
+            config: assertWechatMiniProgramPaymentConfigured()
+          })),
+          mode: "wechat"
+        }
+      : await createWechatNativePayment({ intent, description: "抽卡原图解锁" });
     res.status(201).json({
       unlocked: false,
       jobId,
@@ -5512,8 +5544,10 @@ async function handleCreatePublicExperienceSession(req, res, experienceType) {
     await enforceVisitorRunningJobLimit(visitor.visitorId, config);
 
     const recentBlindBoxStyleIds = blindBox ? await collectRecentDrawCardStyleIds(req.webAccount) : [];
+    const clientPlatform = resolveRequestClientPlatform(req);
     const session = await createDrawCardSession(req.file, visitor, {
       experienceType: config.experienceType,
+      clientPlatform,
       traceId: req.drawCardTraceId,
       requestStartedAtMs: req.drawCardRequestStartedAtMs,
       clientMetrics,
@@ -10096,6 +10130,7 @@ function normalizeApiProviderRoute(value, fallback = "images") {
   const next = String(value || "").trim().toLowerCase();
   if (next === "responses") return "responses";
   if (next === "chat_completions" || next === "chat-completions" || next === "chat") return "chat_completions";
+  if (next === "ark_images" || next === "ark-images" || next === "ark" || next === "volc_ark" || next === "doubao_images") return "ark_images";
   if (next === "images") return "images";
   return fallback;
 }
@@ -15463,6 +15498,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
   const traceId = String(options?.traceId || "").trim() || randomUUID();
   const requestStartedAtMs = normalizeTelemetryNumber(options?.requestStartedAtMs) || nowMs();
   const clientMetrics = options?.clientMetrics && typeof options.clientMetrics === "object" ? options.clientMetrics : {};
+  const clientPlatform = normalizeClientPlatform(options?.clientPlatform);
   const sessionCreateStartedAtMs = nowMs();
   const [groups, styles] = await Promise.all([readStyleGroups(), readStyles()]);
   const requestedStyleIds = config.experienceType === "draw-card" ? parseSelectedStyleIds(options?.selectedStyleIds) : [];
@@ -15599,7 +15635,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
   }
   const styleSource = usesManualSelectedStyles ? "manual_selection" : blindBox ? "blind_box" : usesAllStylesForExperience ? "all_styles" : "group";
 
-  const providers = getImageProviders();
+  const providers = getImageProviders(clientPlatform);
   const settings = await readAppSettings();
   const provider = resolveImageProvider("", providers, settings);
   if (!provider) {
@@ -15634,6 +15670,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
   logDrawCardTelemetry("session_create_started", {
     traceId,
     sessionId,
+    clientPlatform,
     visitorId: ownerVisitorId,
     subject: subjectClassification.subject,
     subjectConfidence: subjectClassification.confidence,
@@ -15680,6 +15717,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
       const job = {
         jobId,
         experienceType: config.experienceType,
+        clientPlatform,
         status: "queued",
         message: "任务已提交，等待生成。",
         result: null,
@@ -15709,6 +15747,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
           styleId: String(style.id || ""),
           styleName,
           order,
+          clientPlatform,
           providerCallMs: null,
           persistResultMs: null,
           totalJobMs: null
@@ -15741,7 +15780,8 @@ async function createDrawCardSession(file, visitor, options = {}) {
             visitorId: ownerVisitorId,
             styleId: String(style.id || ""),
             styleName,
-            order
+            order,
+            clientPlatform
           }
         }
       });
@@ -15780,6 +15820,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
       sessionId,
       traceId,
       experienceType: config.experienceType,
+      clientPlatform,
       ownerVisitorId,
       ownerAccountId,
       status: "queued",
@@ -15806,6 +15847,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
           wasCompressed: Boolean(clientMetrics.wasCompressed)
         },
         server: {
+          clientPlatform,
           uploadParseMs: elapsedMs(requestStartedAtMs),
           sessionCreateMs: elapsedMs(sessionCreateStartedAtMs),
           requestAcceptedMs: elapsedMs(requestStartedAtMs),
@@ -15845,6 +15887,7 @@ async function createDrawCardSession(file, visitor, options = {}) {
     logDrawCardTelemetry("session_created", {
       traceId,
       sessionId,
+      clientPlatform,
       visitorId: ownerVisitorId,
       subject: subjectClassification.subject,
       subjectConfidence: subjectClassification.confidence,
@@ -15994,6 +16037,8 @@ async function listRecentDrawCardTasks(account, { hours = 24 } = {}) {
     for (const item of session?.items || []) {
       tasks.push({
         sessionId: session.sessionId,
+        blindBox: Boolean(session.blindBox),
+        torn: Boolean(session.torn || session.tornAt),
         order: item.order,
         jobId: item.jobId,
         styleId: item.styleId,
@@ -16305,6 +16350,7 @@ function normalizeDrawCardSession(session) {
     sessionId: String(session?.sessionId || ""),
     traceId: String(session?.traceId || ""),
     experienceType: config.experienceType,
+    clientPlatform: normalizeClientPlatform(session?.clientPlatform || telemetryServer.clientPlatform || telemetryClient.clientPlatform || "web"),
     ownerVisitorId: String(session?.ownerVisitorId || ""),
     ownerAccountId: String(session?.ownerAccountId || ""),
     status: String(session?.status || "queued"),
@@ -16314,6 +16360,8 @@ function normalizeDrawCardSession(session) {
     completedAt: session?.completedAt || null,
     tornAt: tornAt || null,
     torn: Boolean(tornAt),
+    blindBox: Boolean(session?.blindBox || telemetryServer.blindBox || telemetryServer.styleSource === "blind_box"),
+    blindBoxPreference: String(session?.blindBoxPreference || telemetryServer.blindBoxPreference || ""),
     failedReason: String(session?.failedReason || ""),
     quotaChargedAt: session?.quotaChargedAt || null,
     quotaChargedCount,
@@ -16334,6 +16382,7 @@ function normalizeDrawCardSession(session) {
         wasCompressed: Boolean(telemetryClient.wasCompressed)
       },
       server: {
+        clientPlatform: normalizeClientPlatform(telemetryServer.clientPlatform || session?.clientPlatform || "web"),
         uploadParseMs: normalizeTelemetryNumber(telemetryServer.uploadParseMs),
         sessionCreateMs: normalizeTelemetryNumber(telemetryServer.sessionCreateMs),
         requestAcceptedMs: normalizeTelemetryNumber(telemetryServer.requestAcceptedMs),
@@ -16382,6 +16431,8 @@ function toPublicDrawCardSession(session) {
     completedAt: current.completedAt,
     torn: current.torn,
     tornAt: current.tornAt,
+    blindBox: current.blindBox,
+    blindBoxPreference: current.blindBoxPreference,
     failedReason: current.failedReason,
     charged: current.charged,
     quotaChargedAt: current.quotaChargedAt,
@@ -18762,10 +18813,14 @@ async function buildPersistedImageJobRun(job) {
       }
     };
   }
-  const providers = getImageProviders();
+  const clientPlatform = normalizeClientPlatform(job?.clientPlatform || job?.telemetry?.clientPlatform || "web");
+  const providers = getImageProviders(clientPlatform);
   const settings = await readAppSettings();
   const provider = resolveImageProvider(job?.provider?.id, providers, settings);
   if (!provider) throw new Error(`任务 ${job.jobId} 的生图供应商不可用。`);
+  const providerChain = clientPlatform === "miniprogram"
+    ? [provider].concat(providers.filter((item) => item.id !== provider.id))
+    : getProviderFallbackChain(provider.id, providers, settings);
   const references = await readPersistedImageJobReferences(job);
   return {
     jobId: job.jobId,
@@ -18774,7 +18829,7 @@ async function buildPersistedImageJobRun(job) {
     outputFormat: "png",
     prompt: job.prompt,
     provider,
-    providers: getProviderFallbackChain(provider.id, providers, settings),
+    providers: providerChain,
     telemetry: job.telemetry || null
   };
 }
@@ -18797,10 +18852,12 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
   const abortController = new AbortController();
   activeImageJobs.set(jobId, { abortController });
   const jobRunStartedAtMs = nowMs();
+  const clientPlatform = normalizeClientPlatform(telemetry?.clientPlatform || job?.clientPlatform || job?.telemetry?.clientPlatform || "web");
 
   logDrawCardTelemetry("job_started", {
     traceId: telemetry?.traceId || "",
     sessionId: telemetry?.sessionId || "",
+    clientPlatform,
     visitorId: telemetry?.visitorId || "",
     jobId,
     styleId: telemetry?.styleId || "",
@@ -18821,6 +18878,7 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
       ...(job.telemetry || {}),
       traceId: telemetry?.traceId || job.telemetry?.traceId || "",
       sessionId: telemetry?.sessionId || job.telemetry?.sessionId || "",
+      clientPlatform,
       styleId: telemetry?.styleId || job.telemetry?.styleId || "",
       styleName: telemetry?.styleName || job.telemetry?.styleName || "",
       order: normalizeTelemetryNumber(telemetry?.order ?? job.telemetry?.order),
@@ -18879,6 +18937,7 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
         ...(latestJob.telemetry || {}),
         traceId: telemetry?.traceId || latestJob.telemetry?.traceId || "",
         sessionId: telemetry?.sessionId || latestJob.telemetry?.sessionId || "",
+        clientPlatform,
         styleId: telemetry?.styleId || latestJob.telemetry?.styleId || "",
         styleName: telemetry?.styleName || latestJob.telemetry?.styleName || "",
         order: normalizeTelemetryNumber(telemetry?.order ?? latestJob.telemetry?.order),
@@ -18898,6 +18957,7 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
     logDrawCardTelemetry("job_succeeded", {
       traceId: telemetry?.traceId || "",
       sessionId: telemetry?.sessionId || "",
+      clientPlatform,
       visitorId: telemetry?.visitorId || "",
       jobId,
       styleId: telemetry?.styleId || "",
@@ -18941,6 +19001,7 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
         ...(latestJob.telemetry || {}),
         traceId: telemetry?.traceId || latestJob.telemetry?.traceId || "",
         sessionId: telemetry?.sessionId || latestJob.telemetry?.sessionId || "",
+        clientPlatform,
         styleId: telemetry?.styleId || latestJob.telemetry?.styleId || "",
         styleName: telemetry?.styleName || latestJob.telemetry?.styleName || "",
         order: normalizeTelemetryNumber(telemetry?.order ?? latestJob.telemetry?.order),
@@ -18960,6 +19021,7 @@ async function executeImageJob({ jobId, body, files, outputFormat, prompt, provi
     logDrawCardTelemetry("job_failed", {
       traceId: telemetry?.traceId || "",
       sessionId: telemetry?.sessionId || "",
+      clientPlatform,
       visitorId: telemetry?.visitorId || "",
       jobId,
       styleId: telemetry?.styleId || "",
@@ -20125,6 +20187,7 @@ function toPublicImageJob(job) {
     experienceType: ["admin-provider-test", "video-workshop"].includes(job.experienceType)
       ? job.experienceType
       : normalizePublicExperienceType(job.experienceType),
+    clientPlatform: normalizeClientPlatform(job.clientPlatform || job.telemetry?.clientPlatform || "web"),
     status: job.status,
     message: job.message || "",
     result,
@@ -20178,6 +20241,7 @@ function normalizeJobTelemetry(telemetry) {
   return {
     traceId: String(current.traceId || ""),
     sessionId: String(current.sessionId || ""),
+    clientPlatform: normalizeClientPlatform(current.clientPlatform || "web"),
     styleId: String(current.styleId || ""),
     styleName: String(current.styleName || ""),
     order: normalizeTelemetryNumber(current.order),
@@ -20517,6 +20581,42 @@ function isSafeReferenceId(referenceId) {
   return /^[a-f0-9-]{36}$/i.test(String(referenceId || ""));
 }
 
+function encodeArkReferenceFileAsDataUrl(file) {
+  let mimeType = String(file?.mimetype || file?.mimeType || "image/jpeg").trim().toLowerCase() || "image/jpeg";
+  if (mimeType === "image/jpg") mimeType = "image/jpeg";
+  const bytes = Buffer.isBuffer(file?.buffer) ? file.buffer : Buffer.from(file?.buffer || []);
+  return `data:${mimeType};base64,${bytes.toString("base64")}`;
+}
+
+function buildArkImagesPayload(prompt, files, outputFormat, provider, body) {
+  const payload = {
+    model: provider.model,
+    prompt,
+    response_format: "b64_json",
+    watermark: false
+  };
+  const size = normalizeImageSizeForProvider(provider, body?.size);
+  if (size && size !== "auto") payload.size = size;
+  if (outputFormat === "png" || outputFormat === "jpeg") payload.output_format = outputFormat;
+  const background = normalizeOption(body?.background, ["auto", "opaque", "transparent"], "auto");
+  if (background === "opaque" || background === "transparent") payload.background = background;
+  if (Array.isArray(files) && files.length) {
+    payload.image = files.slice(0, 10).map(encodeArkReferenceFileAsDataUrl);
+  }
+  return payload;
+}
+
+// 火山方舟 Seedream：统一走 JSON /images/generations，参考图通过 image 字段的 data URL 传入。
+async function createArkImagesImage(files, prompt, outputFormat, provider, body, mode, signal) {
+  const payload = buildArkImagesPayload(prompt, files, outputFormat, provider, body);
+  const response = await callImageProviderApi(provider, "/images/generations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }, signal);
+  return formatImageResponse(response, outputFormat, mode);
+}
+
 async function createImageGeneration(prompt, outputFormat, provider, body, signal) {
   const route = normalizeApiProviderRoute(provider?.route, "images");
   if (route === "responses") {
@@ -20524,6 +20624,9 @@ async function createImageGeneration(prompt, outputFormat, provider, body, signa
   }
   if (route === "chat_completions") {
     return createChatCompletionsImage([], prompt, outputFormat, provider, body, "generation", signal);
+  }
+  if (route === "ark_images") {
+    return createArkImagesImage([], prompt, outputFormat, provider, body, "generation", signal);
   }
 
   const payload = {
@@ -20552,6 +20655,9 @@ async function createImageEdit(files, prompt, outputFormat, provider, body, sign
   }
   if (route === "chat_completions") {
     return createChatCompletionsImage(files, prompt, outputFormat, provider, body, "edit", signal);
+  }
+  if (route === "ark_images") {
+    return createArkImagesImage(files, prompt, outputFormat, provider, body, "edit", signal);
   }
 
   const formData = new FormData();
@@ -20672,6 +20778,7 @@ function resolveImageProviderEndpoint(provider, hasReferences) {
   const route = normalizeApiProviderRoute(provider?.route, "images");
   if (route === "responses") return "/responses";
   if (route === "chat_completions") return "/chat/completions";
+  if (route === "ark_images") return "/images/generations";
   return hasReferences ? "/images/edits" : "/images/generations";
 }
 
@@ -20988,10 +21095,45 @@ function getImageProviderHealthView(providerId) {
   };
 }
 
-function getImageProviders() {
+function normalizeClientPlatform(value) {
+  const next = String(value || "").trim().toLowerCase();
+  if (["miniprogram", "mini-program", "mini_program", "weapp", "wechat-miniprogram"].includes(next)) return "miniprogram";
+  return "web";
+}
+
+function resolveRequestClientPlatform(req) {
+  const headerValue = req?.get?.("x-client-platform") || req?.headers?.["x-client-platform"] || "";
+  const bodyValue = req?.body?.clientPlatform || req?.body?.client_platform || "";
+  if (String(headerValue || bodyValue).trim()) return normalizeClientPlatform(headerValue || bodyValue);
+  const userAgent = String(req?.get?.("user-agent") || "");
+  if (/miniprogram/i.test(userAgent)) return "miniprogram";
+  return "web";
+}
+
+function getPlatformImageProviderIds(platform = "web") {
+  const normalizedPlatform = normalizeClientPlatform(platform);
+  if (normalizedPlatform === "miniprogram") {
+    const configured = String(process.env.MINIPROGRAM_IMAGE_API_PROVIDERS ?? "").trim();
+    if (!configured) return parseProviderIdList(process.env.IMAGE_API_PROVIDERS);
+    return parseProviderIdList(configured);
+  }
+  return parseProviderIdList(process.env.IMAGE_API_PROVIDERS);
+}
+
+function getImageProviders(platform = "web") {
+  const normalizedPlatform = normalizeClientPlatform(platform);
+  const priorityIds = getPlatformImageProviderIds(normalizedPlatform);
+  const priorityIdSet = new Set(priorityIds);
+  const miniProgramIds = normalizedPlatform === "miniprogram"
+    ? priorityIdSet
+    : new Set(getPlatformImageProviderIds("miniprogram"));
   const mergedProviders = mergeConfiguredProviders(getEnvImageProviders(), readStoredApiProvidersSync());
   const providers = mergedProviders
     .filter((provider) => provider.enabled !== false && isUsableApiKey(provider.apiKey) && provider.baseUrl)
+    .filter((provider) => {
+      if (normalizedPlatform === "miniprogram") return priorityIdSet.has(provider.id);
+      return priorityIdSet.has(provider.id) || !miniProgramIds.has(provider.id);
+    })
     .map((provider) => ({
       id: provider.id,
       name: provider.name,
@@ -21001,14 +21143,23 @@ function getImageProviders() {
       route: provider.route || "images",
       visionModel: provider.visionModel || DEFAULT_SUBJECT_CLASSIFIER_MODEL
     }));
-  return orderImageProvidersByHealth(providers);
+  const providerMap = new Map(providers.map((provider) => [provider.id, provider]));
+  const ordered = [];
+  priorityIds.forEach((id) => {
+    const matched = providerMap.get(id);
+    if (!matched) return;
+    ordered.push(matched);
+    providerMap.delete(id);
+  });
+  providerMap.forEach((provider) => ordered.push(provider));
+  return orderImageProvidersByHealth(ordered);
 }
 
 function getEnvImageProviders() {
-  const ids = String(process.env.IMAGE_API_PROVIDERS || "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const ids = Array.from(new Set([
+    ...getPlatformImageProviderIds("web"),
+    ...getPlatformImageProviderIds("miniprogram")
+  ]));
   const providers = ids.map(readConfiguredProvider).filter(Boolean);
   const legacy = readLegacyKuaipaoProvider();
   if (legacy && !providers.some((provider) => provider.id === legacy.id)) providers.unshift(legacy);

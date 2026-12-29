@@ -53,13 +53,57 @@ function fetchDrawCardStyles() {
   });
 }
 
+const STYLE_PUBLICATION_TAGS = ["推荐", "儿童", "宠物", "旅行", "日常", "幽默"];
+
+function normalizeStylePublication(item) {
+  var width = Number(item && item.effectGridWidth || 0);
+  var height = Number(item && item.effectGridHeight || 0);
+  return {
+    publicationId: String(item && (item.publicationId || item.id) || ""),
+    styleId: String(item && item.styleId || ""),
+    styleName: String(item && (item.styleName || item.name) || "未命名风格"),
+    tags: Array.isArray(item && item.tags) ? item.tags.map(String) : [],
+    effectImageUrl: publicApi.toAbsoluteUrl(item && (item.effectImageUrl || item.effectGridImageUrl) || ""),
+    effectGridImageUrl: publicApi.toAbsoluteUrl(item && (item.effectGridImageUrl || item.effectImageUrl) || ""),
+    effectGridWidth: width > 0 ? width : 0,
+    effectGridHeight: height > 0 ? height : 0,
+    aspectRatio: width > 0 && height > 0 ? width + " / " + height : "427 / 640",
+    referenceImageUrl: publicApi.toAbsoluteUrl(item && (item.referenceThumbnailUrl || item.referenceImageUrl) || ""),
+    updatedAt: String(item && item.updatedAt || "")
+  };
+}
+
+function fetchStylePublications(tag) {
+  var selectedTag = String(tag || "").trim();
+  var query = selectedTag ? "?tag=" + encodeURIComponent(selectedTag) : "";
+  return publicApi.request({ path: "/api/style-publications" + query }).then(function (payload) {
+    var tags = payload && Array.isArray(payload.tags) && payload.tags.length
+      ? payload.tags.map(String)
+      : STYLE_PUBLICATION_TAGS.slice();
+    var items = payload && Array.isArray(payload.items) ? payload.items : [];
+    return {
+      tags: tags,
+      items: items.map(normalizeStylePublication).filter(function (item) {
+        return Boolean(item.effectImageUrl);
+      })
+    };
+  });
+}
+
 function createSession(experienceType, options) {
   var nextOptions = options || {};
-  var formData = {};
+  var formData = {
+    clientPlatform: "miniprogram"
+  };
   var uploadMetrics = nextOptions.uploadMetrics || {};
 
   if (experienceType === "draw-card") {
-    if (nextOptions.selectedStyleIds && nextOptions.selectedStyleIds.length) {
+    if (nextOptions.blindBox) {
+      formData.blindBox = "1";
+      formData.drawCount = String(nextOptions.drawCount || 5);
+      var blindBoxPreference = String(nextOptions.blindBoxPreference || "").trim().slice(0, 60);
+      if (blindBoxPreference) formData.blindBoxPreference = blindBoxPreference;
+    } else if (nextOptions.selectedStyleIds && nextOptions.selectedStyleIds.length) {
       formData.selectedStyleIds = JSON.stringify(nextOptions.selectedStyleIds);
     } else {
       formData.drawCount = String(nextOptions.drawCount || 2);
@@ -80,7 +124,8 @@ function createSession(experienceType, options) {
     filePath: nextOptions.filePath,
     name: "image",
     header: {
-      "x-draw-trace-id": publicApi.createTraceId(experienceType)
+      "x-draw-trace-id": publicApi.createTraceId(experienceType),
+      "x-client-platform": "miniprogram"
     },
     formData: formData
   }).then(function (session) {
@@ -113,6 +158,14 @@ function fetchClipItems(experienceType) {
     path: "/api/public/clip-items?experience=" + encodeURIComponent(experienceType)
   }).then(function (payload) {
     return (payload.items || []).map(normalizeClipItem);
+  });
+}
+
+function fetchRecentTasks(experienceType) {
+  return publicApi.request({
+    path: apiBaseForExperience(experienceType) + "/sessions/recent"
+  }).then(function (payload) {
+    return (payload && Array.isArray(payload.tasks) ? payload.tasks : []).map(normalizeRecentTask);
   });
 }
 
@@ -356,6 +409,13 @@ function normalizeSession(session) {
     charged: Boolean(session && session.charged),
     requestedDrawCount: Number(session && session.requestedDrawCount || 0),
     requestedSubjectType: String(session && session.requestedSubjectType || ""),
+    torn: Boolean(session && (session.torn || session.tornAt)),
+    tornAt: session && session.tornAt || null,
+    blindBox: Boolean(session && session.blindBox),
+    blindBoxPreference: String(session && session.blindBoxPreference || ""),
+    createdAt: session && session.createdAt || null,
+    updatedAt: session && session.updatedAt || null,
+    completedAt: session && session.completedAt || null,
     summary: session && session.summary || {},
     items: items.map(normalizeSessionItem),
     results: results.map(normalizeResult)
@@ -391,6 +451,7 @@ function normalizeResult(result) {
     thumbnailUrl: publicApi.toAbsoluteUrl(result && (result.thumbnailUrl || result.previewUrl || result.imageUrl) || ""),
     originalImageUrl: publicApi.toAbsoluteUrl(result && result.originalImageUrl || ""),
     previewUrl: publicApi.toAbsoluteUrl(result && (result.previewUrl || result.imageUrl || result.thumbnailUrl) || ""),
+    cardPreviewUrl: publicApi.toAbsoluteUrl(result && result.cardPreviewUrl || ""),
     isLiked: Boolean(result && result.isLiked),
     likedAt: result && result.likedAt || null
   };
@@ -410,6 +471,86 @@ function normalizeClipItem(item) {
   };
 }
 
+function normalizeRecentTask(task) {
+  var result = task && task.result ? normalizeResult(Object.assign({}, task.result, {
+    jobId: task.jobId,
+    styleId: task.styleId,
+    styleName: task.styleName,
+    order: task.order
+  })) : null;
+
+  return {
+    sessionId: String(task && task.sessionId || ""),
+    blindBox: Boolean(task && task.blindBox),
+    torn: Boolean(task && task.torn),
+    order: Number(task && task.order || 0),
+    jobId: String(task && task.jobId || ""),
+    styleId: String(task && task.styleId || ""),
+    styleName: String(task && task.styleName || ""),
+    status: String(task && task.status || "queued"),
+    errorMessage: String(task && task.errorMessage || ""),
+    result: result,
+    createdAt: String(task && task.createdAt || ""),
+    updatedAt: String(task && task.updatedAt || "")
+  };
+}
+
+function markSessionTorn(sessionId) {
+  return publicApi.request({
+    path: "/api/draw-card/sessions/" + encodeURIComponent(sessionId) + "/torn",
+    method: "POST",
+    header: { "Content-Type": "application/json" },
+    data: {}
+  });
+}
+
+function createDrawImageShare(jobId) {
+  return publicApi.request({
+    path: "/api/public/clip-items/" + encodeURIComponent(jobId) + "/share",
+    method: "POST",
+    header: { "Content-Type": "application/json" },
+    data: {}
+  });
+}
+
+function deleteDrawImageShare(jobId) {
+  return publicApi.request({
+    path: "/api/public/clip-items/" + encodeURIComponent(jobId) + "/share",
+    method: "DELETE"
+  });
+}
+
+function fetchStyleQr(styleId) {
+  return publicApi.request({
+    path: "/api/public/style-qr?styleId=" + encodeURIComponent(String(styleId || "").trim())
+  });
+}
+
+function unlockDrawOriginal(sessionId, jobId) {
+  return publicApi.request({
+    path: "/api/draw-originals/unlock",
+    method: "POST",
+    header: {
+      "Content-Type": "application/json",
+      "x-client-platform": "miniprogram"
+    },
+    data: {
+      sessionId: String(sessionId || ""),
+      jobId: String(jobId || "")
+    }
+  });
+}
+
+function fetchDrawOriginalUnlockStatus(intentId) {
+  return publicApi.request({
+    path: "/api/draw-originals/unlock/" + encodeURIComponent(intentId)
+  });
+}
+
+function downloadDrawOriginalImage(jobId) {
+  return publicApi.downloadFile("/api/draw-originals/" + encodeURIComponent(jobId) + "/image?t=" + Date.now());
+}
+
 function isTerminalStatus(status) {
   return ["succeeded", "partial", "failed", "cancelled"].indexOf(String(status || "")) !== -1;
 }
@@ -417,21 +558,30 @@ function isTerminalStatus(status) {
 module.exports = {
   clearSessionId: clearSessionId,
   createCoinPurchase: createCoinPurchase,
+  createDrawImageShare: createDrawImageShare,
   createOrder: createOrder,
   createReferralLink: createReferralLink,
   createSession: createSession,
   deleteCoinPurchase: deleteCoinPurchase,
+  deleteDrawImageShare: deleteDrawImageShare,
   deleteOrder: deleteOrder,
   downloadClipOriginal: downloadClipOriginal,
+  downloadDrawOriginalImage: downloadDrawOriginalImage,
   ensureMiniProgramLogin: ensureMiniProgramLogin,
   fetchClipItems: fetchClipItems,
+  fetchDrawOriginalUnlockStatus: fetchDrawOriginalUnlockStatus,
+  fetchStyleQr: fetchStyleQr,
+  markSessionTorn: markSessionTorn,
+  unlockDrawOriginal: unlockDrawOriginal,
   fetchCoinPurchases: fetchCoinPurchases,
   fetchDrawCardStyles: fetchDrawCardStyles,
   fetchLatestSession: fetchLatestSession,
   fetchMyOrders: fetchMyOrders,
   fetchOrder: fetchOrder,
   fetchOrderConfig: fetchOrderConfig,
+  fetchRecentTasks: fetchRecentTasks,
   fetchSession: fetchSession,
+  fetchStylePublications: fetchStylePublications,
   fetchVisitorState: fetchVisitorState,
   isTerminalStatus: isTerminalStatus,
   initializeGuestAccount: initializeGuestAccount,

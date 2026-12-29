@@ -4,7 +4,7 @@ Page(experiencePage.createExperiencePage({
   experienceType: "draw-card",
   themeClass: "theme-draw",
   title: "AI小画家",
-  subtitle: "上传照片，一键制作AI小画冰箱贴",
+  subtitle: "让有意义的照片更精美",
   startButtonText: "我要抽卡",
   clipTitle: "卡夹",
   clipEmptyText: "挑中想保留的结果后，它会被收进这里。",

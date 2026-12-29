@@ -66,8 +66,27 @@ function createExperiencePage(config) {
       previewIsLiked: false,
       previewIsOriginal: false,
       previewNeedsLongPress: false,
+      previewStyleId: "",
+      previewStyleName: "",
+      previewIsSessionResult: false,
       isPreviewOriginalLoading: false,
       isPreviewClipUpdating: false,
+      showShareModal: false,
+      shareJobId: "",
+      shareUrl: "",
+      shareNotice: "",
+      shareError: "",
+      isShareLoading: false,
+      isShareClosing: false,
+      showStyleQrModal: false,
+      styleQrDataUrl: "",
+      styleQrStyleName: "",
+      styleQrInviteUrl: "",
+      styleQrError: "",
+      isStyleQrLoading: false,
+      showContactModal: false,
+      contactWechatId: "",
+      contactCopied: false,
       inviteCode: "",
       errorMessage: "",
       isSubmitting: false,
@@ -79,6 +98,17 @@ function createExperiencePage(config) {
       selectedStyleIds: [],
       selectedStyleLabels: "",
       stylePickerError: "",
+      drawHomeView: isDrawCard ? "gallery" : "workspace",
+      publishedTags: ["推荐", "儿童", "宠物", "旅行", "日常", "幽默"],
+      publishedTag: "推荐",
+      publishedStyles: [],
+      isLoadingStylePicker: false,
+      activePublishedStyle: null,
+      lockedSameStyleId: "",
+      lockedSameStyleName: "",
+      recentTasks: [],
+      isLoadingRecentTasks: false,
+      recentTasksError: "",
       showOrderModal: false,
       showManualPayment: false,
       manualPaymentOrder: null,
@@ -144,6 +174,8 @@ function createExperiencePage(config) {
 
     onLoad: function (options) {
       this.incomingReferralToken = String(options && options.invite || "").trim();
+      this.incomingSameStyleId = String(options && (options.sameStyleId || options.styleId) || "").trim();
+      this.incomingView = String(options && options.view || "").trim();
       this.loadInitialState();
     },
 
@@ -162,6 +194,9 @@ function createExperiencePage(config) {
           return;
         }
         this.refreshPublicState();
+        if (isDrawCard && this.data.drawHomeView === "tasks") {
+          this.loadRecentTasks();
+        }
         if (this.data.session && !publicExperience.isTerminalStatus(this.data.session.status)) {
           this.startPolling(this.data.session.sessionId);
         }
@@ -170,10 +205,12 @@ function createExperiencePage(config) {
 
     onUnload: function () {
       this.stopPolling();
+      this.stopRecentTasksPolling();
     },
 
     onHide: function () {
       this.stopPolling();
+      this.stopRecentTasksPolling();
     },
 
     onPullDownRefresh: function () {
@@ -182,7 +219,15 @@ function createExperiencePage(config) {
         wx.stopPullDownRefresh();
         return;
       }
-      this.refreshPublicState().finally(function () {
+      var requests = [this.refreshPublicState()];
+      if (isDrawCard && this.data.drawHomeView === "gallery") {
+        requests.push(this.loadStylePublications());
+      }
+      if (isDrawCard && this.data.drawHomeView === "tasks") {
+        this.stopRecentTasksPolling();
+        requests.push(this.loadRecentTasks());
+      }
+      Promise.all(requests).finally(function () {
         wx.stopPullDownRefresh();
         if (self.data.session && !publicExperience.isTerminalStatus(self.data.session.status)) {
           self.startPolling(self.data.session.sessionId);
@@ -207,14 +252,29 @@ function createExperiencePage(config) {
             displayItems: [],
             clipItems: []
           });
-          return isDrawCard ? self.loadStyles() : Promise.resolve();
+          return isDrawCard
+            ? Promise.all([self.loadStyles(), self.loadStylePublications()])
+            : Promise.resolve();
         }
         if (isDrawCard) self.prefetchOrdersCache();
         return Promise.all([
           self.refreshPublicState(),
-          isDrawCard ? self.loadStyles() : Promise.resolve()
+          isDrawCard ? self.loadStyles() : Promise.resolve(),
+          isDrawCard ? self.loadStylePublications() : Promise.resolve()
         ]);
       }).then(function () {
+        var incomingView = self.incomingView;
+        self.incomingView = "";
+        if (isDrawCard && self.incomingSameStyleId) {
+          var incomingStyleId = self.incomingSameStyleId;
+          self.incomingSameStyleId = "";
+          if (self.applyIncomingSameStyle(incomingStyleId)) return null;
+        }
+        if (isDrawCard && isAuthenticated && (incomingView === "tasks" || incomingView === "clip")) {
+          self.setData({ drawHomeView: incomingView });
+          if (incomingView === "tasks") self.loadRecentTasks();
+          return null;
+        }
         return isAuthenticated ? self.restoreSession() : null;
       }).catch(function (error) {
         self.setData({
@@ -281,6 +341,260 @@ function createExperiencePage(config) {
           stylePickerError: (error && error.message) || "风格加载失败。"
         });
       });
+    },
+
+    loadStylePublications: function (tag) {
+      var self = this;
+      var selectedTag = String(tag || this.data.publishedTag || "推荐");
+      this.setData({ isLoadingStylePicker: true, stylePickerError: "" });
+      return publicExperience.fetchStylePublications(selectedTag).then(function (payload) {
+        self.setData({
+          publishedTags: payload.tags,
+          publishedTag: selectedTag,
+          publishedStyles: payload.items,
+          isLoadingStylePicker: false
+        });
+      }).catch(function (error) {
+        self.setData({
+          isLoadingStylePicker: false,
+          stylePickerError: (error && error.message) || "风格画廊加载失败，请稍后再试。"
+        });
+      });
+    },
+
+    selectPublishedTag: function (event) {
+      var tag = String(event.currentTarget.dataset.tag || "").trim();
+      if (!tag || tag === this.data.publishedTag) return;
+      this.setData({ publishedTag: tag, publishedStyles: [], stylePickerError: "" });
+      this.loadStylePublications(tag);
+    },
+
+    openPublishedStyleDetail: function (event) {
+      var publicationId = String(event.currentTarget.dataset.publicationId || "");
+      var style = (this.data.publishedStyles || []).filter(function (item) {
+        return String(item.publicationId) === publicationId;
+      })[0] || null;
+      if (!style) return;
+      this.setData({ activePublishedStyle: style, stylePickerError: "" });
+    },
+
+    closePublishedStyleDetail: function () {
+      this.setData({ activePublishedStyle: null });
+    },
+
+    openSameStyleWorkspace: function (styleId, styleName) {
+      var targetId = String(styleId || "").trim();
+      if (!targetId) {
+        wx.showToast({ title: "该风格暂不可用，请换个效果试试", icon: "none" });
+        return false;
+      }
+      if (this.data.isSubmitting || this.data.isSessionInProgress) {
+        wx.showToast({ title: "当前正在生成中，请稍候", icon: "none" });
+        return false;
+      }
+      var matchedStyle = this.data.styles.length ? findById(this.data.styles, targetId) : null;
+      if (this.data.styles.length && !matchedStyle) {
+        wx.showToast({ title: "该风格不存在或已停用，请重新选择风格。", icon: "none" });
+        return false;
+      }
+      this.stopPolling();
+      this.stopRecentTasksPolling();
+      this.setData({
+        activePublishedStyle: null,
+        showImagePreview: false,
+        previewImageUrl: "",
+        previewJobId: "",
+        previewStyleId: "",
+        previewStyleName: "",
+        previewIsClip: false,
+        previewIsLiked: false,
+        previewIsOriginal: false,
+        previewNeedsLongPress: false,
+        drawHomeView: "workspace",
+        lockedSameStyleId: targetId,
+        lockedSameStyleName: String(styleName || matchedStyle && matchedStyle.title || "同款风格"),
+        selectedStyleIds: [targetId],
+        styles: markSelectedStyles(this.data.styles, [targetId]),
+        referenceFilePath: "",
+        referencePreviewUrl: "",
+        session: null,
+        isSessionInProgress: false,
+        displayItems: [],
+        phase: "idle",
+        phaseLabel: "准备开始",
+        errorMessage: ""
+      });
+      return true;
+    },
+
+    openSameStyleFromDetail: function () {
+      var style = this.data.activePublishedStyle;
+      if (!style) return;
+      this.openSameStyleWorkspace(style.styleId, style.styleName);
+    },
+
+    openSameStyleFromPreview: function () {
+      var styleId = String(this.data.previewStyleId || "").trim();
+      var styleName = String(this.data.previewStyleName || "").trim();
+      if (!styleId) {
+        wx.showToast({ title: "该卡片缺少风格信息，无法做同款。", icon: "none" });
+        return;
+      }
+      this.openSameStyleWorkspace(styleId, styleName);
+    },
+
+    navigateDrawHome: function () {
+      if (!isDrawCard) return;
+      this.stopRecentTasksPolling();
+      this.setData({
+        drawHomeView: "gallery",
+        activePublishedStyle: null,
+        lockedSameStyleId: "",
+        lockedSameStyleName: "",
+        selectedStyleIds: [],
+        styles: markSelectedStyles(this.data.styles, []),
+        showStylePicker: false,
+        showDrawConfig: false,
+        showUserMenu: false,
+        errorMessage: ""
+      });
+    },
+
+    navigateDrawTasks: function () {
+      if (!isDrawCard) return;
+      this.setData({
+        drawHomeView: "tasks",
+        activePublishedStyle: null,
+        showStylePicker: false,
+        showDrawConfig: false,
+        showUserMenu: false
+      });
+      this.loadRecentTasks();
+    },
+
+    navigateDrawClip: function () {
+      if (!isDrawCard) return;
+      this.stopRecentTasksPolling();
+      this.setData({
+        drawHomeView: "clip",
+        activePublishedStyle: null,
+        showStylePicker: false,
+        showDrawConfig: false,
+        showUserMenu: false
+      });
+      this.refreshPublicState();
+    },
+
+    loadRecentTasks: function () {
+      var self = this;
+      if (this.data.isLoadingRecentTasks) return Promise.resolve();
+      this.setData({ isLoadingRecentTasks: true, recentTasksError: "" });
+      return publicExperience.fetchRecentTasks(experienceType).then(function (tasks) {
+        var items = (tasks || []).map(buildRecentTaskItem);
+        self.setData({ recentTasks: items, isLoadingRecentTasks: false });
+        if (items.some(function (item) { return item.isRunning; })) {
+          self.scheduleRecentTasksPolling();
+        } else {
+          self.stopRecentTasksPolling();
+        }
+      }).catch(function (error) {
+        self.setData({
+          isLoadingRecentTasks: false,
+          recentTasksError: (error && error.message) || "读取最近任务失败，请稍后再试。"
+        });
+      });
+    },
+
+    refreshRecentTasksQuiet: function () {
+      var self = this;
+      return publicExperience.fetchRecentTasks(experienceType).then(function (tasks) {
+        var items = (tasks || []).map(buildRecentTaskItem);
+        self.setData({ recentTasks: items, recentTasksError: "" });
+        if (items.some(function (item) { return item.isRunning; })) {
+          self.scheduleRecentTasksPolling();
+        } else {
+          self.stopRecentTasksPolling();
+          self.refreshPublicState();
+        }
+      }).catch(function () {});
+    },
+
+    scheduleRecentTasksPolling: function () {
+      var self = this;
+      if (this.recentTasksTimer) return;
+      this.recentTasksTimer = setInterval(function () {
+        if (self.data.drawHomeView !== "tasks") {
+          self.stopRecentTasksPolling();
+          return;
+        }
+        self.refreshRecentTasksQuiet();
+      }, 8000);
+    },
+
+    stopRecentTasksPolling: function () {
+      if (this.recentTasksTimer) {
+        clearInterval(this.recentTasksTimer);
+        this.recentTasksTimer = null;
+      }
+    },
+
+    previewTask: function (event) {
+      var url = event.currentTarget.dataset.url;
+      this.previewRemoteImage(url, event.currentTarget.dataset.jobid, false);
+    },
+
+    backToStyleGallery: function () {
+      if (this.data.isSubmitting || this.data.isSessionInProgress) {
+        wx.showToast({ title: "正在生成中，请等待完成", icon: "none" });
+        return;
+      }
+      this.navigateDrawHome();
+    },
+
+    enterRandomDraw: function () {
+      wx.navigateTo({ url: "/pages/lucky-draw/lucky-draw" });
+    },
+
+    startLockedStyle: function () {
+      var styleId = String(this.data.lockedSameStyleId || "").trim();
+      if (!styleId) {
+        this.backToStyleGallery();
+        return;
+      }
+      this.startSession({ selectedStyleIds: [styleId] });
+    },
+
+    applyIncomingSameStyle: function (styleId) {
+      var targetId = String(styleId || "").trim();
+      if (!targetId) return false;
+      var matchedPublication = (this.data.publishedStyles || []).filter(function (item) {
+        return String(item.styleId || "") === targetId;
+      })[0];
+      var matchedStyle = findById(this.data.styles, targetId);
+      if (this.data.styles.length && !matchedStyle) {
+        wx.showToast({ title: "该风格不存在或已停用，请重新选择风格。", icon: "none" });
+        return false;
+      }
+      var styleName = matchedPublication && matchedPublication.styleName || matchedStyle && matchedStyle.title || "同款风格";
+      publicExperience.clearSessionId(experienceType);
+      this.stopPolling();
+      this.stopRecentTasksPolling();
+      this.setData({
+        drawHomeView: "workspace",
+        lockedSameStyleId: targetId,
+        lockedSameStyleName: styleName,
+        selectedStyleIds: [targetId],
+        styles: markSelectedStyles(this.data.styles, [targetId]),
+        referenceFilePath: "",
+        referencePreviewUrl: "",
+        session: null,
+        isSessionInProgress: false,
+        displayItems: [],
+        phase: "idle",
+        phaseLabel: "准备开始",
+        errorMessage: ""
+      });
+      return true;
     },
 
     chooseImage: function () {
@@ -476,6 +790,9 @@ function createExperiencePage(config) {
       publicExperience.fetchLatestSession(experienceType).then(function (session) {
         if (!session || !session.sessionId) throw new Error("还没有可恢复的生成记录。");
         self.applySession(session);
+        if (isDrawCard) {
+          self.setData({ drawHomeView: "workspace", activePublishedStyle: null });
+        }
         if (!publicExperience.isTerminalStatus(session.status)) {
           self.startPolling(session.sessionId);
         }
@@ -630,6 +947,7 @@ function createExperiencePage(config) {
       this.stopPolling();
       this.setData({
         isSubmitting: true,
+        drawHomeView: isDrawCard ? "workspace" : this.data.drawHomeView,
         phase: "waiting",
         phaseLabel: "正在提交",
         errorMessage: "",
@@ -647,6 +965,13 @@ function createExperiencePage(config) {
       }).then(function (session) {
         self.applySession(session);
         self.startPolling(session.sessionId);
+        if (isDrawCard) {
+          self.setData({ drawHomeView: "tasks", activePublishedStyle: null });
+          self.loadRecentTasks();
+          setTimeout(function () {
+            if (self.data.drawHomeView === "tasks") self.refreshRecentTasksQuiet();
+          }, 1800);
+        }
         return self.refreshPublicState();
       }).catch(function (error) {
         self.setData({
@@ -722,6 +1047,13 @@ function createExperiencePage(config) {
       var displayItem = this.data.displayItems.filter(function (item) {
         return String(item.jobId || "") === String(jobId || "");
       })[0];
+      var recentTask = (this.data.recentTasks || []).filter(function (item) {
+        return String(item.jobId || "") === String(jobId || "");
+      })[0];
+      var clipItem = (this.data.clipItems || []).filter(function (item) {
+        return String(item.jobId || "") === String(jobId || "");
+      })[0];
+      var matchedSource = displayItem || recentTask || clipItem || null;
       if (!imageUrl || this.isPreviewingRemoteImage) return;
       this.isPreviewingRemoteImage = true;
       wx.showLoading({ title: "正在打开预览", mask: true });
@@ -732,7 +1064,10 @@ function createExperiencePage(config) {
           previewImageUrl: tempFilePath,
           previewJobId: String(jobId || ""),
           previewIsClip: Boolean(isClip),
-          previewIsLiked: Boolean(isClip || (displayItem && displayItem.isLiked)),
+          previewIsLiked: Boolean(isClip || (displayItem && displayItem.isLiked) || (recentTask && recentTask.isLiked) || (clipItem && clipItem.isLiked)),
+          previewStyleId: String(matchedSource && matchedSource.styleId || ""),
+          previewStyleName: String(matchedSource && matchedSource.styleName || ""),
+          previewIsSessionResult: Boolean(displayItem),
           previewIsOriginal: false,
           previewNeedsLongPress: false,
           isPreviewOriginalLoading: false,
@@ -757,6 +1092,9 @@ function createExperiencePage(config) {
         previewJobId: "",
         previewIsClip: false,
         previewIsLiked: false,
+        previewStyleId: "",
+        previewStyleName: "",
+        previewIsSessionResult: false,
         previewIsOriginal: false,
         previewNeedsLongPress: false,
         isPreviewClipUpdating: false
@@ -807,30 +1145,222 @@ function createExperiencePage(config) {
 
     togglePreviewClip: function () {
       var self = this;
-      var jobId = String(this.data.previewJobId || "");
       var isLiked = Boolean(this.data.previewIsLiked);
+      if (!this.data.previewJobId || this.data.isPreviewClipUpdating) return;
+      if (isDrawCard && isLiked && !this.data.previewIsSessionResult) {
+        wx.showModal({
+          title: "移出卡夹？",
+          content: "移出后不可恢复，确定要把这张小画移出卡夹吗？",
+          confirmText: "移出",
+          cancelText: "取消",
+          confirmColor: "#9f2418",
+          success: function (result) {
+            if (result.confirm) self.setPreviewClipLiked(false);
+          }
+        });
+        return;
+      }
+      this.setPreviewClipLiked(!isLiked);
+    },
+
+    setPreviewClipLiked: function (nextLiked) {
+      var self = this;
+      var jobId = String(this.data.previewJobId || "");
       if (!jobId || this.data.isPreviewClipUpdating) return;
 
       this.setData({ isPreviewClipUpdating: true });
-      (isLiked ? publicExperience.unlikeJob(jobId) : publicExperience.likeJob(jobId)).then(function () {
-        self.markLiked(jobId, !isLiked);
+      (nextLiked ? publicExperience.likeJob(jobId) : publicExperience.unlikeJob(jobId)).then(function () {
+        self.markLiked(jobId, nextLiked);
         return publicExperience.fetchClipItems(experienceType);
       }).then(function (items) {
         self.setData({
           clipItems: items,
           errorMessage: "",
-          previewIsClip: !isLiked,
-          previewIsLiked: !isLiked
+          previewIsClip: nextLiked,
+          previewIsLiked: nextLiked,
+          showImagePreview: isDrawCard && !nextLiked ? false : self.data.showImagePreview,
+          previewImageUrl: isDrawCard && !nextLiked ? "" : self.data.previewImageUrl
         });
         self.rebuildOrderSummary();
-        wx.showToast({ title: isLiked ? "已移出卡夹" : "已加入卡夹", icon: "success" });
+        wx.showToast({ title: nextLiked ? "已加入卡夹" : "已移出卡夹", icon: "success" });
       }).catch(function (error) {
         wx.showToast({
-          title: (error && error.message) || (isLiked ? "移出失败，请稍后再试。" : "加入失败，请稍后再试。"),
+          title: (error && error.message) || (nextLiked ? "加入失败，请稍后再试。" : "移出失败，请稍后再试。"),
           icon: "none"
         });
       }).finally(function () {
         self.setData({ isPreviewClipUpdating: false });
+      });
+    },
+
+    submitPreviewCustomize: function () {
+      var self = this;
+      var jobId = String(this.data.previewJobId || "");
+      if (!jobId || this.data.isPreviewClipUpdating) return;
+      this.setData({ isPreviewClipUpdating: true });
+      var ensureLiked = this.data.previewIsLiked
+        ? Promise.resolve()
+        : publicExperience.likeJob(jobId).then(function () {
+            self.markLiked(jobId, true);
+          });
+      ensureLiked.then(function () {
+        return publicExperience.fetchClipItems(experienceType);
+      }).then(function (items) {
+        self.setData({
+          clipItems: items,
+          errorMessage: "",
+          previewIsClip: true,
+          previewIsLiked: true
+        });
+        self.openOrderForJob(jobId);
+      }).catch(function (error) {
+        wx.showToast({ title: (error && error.message) || "提交定制失败，请稍后再试。", icon: "none" });
+      }).finally(function () {
+        self.setData({ isPreviewClipUpdating: false });
+      });
+    },
+
+    openOrderForJob: function (jobId) {
+      var targetId = String(jobId || "");
+      var quantities = {};
+      (this.data.clipItems || []).forEach(function (item) {
+        quantities[item.jobId] = String(item.jobId) === targetId ? 1 : 0;
+      });
+      this.setData({
+        orderQuantities: quantities,
+        showImagePreview: false,
+        previewImageUrl: "",
+        showOrderModal: true,
+        orderError: ""
+      });
+      this.rebuildOrderSummary();
+    },
+
+    openShareFromPreview: function () {
+      var self = this;
+      var jobId = String(this.data.previewJobId || "");
+      if (!jobId || this.data.isShareLoading) return;
+      this.setData({
+        showShareModal: true,
+        shareJobId: jobId,
+        shareUrl: "",
+        shareNotice: "",
+        shareError: "",
+        isShareLoading: true
+      });
+      publicExperience.createDrawImageShare(jobId).then(function (payload) {
+        var shareUrl = String(payload && (payload.shareUrl || payload.url) || "");
+        if (!shareUrl) throw new Error("生成分享链接失败，请稍后再试。");
+        self.setData({
+          shareUrl: shareUrl,
+          shareNotice: "",
+          shareError: "",
+          isShareLoading: false
+        });
+      }).catch(function (error) {
+        self.setData({
+          shareError: (error && error.message) || "生成分享链接失败，请稍后再试。",
+          isShareLoading: false
+        });
+      });
+    },
+
+    closeShareModal: function () {
+      if (this.data.isShareLoading || this.data.isShareClosing) return;
+      this.setData({
+        showShareModal: false,
+        shareJobId: "",
+        shareUrl: "",
+        shareNotice: "",
+        shareError: ""
+      });
+    },
+
+    copyShareUrl: function () {
+      var shareUrl = String(this.data.shareUrl || "");
+      if (!shareUrl) return;
+      var self = this;
+      wx.setClipboardData({
+        data: shareUrl,
+        success: function () {
+          self.setData({ shareNotice: "链接已复制，可发送给好友。", shareError: "" });
+        },
+        fail: function () {
+          self.setData({ shareError: "复制失败，请手动复制链接。" });
+        }
+      });
+    },
+
+    closeDrawShareLink: function () {
+      var self = this;
+      var jobId = String(this.data.shareJobId || "");
+      if (!jobId || this.data.isShareClosing) return;
+      wx.showModal({
+        title: "停止分享",
+        content: "停止分享后，已复制的链接将立即失效。确定停止分享吗？",
+        confirmText: "停止分享",
+        cancelText: "取消",
+        confirmColor: "#9f2418",
+        success: function (result) {
+          if (!result.confirm) return;
+          self.setData({ isShareClosing: true, shareError: "" });
+          publicExperience.deleteDrawImageShare(jobId).then(function () {
+            self.setData({
+              shareUrl: "",
+              shareNotice: "分享链接已关闭，原链接将无法再访问。",
+              isShareClosing: false
+            });
+          }).catch(function (error) {
+            self.setData({
+              shareError: (error && error.message) || "关闭分享失败，请稍后再试。",
+              isShareClosing: false
+            });
+          });
+        }
+      });
+    },
+
+    openStyleQrFromPreview: function () {
+      var self = this;
+      var styleId = String(this.data.previewStyleId || "").trim();
+      if (!styleId) {
+        wx.showToast({ title: "该卡片缺少风格信息，无法生成风格码。", icon: "none" });
+        return;
+      }
+      this.setData({
+        showStyleQrModal: true,
+        styleQrDataUrl: "",
+        styleQrStyleName: String(this.data.previewStyleName || "风格"),
+        styleQrInviteUrl: "",
+        styleQrError: "",
+        isStyleQrLoading: true
+      });
+      publicExperience.fetchStyleQr(styleId).then(function (payload) {
+        var dataUrl = String(payload && payload.dataUrl || "");
+        if (!dataUrl) throw new Error("生成风格码失败，请稍后再试。");
+        self.setData({
+          styleQrDataUrl: dataUrl,
+          styleQrStyleName: String(payload.styleName || self.data.previewStyleName || "风格"),
+          styleQrInviteUrl: String(payload.inviteUrl || ""),
+          styleQrError: "",
+          isStyleQrLoading: false
+        });
+      }).catch(function (error) {
+        self.setData({
+          styleQrError: (error && error.message) || "生成风格码失败，请稍后再试。",
+          isStyleQrLoading: false
+        });
+      });
+    },
+
+    closeStyleQrModal: function () {
+      if (this.data.isStyleQrLoading) return;
+      this.setData({
+        showStyleQrModal: false,
+        styleQrDataUrl: "",
+        styleQrStyleName: "",
+        styleQrInviteUrl: "",
+        styleQrError: ""
       });
     },
 
@@ -880,7 +1410,14 @@ function createExperiencePage(config) {
           result: item.result ? Object.assign({}, item.result, { isLiked: isLiked }) : item.result
         });
       });
-      this.setData({ displayItems: displayItems });
+      var recentTasks = (this.data.recentTasks || []).map(function (item) {
+        if (item.jobId !== jobId) return item;
+        return Object.assign({}, item, {
+          isLiked: isLiked,
+          result: item.result ? Object.assign({}, item.result, { isLiked: isLiked }) : item.result
+        });
+      });
+      this.setData({ displayItems: displayItems, recentTasks: recentTasks });
     },
 
     redeemInvite: function () {
@@ -914,6 +1451,31 @@ function createExperiencePage(config) {
           wx.showToast({ title: "已复制微信号", icon: "success" });
         }
       });
+    },
+
+    openContactModal: function () {
+      this.setData({
+        showCoinInfo: false,
+        showContactModal: true,
+        contactWechatId: getContact(this.data.orderConfig),
+        contactCopied: false
+      });
+    },
+
+    copyContactWechat: function () {
+      var self = this;
+      var contact = String(this.data.contactWechatId || getContact(this.data.orderConfig));
+      wx.setClipboardData({
+        data: contact,
+        success: function () {
+          self.setData({ contactCopied: true });
+          wx.showToast({ title: "客服微信已复制", icon: "success" });
+        }
+      });
+    },
+
+    closeContactModal: function () {
+      this.setData({ showContactModal: false, contactCopied: false });
     },
 
     openAccountModal: function () {
@@ -1509,6 +2071,32 @@ function buildDisplayItems(session) {
       canLike: item.status === "succeeded" && Boolean(result)
     };
   });
+}
+
+function buildRecentTaskItem(task) {
+  var result = task && task.result ? task.result : null;
+  var status = String(task && task.status || "queued");
+  var isFailed = status === "failed" || status === "cancelled";
+  var isRunning = status === "queued" || status === "running";
+  var isSucceeded = status === "succeeded" && Boolean(result);
+  return {
+    sessionId: String(task && task.sessionId || ""),
+    order: Number(task && task.order || 0),
+    jobId: String(task && task.jobId || ""),
+    styleId: String(task && task.styleId || ""),
+    styleName: String(task && task.styleName || ""),
+    status: status,
+    statusLabel: isFailed ? "生成失败" : format.sessionStatusLabel(status),
+    errorMessage: String(task && task.errorMessage || ""),
+    result: result,
+    imageUrl: isSucceeded ? String(result.imageUrl || result.previewUrl || result.thumbnailUrl || "") : "",
+    thumbnailUrl: isSucceeded ? String(result.thumbnailUrl || result.previewUrl || result.imageUrl || "") : "",
+    isLiked: Boolean(result && result.isLiked),
+    isSucceeded: isSucceeded,
+    isFailed: isFailed,
+    isRunning: isRunning,
+    createdAt: String(task && task.createdAt || "")
+  };
 }
 
 function estimateCost(experienceType, options) {

@@ -3,7 +3,7 @@
     <view class="orders-header">
       <text class="kicker">My orders</text>
       <text class="title">我的订单</text>
-      <text class="subtitle">查看你的冰箱贴订单、购买币记录与处理状态。</text>
+      <text class="subtitle">查看你的冰箱贴订单、购买币记录与处理状态。订单中的效果图均由AI生成，结果仅供参考。</text>
     </view>
 
     <view class="orders-note" wx:if="{{isLoading}}">正在读取订单列表…</view>
@@ -30,7 +30,10 @@
 
         <block wx:else>
           <view bindtap="openOrder" class="order-card-open" data-id="{{item.id}}">
-            <image class="order-cover" mode="aspectFill" src="{{item.imageUrl}}" wx:if="{{item.imageUrl}}" />
+            <view class="order-cover-wrap" wx:if="{{item.imageUrl}}">
+              <image class="order-cover" mode="aspectFill" src="{{item.imageUrl}}" />
+              <text class="order-ai-badge">AI生成</text>
+            </view>
             <view class="order-cover empty" wx:else>冰箱贴</view>
             <view class="order-summary">
               <text class="order-price">{{item.totalText}}</text>

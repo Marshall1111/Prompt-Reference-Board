@@ -1,0 +1,249 @@
+<view class="lucky-page theme-draw">
+  <view class="lucky-ambient lucky-ambient-a"></view>
+  <view class="lucky-ambient lucky-ambient-b"></view>
+
+  <view class="lucky-history-wrap">
+    <view class="lucky-history-head">
+      <text class="lucky-history-heading">历史任务</text>
+      <text class="lucky-history-note" wx:if="{{!packList.length}}">还没有抽卡任务</text>
+    </view>
+    <scroll-view class="lucky-history" scroll-x="true" show-scrollbar="false" wx:if="{{packList.length}}">
+      <view class="lucky-history-list">
+        <view
+          wx:for="{{packList}}"
+          wx:key="key"
+          bindtap="openPack"
+          data-key="{{item.key}}"
+          class="lucky-history-item is-{{item.status}} {{item.active ? 'is-active' : ''}}"
+        >
+          <view class="lucky-history-thumb" style="background: {{item.skinColor}};">
+            <image wx:if="{{item.thumbUrl}}" class="lucky-history-thumb-image" mode="aspectFill" src="{{item.thumbUrl}}" />
+            <text wx:else class="lucky-history-thumb-mark">?</text>
+          </view>
+          <view class="lucky-history-meta">
+            <text class="lucky-history-title">第 {{item.index}} 包</text>
+            <text class="lucky-history-status">{{item.statusLabel}}</text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+    <button
+      wx:if="{{!historyExpanded && packList.length >= 12}}"
+      bindtap="loadFullHistory"
+      disabled="{{historyLoading}}"
+      class="lucky-history-more"
+    >{{historyLoading ? '加载中…' : '加载更多历史任务'}}</button>
+    <text wx:if="{{historyError}}" class="lucky-history-error">{{historyError}}</text>
+    <text wx:if="{{historyExpanded}}" class="lucky-history-expanded">已显示 24 小时内的全部历史任务</text>
+  </view>
+
+  <view class="lucky-stage">
+    <block wx:if="{{activePack && activePack.status === 'ready' && !activePack.torn}}">
+      <view class="lucky-pack-wrap {{packTearing ? 'is-bursting' : ''}}">
+        <view wx:if="{{packTearing}}" class="lucky-burst">
+          <view class="lucky-burst-core"></view>
+          <view class="lucky-burst-rays"></view>
+        </view>
+        <view class="lucky-pack-ground"></view>
+        <view
+          class="lucky-foil-pack {{packPulling ? 'is-pulling' : ''}} {{tearProgress > 0 ? 'is-tearing' : ''}} {{packTearing ? 'is-opening' : ''}}"
+          style="background-color: {{activePack.skinColor}};"
+          catchtouchstart="onPackTouchStart"
+          catchtouchmove="onPackTouchMove"
+          catchtouchend="onPackTouchEnd"
+          catchtouchcancel="onPackTouchCancel"
+        >
+          <view class="lucky-pack-rays" style="opacity: {{tearProgress * 0.92}};"></view>
+          <view class="lucky-pack-glint"></view>
+          <view class="lucky-pack-crimp top"></view>
+          <view class="lucky-pack-crimp bottom"></view>
+          <view class="lucky-pack-seam"></view>
+          <view class="lucky-pack-tear-gap" style="width: {{tearProgress * 100}}%; {{tearDirection < 0 ? 'right: 0; left: auto;' : 'left: 0;'}}"></view>
+          <view class="lucky-pack-tear-silver" style="width: {{tearProgress * 100}}%; {{tearDirection < 0 ? 'right: 0; left: auto;' : 'left: 0;'}}"></view>
+          <text class="lucky-pack-tag">{{tearDirection < 0 ? '⟵ Tear here' : 'Tear here ⟶'}}</text>
+          <text class="lucky-pack-brand">AI 小画家</text>
+          <text class="lucky-pack-series">Series 01</text>
+          <view class="lucky-pack-orb">
+            <view class="lucky-orb-shine"></view>
+            <view class="lucky-orb-eyes">
+              <view class="lucky-orb-eye left"></view>
+              <view class="lucky-orb-eye right"></view>
+            </view>
+            <view class="lucky-orb-mouth"></view>
+            <view class="lucky-orb-drip"></view>
+          </view>
+          <text class="lucky-pack-foot left">Booster</text>
+          <text class="lucky-pack-foot right">{{activePack.cards.length}} styles</text>
+        </view>
+        <view class="lucky-pack-hint-wrap" wx:if="{{!packTearing}}">
+          <text class="lucky-pack-hint">{{packHint}}</text>
+        </view>
+      </view>
+    </block>
+
+    <block wx:elif="{{activePack && activePack.status === 'ready' && activePack.torn}}">
+      <view class="lucky-cards-stage">
+        <view class="lucky-cards-head">
+          <text class="lucky-cards-title">第 {{activePack.index}} 包 · 已撕开 {{activePack.cards.length}} 张</text>
+          <text class="lucky-cards-note">点击卡片查看操作 · 所有卡片均由AI生成，结果仅供参考</text>
+        </view>
+        <view
+          class="lucky-deck {{isDeckDragging ? 'is-dragging' : ''}}"
+          bindtouchstart="onDeckTouchStart"
+          bindtouchmove="onDeckTouchMove"
+          bindtouchend="onDeckTouchEnd"
+          bindtouchcancel="onDeckTouchCancel"
+        >
+          <view
+            wx:for="{{activePack.cards}}"
+            wx:key="jobId"
+            bindtap="selectLuckyCard"
+            data-index="{{index}}"
+            style="{{deckCardStyles[index]}}"
+            class="lucky-deck-card tone-{{index}} {{selectedCardIndex === index ? 'is-selected' : ''}}"
+          >
+            <view class="lucky-deck-inner" style="animation-delay: {{index * 85}}ms;">
+              <image class="lucky-deck-image" mode="aspectFill" src="{{item.imageUrl}}" />
+              <view class="lucky-deck-shade"></view>
+              <text class="ai-image-badge">AI生成</text>
+              <text class="lucky-deck-name">{{item.name}}</text>
+              <text class="lucky-deck-no">0{{index + 1}} / 05</text>
+              <view class="lucky-deck-glaze"></view>
+            </view>
+          </view>
+        </view>
+        <view class="lucky-deck-actions {{isDeckDragging ? 'is-dragging' : ''}}" wx:if="{{selectedCard}}">
+          <text class="lucky-deck-actions-name">{{selectedCard.name}}</text>
+          <text class="lucky-deck-actions-tip">左右滑动可切换卡片 · 再次点击卡片收起</text>
+          <button bindtap="unlockOriginal" data-jobid="{{selectedCard.jobId}}" data-name="{{selectedCard.name}}" class="lucky-primary-button">1元解锁原图</button>
+          <button bindtap="remakeStyle" data-styleid="{{selectedCard.styleId}}" data-name="{{selectedCard.name}}" class="lucky-secondary-button">用此风格再做一张</button>
+        </view>
+        <text class="lucky-deck-tip" wx:else>点击卡片放大 · 左右滑动切换 · 再次点击收起</text>
+      </view>
+    </block>
+
+    <view wx:if="{{activePack && (activePack.status === 'pending' || activePack.status === 'loading' || activePack.status === 'idle')}}" class="lucky-pack-wrap is-pending">
+      <view class="lucky-pack-ground"></view>
+      <view class="lucky-foil-pack is-pending" style="background-color: {{activePack.skinColor}};">
+        <view class="lucky-pack-glint"></view>
+        <view class="lucky-pack-crimp top"></view>
+        <view class="lucky-pack-crimp bottom"></view>
+        <view class="lucky-pack-seam"></view>
+        <text class="lucky-pack-tag">Tear here ⟶</text>
+        <text class="lucky-pack-brand">AI 小画家</text>
+        <text class="lucky-pack-series">Series 01</text>
+        <view class="lucky-pack-orb">
+          <view class="lucky-orb-shine"></view>
+          <view class="lucky-orb-eyes">
+            <view class="lucky-orb-eye left"></view>
+            <view class="lucky-orb-eye right"></view>
+          </view>
+          <view class="lucky-orb-mouth"></view>
+        </view>
+        <text class="lucky-pack-foot left">Booster</text>
+        <text class="lucky-pack-foot right">5 styles</text>
+      </view>
+      <view class="lucky-pending-pill">
+        <view class="lucky-pending-dot"></view>
+        <text>{{activePack.status === 'pending' ? '抽卡进行中' : (activePack.status === 'loading' ? '加载中' : '待加载')}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{activePack && activePack.status === 'failed'}}" class="lucky-failed-card">
+      <text class="lucky-failed-title">本次抽卡没有全部成功</text>
+      <text class="lucky-failed-note">{{activePack.payload && activePack.payload.message ? activePack.payload.message : '部分作品生成失败，失败部分的币会自动退回。'}}</text>
+      <view class="lucky-failed-actions">
+        <button bindtap="openComposer" class="lucky-primary-button">重新抽卡</button>
+        <button bindtap="goTasks" class="lucky-secondary-button">查看任务</button>
+      </view>
+    </view>
+
+    <view wx:if="{{!activePack}}" class="lucky-empty-stage">
+      <text class="lucky-empty-title">还没有抽卡任务</text>
+      <text class="lucky-empty-note">上传 1 张照片，填写风格偏好，一次抽出 5 张不同风格的小画。</text>
+      <button bindtap="openComposer" class="lucky-primary-button">新建抽卡</button>
+    </view>
+  </view>
+
+  <view class="lucky-bottombar">
+    <button bindtap="openComposer" class="lucky-new-button">
+      <text class="lucky-new-icon">✦</text>
+      <text>新建抽卡</text>
+    </button>
+    <button bindtap="goStyleGallery" class="lucky-style-button">自选风格</button>
+  </view>
+
+  <view wx:if="{{composerOpen}}" bindtap="closeComposer" class="lucky-modal-mask">
+    <view catchtap="stopTap" class="lucky-panel lucky-composer">
+      <button bindtap="closeComposer" disabled="{{isSubmitting}}" class="lucky-close">×</button>
+      <text class="lucky-panel-title">新建抽卡</text>
+      <view bindtap="chooseReference" class="lucky-upload-box {{referencePreviewUrl ? 'has-image' : ''}}">
+        <image wx:if="{{referencePreviewUrl}}" class="lucky-upload-preview" mode="aspectFill" src="{{referencePreviewUrl}}" />
+        <view wx:else class="lucky-upload-empty">
+          <text class="lucky-upload-title">本地上传</text>
+          <text class="lucky-upload-note">支持 JPG、PNG、WebP</text>
+        </view>
+      </view>
+      <text class="lucky-composer-hint" wx:if="{{referencePreviewUrl}}">点击照片可重新选择，AI将基于此照片生成5张不同风格的小画。</text>
+      <input
+        bindinput="onPreferenceInput"
+        value="{{preference}}"
+        maxlength="60"
+        disabled="{{isSubmitting}}"
+        class="lucky-preference-input"
+        placeholder="填写风格偏好如“萌”、“幽默”等。（可留空）"
+      />
+      <view class="lucky-composer-actions">
+        <button bindtap="submitLuckyDraw" class="lucky-primary-button" loading="{{isSubmitting}}" disabled="{{!referenceFilePath || isSubmitting}}">{{isSubmitting ? '提交抽卡中' : '开始抽卡'}}</button>
+        <button wx:if="{{referenceFilePath}}" bindtap="resetReference" class="lucky-secondary-button" disabled="{{isSubmitting}}">重新选择</button>
+      </view>
+      <text wx:if="{{error}}" class="lucky-error">{{error}}</text>
+      <text class="lucky-composer-disclosure">本次抽卡结果均由AI（人工智能）生成，结果仅供参考。</text>
+    </view>
+  </view>
+
+  <view wx:if="{{cardUnlock}}" bindtap="closeCardUnlock" class="lucky-modal-mask">
+    <view catchtap="stopTap" class="lucky-panel lucky-unlock-panel">
+      <button bindtap="closeCardUnlock" class="lucky-close">×</button>
+      <block wx:if="{{cardUnlock.phase === 'loading'}}">
+        <text class="lucky-panel-title">正在加载…</text>
+        <text class="lucky-panel-note">请稍候，正在准备原图内容。</text>
+      </block>
+      <block wx:elif="{{cardUnlock.phase === 'pay'}}">
+        <text class="lucky-panel-title">解锁高清原图</text>
+        <text class="lucky-panel-note">「{{cardUnlock.styleName || '当前卡片'}}」原图 · ¥{{cardUnlock.priceText}}</text>
+        <text class="lucky-panel-note">{{cardUnlock.statusText}}</text>
+        <button bindtap="retryUnlockPayment" class="lucky-secondary-button">重新支付</button>
+      </block>
+      <block wx:elif="{{cardUnlock.phase === 'success'}}">
+        <image class="lucky-unlock-image" mode="aspectFit" src="{{cardUnlock.originalPreviewUrl}}" />
+        <text class="lucky-panel-title">原图已解锁</text>
+        <text class="lucky-panel-note">点击保存到手机相册，或在图片上长按保存。</text>
+        <button bindtap="saveUnlockedOriginal" class="lucky-primary-button" loading="{{cardUnlock.saving}}" disabled="{{cardUnlock.saving}}">{{cardUnlock.saving ? '保存中…' : '保存到相册'}}</button>
+      </block>
+      <block wx:elif="{{cardUnlock.phase === 'error'}}">
+        <text class="lucky-panel-title">操作未完成</text>
+        <text class="lucky-panel-note">{{cardUnlock.error || '请稍后再试。'}}</text>
+        <button bindtap="closeCardUnlock" class="lucky-primary-button">关闭</button>
+      </block>
+    </view>
+  </view>
+
+  <view wx:if="{{cardActionNotice}}" bindtap="closeCardActionNotice" class="lucky-modal-mask">
+    <view catchtap="stopTap" class="lucky-panel lucky-notice-panel">
+      <text class="lucky-panel-title">{{cardActionNotice.busy ? '请稍候' : '提示'}}</text>
+      <text class="lucky-panel-note">{{cardActionNotice.message}}</text>
+      <button wx:if="{{!cardActionNotice.busy}}" bindtap="closeCardActionNotice" class="lucky-primary-button">知道了</button>
+    </view>
+  </view>
+
+  <view wx:if="{{showAuthModal}}" class="lucky-modal-mask">
+    <view catchtap="stopTap" class="lucky-panel lucky-auth-panel">
+      <text class="lucky-panel-title">微信登录</text>
+      <text class="lucky-panel-note">登录后即可开始抽卡，首次登录赠送体验币。</text>
+      <text class="lucky-panel-note">本服务为AI生成内容，所有图片均由人工智能（AI）生成，结果仅供参考。</text>
+      <text wx:if="{{authError}}" class="lucky-error">{{authError}}</text>
+      <button bindtap="loginWithWechat" class="lucky-primary-button" loading="{{authBusy}}" disabled="{{authBusy}}">微信登录</button>
+    </view>
+  </view>
+</view>
