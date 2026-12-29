@@ -40,7 +40,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "幽默": 3
+      "幽默": 4
     }
   },
   {
@@ -62,7 +62,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "幽默": 1
+      "幽默": 2
     }
   },
   {
@@ -107,7 +107,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "幽默": 10,
+      "幽默": 11,
       "日常": 11
     }
   },
@@ -157,7 +157,7 @@
     "effectGridHeight": 640,
     "sortOrders": {
       "推荐": 33,
-      "幽默": 9,
+      "幽默": 10,
       "日常": 9
     }
   },
@@ -182,7 +182,7 @@
     "effectGridHeight": 640,
     "sortOrders": {
       "儿童": 15,
-      "幽默": 8
+      "幽默": 9
     }
   },
   {
@@ -206,7 +206,7 @@
     "effectGridHeight": 640,
     "sortOrders": {
       "宠物": 15,
-      "幽默": 7
+      "幽默": 8
     }
   },
   {
@@ -272,7 +272,7 @@
     "effectGridWidth": 427,
     "effectGridHeight": 640,
     "sortOrders": {
-      "幽默": 5
+      "幽默": 6
     }
   },
   {
@@ -480,7 +480,7 @@
     "effectGridHeight": 640,
     "sortOrders": {
       "宠物": 18,
-      "幽默": 4
+      "幽默": 5
     }
   },
   {
@@ -876,7 +876,7 @@
     "sortOrders": {
       "推荐": 20,
       "儿童": 11,
-      "幽默": 12
+      "幽默": 13
     }
   },
   {
@@ -1214,7 +1214,7 @@
     "createdAt": "2026-08-31T21:58:00.387Z",
     "updatedAt": "2026-08-31T21:58:00.387Z",
     "sortOrders": {
-      "幽默": 11
+      "幽默": 12
     }
   },
   {
@@ -1640,7 +1640,7 @@
     "createdAt": "2026-09-01T22:26:46.168Z",
     "updatedAt": "2026-09-01T22:26:46.168Z",
     "sortOrders": {
-      "幽默": 6
+      "幽默": 7
     }
   },
   {
@@ -1860,7 +1860,7 @@
     "createdAt": "2026-09-11T07:27:03.389Z",
     "updatedAt": "2026-09-11T07:27:03.389Z",
     "sortOrders": {
-      "幽默": 13
+      "幽默": 14
     }
   },
   {
@@ -1904,7 +1904,7 @@
     "createdAt": "2026-09-11T23:52:16.809Z",
     "updatedAt": "2026-09-11T23:52:16.809Z",
     "sortOrders": {
-      "幽默": 14
+      "幽默": 15
     }
   },
   {
@@ -2322,7 +2322,7 @@
     "createdAt": "2026-10-01T01:15:04.034Z",
     "updatedAt": "2026-10-01T01:15:04.034Z",
     "sortOrders": {
-      "幽默": 15
+      "幽默": 16
     }
   },
   {
@@ -2410,7 +2410,7 @@
     "createdAt": "2026-11-06T21:08:52.659Z",
     "updatedAt": "2026-11-06T21:08:52.659Z",
     "sortOrders": {
-      "幽默": 2
+      "幽默": 3
     }
   },
   {
@@ -2432,7 +2432,7 @@
     "createdAt": "2026-11-06T22:15:29.084Z",
     "updatedAt": "2026-11-06T22:15:29.084Z",
     "sortOrders": {
-      "幽默": 16
+      "幽默": 17
     }
   },
   {
@@ -3395,6 +3395,28 @@
     "updatedAt": "2026-12-24T00:55:01.744Z",
     "sortOrders": {
       "日常": 26
+    }
+  },
+  {
+    "publicationId": "4089f818a635c581d039f363bcf64cac",
+    "jobId": "73265af1-8d27-472b-9079-5ab4472d6562",
+    "styleId": "style_1798151115151",
+    "styleName": "超现实波普夸张漫像",
+    "prompt": "将上传的每一张照片单独转化为一张「超现实波普夸张漫像。\r\n以原图核心主体为唯一蓝本，彻底重构为大胆、顽皮、充满戏谑感的超现实波普夸张漫像。背景为干净的单色高饱和纯色平涂（钴蓝、朱红、翠绿、明黄、群青、珊瑚橘、湖蓝、赭黄等，从原图气质提取），四周保留充足留白。对主体的标志性特征做戏剧化的不对称夸张扭曲：如天鹅般细长弯曲的脖颈、巨大化的雕塑感墨镜／耳朵／柠檬／萨克斯喇叭、气球般鼓起的脸颊、高耸卷曲的头发或横扫画面的翘胡须，同时保留原图可辨识的配色、服饰与道具线索。表面光滑如插画、轮廓利落、平涂硬边阴影、局部高光点缀，配色鲜艳而克制，严禁照片级复刻、写实解剖、普通卡通滤镜与杂乱背景。\r\n\t\r\n【排版｜国际摄影展瑞士编辑式排版】\r\n排布文字，制造不对称的视觉张力：高对比 Didone 衬线体全大写英文大标题（2–3 个词）＋ 现代无衬线英文副标题 ＋ 极小的档案式微文字「EXHIBITION SERIES / NO. 0X · 2026」。拼写精准，气质克制高级，无水印、无多余文案。",
+    "tags": [
+      "幽默"
+    ],
+    "effectImageUrl": "/style-publications/4089f818a635c581d039f363bcf64cac/effect.webp",
+    "effectGridImageUrl": "/style-publications/4089f818a635c581d039f363bcf64cac/effect-small.webp",
+    "effectGridWidth": 427,
+    "effectGridHeight": 640,
+    "referenceImageUrl": "/style-publications/4089f818a635c581d039f363bcf64cac/reference.webp",
+    "sourceEffectImageUrl": "/generated-images/73265af1-8d27-472b-9079-5ab4472d6562.png",
+    "sourceReferenceImageUrl": "/job-references/73265af1-8d27-472b-9079-5ab4472d6562/1-1798150994322.jpg",
+    "createdAt": "2026-12-24T22:25:47.553Z",
+    "updatedAt": "2026-12-24T22:25:47.553Z",
+    "sortOrders": {
+      "幽默": 1
     }
   }
 ]
