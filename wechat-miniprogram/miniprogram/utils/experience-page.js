@@ -142,8 +142,6 @@ function createExperiencePage(config) {
       coinPurchaseCount: 20,
       coinPurchaseAmountText: "¥20.00",
       coinPurchaseUnitPriceText: "¥1.00",
-      coinPurchaseDiscountAmountText: "¥20.00",
-      coinPurchaseFirstMagnetPriceYuan: "5",
       coinPurchaseError: "",
       isCoinPurchaseBusy: false,
       showOrdersOverlay: false,
@@ -155,7 +153,6 @@ function createExperiencePage(config) {
       isAccountRegistered: false,
       accountDisplayInitial: "登录",
       accountAvatarUrl: "",
-      coinPurchaseDiscountText: "¥0.00",
       isPreparingReferral: false,
       referralSharePath: "",
       referralError: "",
@@ -304,11 +301,8 @@ function createExperiencePage(config) {
           isAccountRegistered: isAccountRegistered,
           accountDisplayInitial: isAccountRegistered ? (accountName.slice(0, 1) || "我") : "登录",
           accountAvatarUrl: publicApi.toAbsoluteUrl(account.wechatAvatarUrl || ""),
-          coinPurchaseDiscountText: format.formatCurrencyCents(Math.max(0, Number(visitorState && visitorState.coinPurchaseDiscount && visitorState.coinPurchaseDiscount.availableCents || 0))),
           coinPurchaseUnitPriceText: format.formatCurrencyCents(getCoinPurchaseUnitPriceCents(results[1])),
           coinPurchaseAmountText: format.formatCurrencyCents(Number(self.data.coinPurchaseCount || 0) * getCoinPurchaseUnitPriceCents(results[1])),
-          coinPurchaseDiscountAmountText: format.formatCurrencyCents(Number(self.data.coinPurchaseCount || 0) * getCoinPurchaseUnitPriceCents(results[1])),
-          coinPurchaseFirstMagnetPriceYuan: formatFirstMagnetPriceYuan(self.data.coinPurchaseCount, results[1]),
           errorMessage: ""
         });
         self.rebuildOrderSummary();
@@ -1781,8 +1775,6 @@ function createExperiencePage(config) {
         coinPurchaseCount: 20,
         coinPurchaseAmountText: format.formatCurrencyCents(20 * unitPriceCents),
         coinPurchaseUnitPriceText: format.formatCurrencyCents(unitPriceCents),
-        coinPurchaseDiscountAmountText: format.formatCurrencyCents(20 * unitPriceCents),
-        coinPurchaseFirstMagnetPriceYuan: formatFirstMagnetPriceYuan(20, this.data.orderConfig),
         coinPurchaseError: ""
       });
     },
@@ -1808,8 +1800,6 @@ function createExperiencePage(config) {
         coinPurchaseCount: count || "",
         coinPurchaseAmountText: format.formatCurrencyCents(count * unitPriceCents),
         coinPurchaseUnitPriceText: format.formatCurrencyCents(unitPriceCents),
-        coinPurchaseDiscountAmountText: format.formatCurrencyCents(count * unitPriceCents),
-        coinPurchaseFirstMagnetPriceYuan: formatFirstMagnetPriceYuan(count, this.data.orderConfig),
         coinPurchaseError: ""
       });
     },
@@ -1987,13 +1977,6 @@ function createExperiencePage(config) {
       return true;
     }
   };
-}
-
-function formatFirstMagnetPriceYuan(coinCount, orderConfig) {
-  var unitPriceCents = Math.max(0, Number(orderConfig && orderConfig.unitPriceCents || 2000));
-  var discountCents = Math.min(unitPriceCents, 1500, Math.max(0, Number(coinCount || 0)) * getCoinPurchaseUnitPriceCents(orderConfig));
-  var priceYuan = (unitPriceCents - discountCents) / 100;
-  return Number.isInteger(priceYuan) ? String(priceYuan) : priceYuan.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 }
 
 function getCoinPurchaseUnitPriceCents(orderConfig) {
