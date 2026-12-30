@@ -665,9 +665,10 @@
   border: 0;
 }
 
-/* 大图预览底部操作按钮统一尺寸，避免「加入卡夹」被挤窄换行 */
+/* 大图预览底部操作按钮统一尺寸，按每行 3 个自动换行，避免按钮被挤窄竖排 */
 .draw-preview-actions .image-preview-action,
-.draw-preview-actions .image-preview-clip {
+.draw-preview-actions .image-preview-clip,
+.draw-preview-actions .image-preview-download {
   box-sizing: border-box;
   display: inline-flex;
   flex: 1 1 180rpx;
