@@ -1,0 +1,48 @@
+<view class="shop">
+  <view class="stage stage--{{state}}">
+    <image class="stage__scene" src="{{heldScene || ('/assets/' + frame + '.webp')}}" mode="scaleToFill" />
+    <image wx:if="{{state === 'walking'}}" class="stage__walker" src="/assets/bear-walk.png" mode="scaleToFill" />
+    <view wx:if="{{state === 'drawing'}}" class="stage__glow" />
+  </view>
+
+  <view class="content">
+    <view class="dialogue">
+      <image class="avatar" src="/assets/avatar.webp" mode="scaleToFill" />
+      <text>{{line}}</text>
+    </view>
+
+    <block wx:if="{{state === 'welcome'}}">
+      <button class="drop" bindtap="choosePhoto"><text class="drop__icon">▧</text>把照片交给我</button>
+      <button class="action primary" bindtap="choosePhoto">选择照片</button>
+      <button class="text-action" bindtap="trySample">先用小猫照片试试</button>
+    </block>
+
+    <block wx:elif="{{state === 'recommendation'}}">
+      <view class="samples">
+        <view class="sample"><image src="{{photo}}" mode="aspectFill" /><text>你的照片</text></view>
+        <view class="sample"><image src="/assets/{{style.sample}}" mode="aspectFill" /><text>画风示例 · {{style.name}}</text></view>
+      </view>
+      <text wx:if="{{error}}" class="error">{{error}}</text>
+      <view class="actions">
+        <button class="action secondary" bindtap="nextStyle">换个画风</button>
+        <button class="action primary" bindtap="confirm">就画这个</button>
+      </view>
+      <button class="text-action" bindtap="reset">换一张照片</button>
+    </block>
+
+    <view wx:elif="{{state === 'peeking' || state === 'walking' || state === 'drawing'}}" class="waiting">
+      <text wx:if="{{state === 'drawing'}}">听，刷刷刷……</text>
+      <view class="dots"><view /><view /><view /></view>
+    </view>
+
+    <block wx:elif="{{state === 'delivery'}}">
+      <button class="painting" style="width: {{frameWidth}}rpx" bindtap="viewResult" aria-label="放大画作"><image src="{{result}}" mode="widthFix" bindload="fitFrame" /></button>
+      <view class="actions">
+        <button class="action secondary" bindtap="reset">再画一张</button>
+        <button class="action primary" bindtap="save">保存画作</button>
+      </view>
+    </block>
+    <text class="sandbox-note">独立试玩 · 推荐与转绘均为本地模拟</text>
+  </view>
+  <canvas id="painting-canvas" class="offscreen" type="2d" />
+</view>

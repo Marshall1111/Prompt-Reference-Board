@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小熊画店 · 独立试玩</title>
+<link rel="stylesheet" href="preview.css">
+<main class="shop" aria-label="小熊画店试玩">
+  <header class="shop-header">
+    <img src="miniprogram/assets/paw.webp" alt="" width="28" height="28">
+    <h1>小熊画店</h1>
+    <span id="mode-badge">试玩</span>
+  </header>
+  <div id="stage" class="stage" aria-hidden="true">
+    <img class="scene" src="miniprogram/assets/welcome.webp" alt="">
+    <canvas class="plant-motion" width="84" height="86"></canvas>
+    <canvas class="tree-motion" width="150" height="101"></canvas>
+    <span class="window-mote"></span>
+    <span class="window-mote window-mote--second"></span>
+    <img class="walker" src="miniprogram/assets/bear-walk.png" alt="" hidden>
+    <span class="glow" hidden></span>
+  </div>
+  <div class="content">
+    <div class="dialogue" role="status"><img src="miniprogram/assets/avatar.webp" alt="" width="34" height="34"><p id="dialogue">你好呀！今天想画哪张照片？</p></div>
+    <div id="controls"></div>
+    <input id="photo-input" type="file" accept="image/*" hidden>
+    <p id="mode-note" class="note">独立试玩 · 推荐与转绘均为本地模拟 · 照片不会上传</p>
+  </div>
+</main>
+<dialog id="preview-dialog" aria-label="放大画作">
+  <form method="dialog"><button class="secondary" aria-label="关闭画作预览">关闭</button></form>
+  <img id="large-painting" alt="小熊画好的画">
+</dialog>
+<script src="miniprogram/flow.js" defer></script>
+<script src="preview-demo-assets.js" defer></script>
+<script src="preview.js" defer></script>
+</html>

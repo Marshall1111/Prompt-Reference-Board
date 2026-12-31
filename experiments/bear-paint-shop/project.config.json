@@ -1,0 +1,8 @@
+{
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "bear-paint-shop-sandbox",
+  "libVersion": "3.9.0",
+  "setting": { "es6": true, "urlCheck": true }
+}

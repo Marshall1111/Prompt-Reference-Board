@@ -1,0 +1,9 @@
+{
+  "pages": ["pages/shop/index"],
+  "window": {
+    "navigationBarTitleText": "小熊画店",
+    "navigationBarBackgroundColor": "#fff3da",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fff3da"
+  }
+}
