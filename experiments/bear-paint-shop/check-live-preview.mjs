@@ -13,6 +13,24 @@ try {
   const errors = [], unexpected = [], uploads = [], paints = [], deleted = [];
   const button = (name) => page.getByRole('button', { name, exact: true });
   const see = (text) => page.getByText(text, { exact: true }).waitFor();
+  const stage = (name) => page.locator(`#stage[data-state=${name}]`);
+  const slot = page.locator('.portal-slot');
+  const packetAt = (phase, position) => page.waitForFunction(({ phase, position }) => {
+    const shell = document.querySelector('.stage-shell');
+    if (shell.dataset.phase !== phase) return false;
+    const parcel = shell.querySelector('.portal-card img');
+    if (!parcel.naturalWidth || Number(getComputedStyle(parcel.parentElement).opacity) < .55) return false;
+    const seam = shell.querySelector('.stage').getBoundingClientRect().bottom;
+    const { top, bottom } = parcel.getBoundingClientRect();
+    if (position === 'above') return bottom < seam - 9;
+    if (position === 'below') return top > seam + 9;
+    return top < seam - 10 && bottom > seam + 10;
+  }, { phase, position });
+  const awaitDrawing = () => page.waitForFunction(() =>
+    !!document.querySelector('#stage[data-state=drawing] .glow:not([hidden])'));
+  const capture = (suffix) => process.argv[4] && page.screenshot({
+    path: process.argv[4].replace(/\.png$/i, '') + '-' + suffix + '.png', fullPage: true,
+  });
   const { items } = await fetch(`${origin}/api/shop/styles`).then((r) => r.json());
   const [first, second] = items.filter(({ inRandomPool }) => inRandomPool);
   assert(first && second, 'The preview test needs two random-pool styles.');
@@ -53,32 +71,82 @@ try {
     const sent = page.waitForRequest('**/api/shop/paint');
     await action();
     await sent;
-    await page.locator('#stage[data-state=drawing] .glow').waitFor({ state: 'visible' });
+    await awaitDrawing();
     assert.equal(await page.getByText('今天想画成什么感觉？').count(), 0);
     return paints.at(-1);
+  };
+  const send = async ({ fast = false, captureFrame = false } = {}) => {
+    const uploading = page.waitForRequest('**/api/shop/photo');
+    const painting = page.waitForRequest('**/api/shop/paint');
+    await button('发给小熊').click();
+    await uploading;
+    await painting;
+    assert(await stage('sending').isVisible(), 'Painting must start during the slot feed, not after it');
+    assert(await slot.isVisible());
+    const edit = paints.at(-1);
+    if (fast) edit.finish();
+    await packetAt('sending', 'crossing');
+    if (captureFrame) await capture('send-crossing');
+    await packetAt('sending', 'above');
+    await see('收到，交给我吧！');
+    assert(await stage('received').locator('.scene[src$="recommendation.webp"]').isVisible());
+    await stage('walking').locator('.walker').waitFor();
+    await awaitDrawing();
+    return edit;
+  };
+  const receive = async (captureFrame = false) => {
+    await stage('returning').locator('.walker').waitFor();
+    assert(await stage('returning').locator('.open-door').isVisible());
+    await see('画好啦，你看看！');
+    assert.match(await stage('ready').locator('.scene').getAttribute('src'), /^blob:/);
+    assert.equal(await page.getByRole('link', { name: '保存画作' }).count(), 0);
+    assert.equal(await button('放大画作').count(), 0);
+    const paintCount = paints.length;
+    await button('接收').click();
+    const packet = page.locator('.stage-shell[data-phase=receiving] .portal-card img');
+    await packetAt('receiving', 'above');
+    assert.match(await packet.getAttribute('src'), /^blob:/);
+    assert.equal(await page.getByRole('link', { name: '保存画作' }).count(), 0);
+    await packetAt('receiving', 'crossing');
+    if (captureFrame) await capture('receive-crossing');
+    await packetAt('receiving', 'below');
+    await stage('delivery').waitFor();
+    assert.equal(paints.length, paintCount);
   };
   const delivery = async (style) => {
     await see(`这次的画风 · ${style.name}`);
     const result = page.getByRole('link', { name: '保存画作' });
     assert.match(await result.getAttribute('href'), /^blob:/);
     assert.match(await result.getAttribute('download'), /\.png$/);
-    assert.match(await page.locator('#stage .scene').getAttribute('src'), /^blob:/);
+    assert.match(await stage('delivery').locator('.scene').getAttribute('src'), /delivery-hold\.webp$/);
     const painting = page.getByRole('img', { name: '小熊画好的画' });
     assert(await painting.evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
     return result.getAttribute('href');
   };
 
   await page.goto(url);
-  const initial = await startPaint(() => button('用小猫照片试画').click());
+  await button('用小猫照片试画').click();
+  await see('已选照片 · 尚未发送');
+  assert(await stage('photo-ready').isVisible());
+  await packetAt('photo-ready', 'below');
+  const slotBox = await slot.boundingBox();
+  const stageBox = await stage('photo-ready').boundingBox();
+  assert(Math.abs(slotBox.y + slotBox.height / 2 - (stageBox.y + stageBox.height)) < 1);
+  await capture('before-send');
+  assert.equal(uploads.length, 0);
+  assert.equal(paints.length, 0);
+  const initial = await send({ captureFrame: true });
   const { ticket } = uploads[0];
   assert.match(uploads[0].upload, /name="sample"[\s\S]*cat/);
   assert.deepEqual(initial.input, { ticket });
   initial.finish();
+  await receive(true);
   const initialArt = await delivery(first);
   const redraw = await startPaint(() => button('换种风格').click());
   assert.deepEqual(redraw.input, { ticket });
   assert.equal(uploads.length, 1);
   redraw.finish();
+  await receive();
   const secondArt = await delivery(second);
   assert.notEqual(secondArt, initialArt);
 
@@ -106,23 +174,27 @@ try {
   const retry = await startPaint(() => button('重试这次转绘').click());
   assert.deepEqual(retry.input, chosen.input);
   retry.finish();
+  await receive();
   await delivery(manual);
   assert.equal(uploads.length, 1);
 
   const drop = page.waitForRequest(`**/api/shop/session/${ticket}`);
   await button('换一张照片').click();
   await drop;
-  const replacement = await startPaint(() => page.locator('#photo-input').setInputFiles(asset('photo.webp')));
+  await page.locator('#photo-input').setInputFiles(asset('photo.webp'));
+  await see('已选照片 · 尚未发送');
+  assert.equal(uploads.length, 1);
+  const replacement = await send({ fast: true });
   assert.match(uploads[1].upload, /name="photo"; filename="photo.webp"/);
   assert.deepEqual(replacement.input, { ticket: uploads[1].ticket });
   assert.notEqual(replacement.input.ticket, ticket);
   assert.deepEqual(deleted, [ticket]);
-  replacement.finish();
+  await receive();
   await delivery(second);
   assert.deepEqual(unexpected, []);
   assert.deepEqual(errors, []);
   assert(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
-  console.log(`PASS: immediate draw, original ticket reused, ${items.length} draw cards, explicit manual redraw and retry, and replacement. No API charges.`);
+  console.log(`PASS: no edit before Send, portal and parallel edit, bear exits before Receive, gate on artwork, ${items.length} draw cards, redraw/retry/replacement. No API charges.`);
 } finally {
   await browser.close();
 }

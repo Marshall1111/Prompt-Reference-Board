@@ -3,9 +3,14 @@
   const assets = 'miniprogram/assets/';
   const live = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
   const stage = document.getElementById('stage');
+  const stageShell = stage.parentElement;
   const scene = stage.querySelector('.scene');
   const walker = stage.querySelector('.walker');
   const glow = stage.querySelector('.glow');
+  const doorway = stage.querySelector('.open-door');
+  const portal = stageShell.querySelector('.portal');
+  const card = portal.querySelector('.portal-card');
+  const parcel = card.querySelector('img');
   const dialogue = document.getElementById('dialogue');
   const controls = document.getElementById('controls');
   const input = document.getElementById('photo-input');
@@ -14,11 +19,23 @@
   let state = 'welcome', styleIndex = 0, turn = 0;
   let photo = '', result = '', heldScene = '', error = '', demo = false;
   let ticket = '', pendingFile = null, styleId = '', styleName = '', retryStyle, catalog = null, catalogError = '';
+  const choreography = { send: 1660, receipt: 820, walk: flow.WALK_MS, lamp: 320, return: 740, receive: 1450 };
+  for (const [name, duration] of Object.entries(choreography)) stageShell.style.setProperty('--' + name + '-ms', duration + 'ms');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = (beat) => delay(reducedMotion.matches ? (beat === 'receipt' ? 380 : 35) : choreography[beat]);
+  const liveFrames = {
+    'photo-ready': 'welcome', sending: 'welcome', received: 'recommendation',
+    returning: 'walking', ready: 'delivery', receiving: 'delivery-hold',
+    delivery: 'delivery-hold', library: 'delivery-hold',
+  };
 
   if (live) {
+    stageShell.dataset.live = '';
+    portal.hidden = false;
     document.getElementById('mode-badge').textContent = '真实 API';
-    document.getElementById('mode-note').textContent = '联机试玩 · 每次转绘会把同一张原照发给图像生成服务。不调用正式小程序的订单或支付。';
+    document.getElementById('mode-note').textContent = '联机试玩 · 点击发送或重画才会把原照发给图像生成服务。不调用正式小程序的订单或支付。';
   }
+  parcel.addEventListener('error', () => { parcel.hidden = true; });
 
   function dropTicket(id) {
     if (id) fetch(`/api/shop/session/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true }).catch(() => {});
@@ -75,7 +92,7 @@
       bend(trees, 128, 136, 154, 174, 128, 139, 148, 2.8 * wind);
       // Only move the visible trees. The bear can cover much of the two
       // lower panes at the counter, and the crossbars never move.
-      if (['welcome', 'peeking', 'failed', 'recommendation'].includes(state)) {
+      if (['welcome', 'photo-ready', 'sending', 'received', 'peeking', 'failed', 'recommendation'].includes(state)) {
         bend(trees, 247, 254, 266, 275, 158, 169, 182, 2.7 * next);
         return;
       }
@@ -229,11 +246,21 @@
     state = screen;
     const view = flow.describe(state === 'library' ? 'delivery' : state === 'failed' ? 'peeking' : state, live ? 0 : styleIndex);
     stage.dataset.state = state;
-    const frame = ['delivery', 'library'].includes(screen) && heldScene ? heldScene : assets + view.frame + '.webp';
+    stageShell.dataset.phase = state;
+    const showingHeldArt = live ? screen === 'ready' : screen === 'delivery';
+    const frame = showingHeldArt && heldScene ? heldScene : assets + ((live && liveFrames[screen]) || view.frame) + '.webp';
     if (scene.getAttribute('src') !== frame) scene.src = frame;
-    walker.hidden = state !== 'walking';
+    walker.hidden = state !== 'walking' && state !== 'returning';
+    doorway.hidden = state !== 'returning';
     glow.hidden = state !== 'drawing';
-    dialogue.textContent = view.line;
+    const parcelSource = state === 'receiving' ? result : ['photo-ready', 'sending'].includes(state) ? photo : '';
+    card.hidden = !parcelSource;
+    if (parcelSource !== (parcel.getAttribute('src') || '')) {
+      parcel.hidden = false;
+      if (parcelSource) parcel.src = parcelSource;
+      else parcel.removeAttribute('src');
+    }
+    dialogue.textContent = view.line || '';
     controls.replaceChildren();
 
     if (state === 'welcome') {
@@ -243,16 +270,32 @@
       icon.setAttribute('aria-hidden', 'true');
       icon.innerHTML = '<path d="M3 3h25v21H3z M4 20l7-8 5 4 4-3 7 7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="9" r="2.1" fill="currentColor"/>';
       drop.prepend(icon);
-      if (live) controls.append(el('p', 'upload-note', '选好照片，小熊就随机挑一款风格，直接开始转绘。'));
-      controls.append(drop, button(live ? '选照片，开始画' : '选择照片', 'primary full', () => input.click()),
-        button(live ? '用小猫照片试画' : '先用小猫照片试试', 'text-button', () => admit(assets + 'photo.webp', true)));
-      if (error) {
-        controls.append(el('p', 'error', error));
-        if (live && (pendingFile || demo)) controls.append(button('重试这张照片', 'secondary full', () => admit(photo, demo, pendingFile)));
-      }
-    } else if (state === 'peeking' && live) {
-      dialogue.textContent = '收到照片啦！我准备去后屋。';
-      controls.append(el('p', 'service-note', '正在接收照片……'));
+      if (live) controls.append(el('p', 'upload-note', '先选一张照片，准备好再发给小熊。'));
+      controls.append(drop, button('选择照片', 'primary full', () => input.click()),
+        button(live ? '用小猫照片试画' : '先用小猫照片试试', 'text-button', () =>
+          live ? stagePhoto() : admit(assets + 'photo.webp', true)));
+      if (error) controls.append(el('p', 'error', error));
+    } else if (state === 'photo-ready') {
+      dialogue.textContent = '照片准备好啦，按一下就能送到柜台。';
+      controls.append(el('p', 'upload-note', '已选照片 · 尚未发送'), button('发给小熊', 'primary full', () => paintLive(undefined, true)),
+        button('换一张照片', 'text-button', () => input.click()));
+      repairPanel();
+    } else if (state === 'sending') {
+      dialogue.textContent = '传送口打开啦！';
+      controls.append(el('p', 'portal-note', '正在把照片送进画店……'));
+    } else if (state === 'received') {
+      dialogue.textContent = '收到，交给我吧！';
+      controls.append(el('p', 'portal-note', '小熊接住了你的照片。'));
+    } else if (state === 'returning') {
+      dialogue.textContent = '听，有脚步声！';
+      controls.append(el('p', 'portal-note', '小熊从后屋跑出来了……'));
+    } else if (state === 'ready') {
+      dialogue.textContent = '画好啦，你看看！';
+      controls.append(el('p', 'portal-note', '小熊把画带出来了，按一下就能接收。'),
+        button('接收', 'primary full', receivePainting));
+    } else if (state === 'receiving') {
+      dialogue.textContent = '小心接好哦！';
+      controls.append(el('p', 'portal-note', '画作正在从传送口出来……'));
     } else if (state === 'failed') {
       dialogue.textContent = '这张画还没画好。';
       repairPanel();
@@ -275,6 +318,7 @@
       controls.append(samples, options, button('换一张照片', 'text-button', reset));
       if (error) controls.append(el('p', 'error', error));
     } else if (state === 'delivery') {
+      if (live) dialogue.textContent = '这张画归你啦！';
       const art = button('', 'painting', () => { large.src = result; dialog.showModal(); });
       art.setAttribute('aria-label', '放大画作');
       const painting = picture(result, '小熊画好的画');
@@ -307,6 +351,7 @@
       }
     } else {
       const wait = el('div', 'waiting');
+      if (live && state === 'walking') dialogue.textContent = '我去后屋啦！';
       if (state === 'drawing') wait.append(el('div', '', '听，刷刷刷……'));
       if (live && state === 'drawing') wait.append(el('p', 'note', '正在真实转绘，完成后小熊会开门。'));
       const dots = el('div', 'dots');
@@ -316,6 +361,16 @@
       controls.append(wait);
     }
     if (focus) controls.querySelector('[data-focus], .primary')?.focus({ preventScroll: true });
+  }
+
+  function stagePhoto(file = null) {
+    if (state !== 'welcome' && state !== 'photo-ready') return;
+    if (photo.startsWith('blob:')) URL.revokeObjectURL(photo);
+    photo = file ? URL.createObjectURL(file) : assets + 'photo.webp';
+    pendingFile = file;
+    demo = !file;
+    error = '';
+    show('photo-ready', true);
   }
 
   function reset(message = '') {
@@ -334,36 +389,16 @@
     show('welcome', true);
   }
 
-  async function admit(path, usingDemo, file) {
+  async function admit(path, usingDemo) {
     if (state !== 'welcome') return;
     if (photo !== path && photo.startsWith('blob:')) URL.revokeObjectURL(photo);
     photo = path;
     demo = usingDemo;
-    pendingFile = live && !usingDemo ? file : null;
     error = '';
     const job = ++turn;
-    show('peeking', live);
-    try {
-      if (live) {
-        const body = new FormData();
-        if (usingDemo) body.set('sample', 'cat');
-        else body.set('photo', file);
-        const received = await shopRequest('photo', { method: 'POST', body }).then((response) => response.json());
-        if (job !== turn) { dropTicket(received.ticket); return; }
-        if (!received.ticket) throw new Error('没收到这张照片，请重试。');
-        ticket = received.ticket;
-        pendingFile = null;
-        paintLive();
-      } else {
-        await delay(flow.PEEK_MS);
-        if (job === turn) show('recommendation', true);
-      }
-    } catch (problem) {
-      if (job === turn) {
-        error = problem.message;
-        show('welcome', true);
-      }
-    }
+    show('peeking');
+    await delay(flow.PEEK_MS);
+    if (job === turn) show('recommendation', true);
   }
 
   async function renderLocal(style) {
@@ -403,42 +438,94 @@
     if (heldScene) URL.revokeObjectURL(heldScene);
     result = art;
     heldScene = composition;
-    show('delivery', true);
+    show(live ? 'ready' : 'delivery', true);
   }
 
-  async function paintLive(picked) {
-    if (!ticket || state === 'walking' || state === 'drawing') return;
+  async function receivePainting() {
+    if (state !== 'ready') return;
     const job = turn;
+    show('receiving');
+    await motion('receive');
+    if (job === turn && state === 'receiving') show('delivery', true);
+  }
+
+  async function stageEntrance(job, sending, upload) {
+    if (sending) {
+      await Promise.all([motion('send'), upload]);
+      if (job !== turn || state !== 'sending') return;
+      show('received');
+      await motion('receipt');
+      if (job !== turn || state !== 'received') return;
+    }
+    show('walking');
+    await motion('walk');
+    if (job === turn && state === 'walking') {
+      show('drawing');
+      await motion('lamp');
+    }
+  }
+
+  async function uploadPhoto(job) {
+    const body = new FormData();
+    if (demo) body.set('sample', 'cat');
+    else body.set('photo', pendingFile);
+    const received = await shopRequest('photo', { method: 'POST', body }).then((response) => response.json());
+    if (job !== turn) { dropTicket(received.ticket); return; }
+    if (!received.ticket) throw new Error('没收到这张照片，请重试。');
+    ticket = received.ticket;
+    pendingFile = null;
+  }
+
+  function requestPainting(picked) {
+    return shopRequest('paint', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticket, ...(picked === undefined ? {} : { styleId: picked }) }),
+    });
+  }
+
+  async function paintLive(picked, sending = false) {
+    if (sending ? state !== 'photo-ready' : !ticket || !['delivery', 'library', 'failed'].includes(state)) return;
+    const job = ++turn;
     retryStyle = picked;
     error = '';
-    show('walking');
-    // The edit can be running already while the bear walks into the workshop.
-    const walk = delay(flow.WALK_MS).then(() => { if (turn === job && state === 'walking') show('drawing'); });
-    let art = '';
+    if (sending) show('sending');
+    // Upload, then start the edit as soon as the ticket arrives; the
+    // choreography only gates when the completed painting can be shown.
+    let art = '', composition = '';
     try {
-      const [response] = await Promise.all([shopRequest('paint', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ticket, ...(picked === undefined ? {} : { styleId: picked }) }),
-      }), walk]);
+      const upload = sending ? uploadPhoto(job) : Promise.resolve();
+      const [response] = await Promise.all([
+        upload.then(() => job === turn ? requestPainting(picked) : null),
+        stageEntrance(job, sending, upload),
+      ]);
+      if (job !== turn || !response) return;
       const chosen = response.headers.get('X-Bear-Style-Id');
       const name = response.headers.get('X-Bear-Style-Name');
       if (!chosen || !name) throw new Error('小熊没收到完整的画作，请重试。');
+      const nextStyleId = decodeURIComponent(chosen);
+      const nextStyleName = decodeURIComponent(name);
       art = URL.createObjectURL(await response.blob());
-      const composition = await renderDelivery(art);
+      composition = await renderDelivery(art);
+      if (job === turn) {
+        show('returning');
+        await motion('return');
+      }
       if (job !== turn) {
         URL.revokeObjectURL(art);
         if (composition) URL.revokeObjectURL(composition);
         return;
       }
-      styleId = decodeURIComponent(chosen);
-      styleName = decodeURIComponent(name);
+      styleId = nextStyleId;
+      styleName = nextStyleName;
       present(art, composition);
     } catch (problem) {
       if (art) URL.revokeObjectURL(art);
+      if (composition) URL.revokeObjectURL(composition);
       if (job !== turn) return;
+      ++turn; // Cancel any unfinished entrance timeline after an error.
       if (problem.status === 410) ticket = '';
       error = problem.message;
-      show(result ? 'delivery' : 'failed', true);
+      show(result ? 'delivery' : sending && (pendingFile || demo) && !ticket && problem.status !== 410 ? 'photo-ready' : 'failed', true);
     }
   }
 
@@ -470,14 +557,15 @@
   input.addEventListener('change', async () => {
     const file = input.files[0];
     input.value = '';
-    if (!file || state !== 'welcome') return;
-    if (live) return admit('', false, file);
+    if (!file) return;
+    if (live) return stagePhoto(file);
+    if (state !== 'welcome') return;
     const path = URL.createObjectURL(file);
     try {
       const check = new Image();
       check.src = path;
       await check.decode();
-      if (state === 'welcome') admit(path, false, file);
+      if (state === 'welcome') admit(path, false);
       else URL.revokeObjectURL(path);
     } catch {
       URL.revokeObjectURL(path);

@@ -6,6 +6,10 @@ body { margin: 0; padding: max(0px, env(safe-area-inset-top)) 0 max(0px, env(saf
 .shop-header { height: 57px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 18px; }
 .shop-header h1 { margin: 0; font-size: 25px; letter-spacing: .065em; }
 .shop-header span { justify-self: end; padding: 3px 8px; border: 1px solid #c9af85; border-radius: 7px; color: #705032; font-size: 12px; }
+.stage-shell {
+  position: relative; isolation: isolate;
+  --slot-x: 44.75%; --paper-w: clamp(78px, 26vw, 111px); --paper-h: clamp(68px, 21vw, 89px);
+}
 .stage { position: relative; isolation: isolate; aspect-ratio: 480/375; background: #a97140; overflow: hidden; }
 .scene { width: 100%; height: 100%; display: block; }
 .plant-motion, .tree-motion, .window-mote, .glow { position: absolute; pointer-events: none; }
@@ -15,6 +19,71 @@ body { margin: 0; padding: max(0px, env(safe-area-inset-top)) 0 max(0px, env(saf
 .window-mote { left: 33.1%; top: 26.5%; width: .55%; aspect-ratio: 1; background: #ffedb6; animation: window-float 7s steps(12, end) -1.8s infinite; }
 .window-mote--second { left: 53.2%; top: 20.2%; animation-duration: 9.2s; animation-delay: -5s; }
 .walker { position: absolute; left: 21%; top: 36%; width: 24%; height: 53%; animation: walk .74s linear both; }
+.stage[data-state="returning"] .walker {
+  left: 57.5%; top: 35.5%; width: 30%; height: 57%;
+  transform-origin: 52% 96%;
+  animation: run-out var(--return-ms, 740ms) ease-out both;
+}
+.open-door {
+  position: absolute; inset: 20.5% 3.2% 12.4% 69.9%;
+  clip-path: polygon(0 100%, 0 27%, 5% 19%, 12% 12%, 25% 5%, 41% 1%, 60% 1%, 75% 5%, 88% 12%, 95% 20%, 100% 29%, 100% 100%);
+  background: linear-gradient(104deg, #624121 5%, #835730 44%, #b07b3e 68%, #e1a952 100%);
+  box-shadow: inset 5px 3px #704625, inset 0 -4px #754425;
+  animation: door-light .19s steps(4, end) both;
+}
+.open-door::after {
+  content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 19%;
+  background: repeating-linear-gradient(90deg, #6f7352 0 3px, #8b8e65 3px 9px);
+  clip-path: polygon(100% 0, 100% 100%, 0 98%, 9% 9%);
+}
+.portal { position: absolute; z-index: 1; inset: 100% 0 auto; height: 0; pointer-events: none; }
+/* One paper crosses the seam. The dark slot and its metal face sit above the
+   paper, hiding the exact strip that is passing through the rollers. */
+.portal-track { position: absolute; inset: -160px 0 auto; height: 294px; overflow: hidden; }
+.portal-slot {
+  position: absolute; z-index: 1; left: var(--slot-x); top: 0;
+  width: clamp(108px, 36.5vw, 159px); height: 15px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px #6b482a, 0 3px 0 #8057386b;
+  border: 2px solid; border-color: #f1cc83 #a57342 #8c5b34 #bc8d53;
+  border-radius: 2px;
+  background: linear-gradient(#d7a563 0 44%, #b7844b 44% 100%);
+}
+.portal-mouth {
+  position: absolute; inset: 2px 10px 3px;
+  border-top: 1px solid #543527; border-bottom: 1px solid #ebba74;
+  background: #301f18;
+  box-shadow: inset 0 1px 0 #211811;
+}
+.portal-slot::before, .portal-slot::after {
+  content: ''; position: absolute; top: 4px; width: 4px; height: 3px; background: #7d542e;
+}
+.portal-slot::before { left: 2px; }
+.portal-slot::after { right: 2px; }
+.stage-shell:is([data-phase="sending"], [data-phase="receiving"]) .portal-slot::after {
+  background: #ffe395; box-shadow: 0 0 5px #ffd977;
+}
+.portal-card {
+  position: absolute; left: var(--slot-x); top: 160px;
+  display: grid; place-items: center; width: var(--paper-w); height: var(--paper-h);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  transform: translate(-50%, calc(-50% + 67px));
+  filter: drop-shadow(1px 3px 0 #52311e42);
+}
+.portal-card::before {
+  content: ''; grid-area: 1 / 1; align-self: center; width: 68%; aspect-ratio: 4/3;
+  border: 1px solid #a4784b; background: #e9c998;
+}
+.portal-card img {
+  grid-area: 1 / 1; position: relative; display: block; max-width: 100%; max-height: var(--paper-h);
+  border: 1px solid #9e7045; background: #e9c998;
+}
+.portal-card:has(img:not([hidden]))::before { visibility: hidden; }
+.stage-shell[data-phase="sending"] .portal-card { animation: portal-in var(--send-ms) linear both; }
+.stage-shell[data-phase="receiving"] .portal-card { animation: portal-out var(--receive-ms) linear both; }
+.stage-shell[data-live] + .content { padding-top: 23px; }
+.stage-shell[data-live]:is([data-phase="photo-ready"], [data-phase="sending"], [data-phase="receiving"]) + .content { padding-top: 127px; }
+.portal-note { min-height: 32px; margin: 3px 0 9px; color: #71583b; font-size: 14px; line-height: 1.5; }
 .stage:is([data-state="delivery"], [data-state="library"]) :is(.scene, .plant-motion, .tree-motion) { animation: reveal .44s ease-out both; }
 .glow {
   inset: 0;
@@ -94,6 +163,30 @@ dialog img { display: block; max-width: 100%; max-height: 65vh; margin: auto; }
   .glow { animation: none; }
 }
 @keyframes walk { 0% { opacity: 1; transform: translate(0, 0); } 24% { transform: translate(43%, -4%); } 48% { transform: translate(85%, 0); } 72% { transform: translate(130%, -4%); } 100% { opacity: 0; transform: translate(191%, 0); } }
+@keyframes run-out {
+  0% { opacity: 0; transform: translate(39%, -11%) scale(.61); }
+  22% { opacity: 1; transform: translate(33%, -11%) scale(.72); }
+  46% { transform: translate(22%, -5%) scale(.83); }
+  69% { transform: translate(12%, -7%) scale(.95); }
+  86% { transform: translate(3%, 0) scale(1.04); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes door-light { from { opacity: .1; transform: scaleX(.94); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes portal-in {
+  0%, 7% { transform: translate(-50%, calc(-50% + 67px)); }
+  30% { transform: translate(-50%, calc(-50% + 34px)) scale(.97); }
+  52% { transform: translate(-50%, calc(-50% - 4px)) scale(.94); }
+  72% { transform: translate(-50%, calc(-50% - 46px)) scale(.9); }
+  85% { opacity: 1; transform: translate(-50%, calc(-50% - 68px)) scale(.83); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% - 108px)) scale(.6); }
+}
+@keyframes portal-out {
+  0% { opacity: 0; transform: translate(-50%, calc(-50% - 99px)) scale(.67); }
+  22% { opacity: 1; transform: translate(-50%, calc(-50% - 48px)) scale(.88); }
+  50% { transform: translate(-50%, -50%) scale(.94); }
+  77% { transform: translate(-50%, calc(-50% + 52px)) scale(.99); }
+  91%, 100% { transform: translate(-50%, calc(-50% + 67px)); }
+}
 @keyframes glow { from { opacity: .25; } to { opacity: .82; } }
 @keyframes reveal { from { opacity: .74; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes window-float {

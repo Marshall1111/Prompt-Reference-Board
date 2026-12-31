@@ -10,14 +10,21 @@
     <h1>小熊画店</h1>
     <span id="mode-badge">试玩</span>
   </header>
-  <div id="stage" class="stage" aria-hidden="true">
-    <img class="scene" src="miniprogram/assets/welcome.webp" alt="">
-    <canvas class="plant-motion" width="84" height="86"></canvas>
-    <canvas class="tree-motion" width="150" height="101"></canvas>
-    <span class="window-mote"></span>
-    <span class="window-mote window-mote--second"></span>
-    <img class="walker" src="miniprogram/assets/bear-walk.png" alt="" hidden>
-    <span class="glow" hidden></span>
+  <div class="stage-shell" aria-hidden="true">
+    <div id="stage" class="stage">
+      <img class="scene" src="miniprogram/assets/welcome.webp" alt="">
+      <canvas class="plant-motion" width="84" height="86"></canvas>
+      <canvas class="tree-motion" width="150" height="101"></canvas>
+      <span class="window-mote"></span>
+      <span class="window-mote window-mote--second"></span>
+      <span class="open-door" hidden></span>
+      <img class="walker" src="miniprogram/assets/bear-walk.png" alt="" hidden>
+      <span class="glow" hidden></span>
+    </div>
+    <div class="portal" hidden>
+      <div class="portal-track"><span class="portal-card" hidden><img alt=""></span></div>
+      <span class="portal-slot"><span class="portal-mouth"></span></span>
+    </div>
   </div>
   <div class="content">
     <div class="dialogue" role="status"><img src="miniprogram/assets/avatar.webp" alt="" width="34" height="34"><p id="dialogue">你好呀！今天想画哪张照片？</p></div>
