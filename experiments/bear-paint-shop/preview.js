@@ -135,7 +135,9 @@
   const holdSources = location.protocol === 'file:' ? window.BearShopOfflineLayers :
     ['delivery-hold.webp', 'delivery-grip.png'].map((path) => assets + path);
   const holdAssets = Promise.all(holdSources.map(loadImage)).catch(() => null);
-  for (const path of ['recommendation.webp', 'walking.webp', 'drawing.webp', 'delivery.webp', 'photo.webp', ...flow.STYLES.map((style) => style.sample)]) {
+  const preload = ['recommendation.webp', 'walking.webp', 'drawing.webp', 'delivery.webp'];
+  if (!live) preload.push('photo.webp', ...flow.STYLES.map((style) => style.sample));
+  for (const path of preload) {
     const image = new Image();
     image.src = assets + path;
   }
@@ -264,16 +266,18 @@
     controls.replaceChildren();
 
     if (state === 'welcome') {
-      const drop = button('把照片交给我', 'drop', () => input.click());
-      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      icon.setAttribute('viewBox', '0 0 32 27');
-      icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = '<path d="M3 3h25v21H3z M4 20l7-8 5 4 4-3 7 7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="9" r="2.1" fill="currentColor"/>';
-      drop.prepend(icon);
-      if (live) controls.append(el('p', 'upload-note', '先选一张照片，准备好再发给小熊。'));
-      controls.append(drop, button('选择照片', 'primary full', () => input.click()),
-        button(live ? '用小猫照片试画' : '先用小猫照片试试', 'text-button', () =>
-          live ? stagePhoto() : admit(assets + 'photo.webp', true)));
+      const choose = button('选择照片', 'primary full', () => input.click());
+      if (live) {
+        controls.append(el('p', 'upload-note', '先选一张照片，准备好再发给小熊。'), choose);
+      } else {
+        const drop = button('把照片交给我', 'drop', () => input.click());
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        icon.setAttribute('viewBox', '0 0 32 27');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = '<path d="M3 3h25v21H3z M4 20l7-8 5 4 4-3 7 7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="9" r="2.1" fill="currentColor"/>';
+        drop.prepend(icon);
+        controls.append(drop, choose, button('先用小猫照片试试', 'text-button', () => admit(assets + 'photo.webp', true)));
+      }
       if (error) controls.append(el('p', 'error', error));
     } else if (state === 'photo-ready') {
       dialogue.textContent = '照片准备好啦，按一下就能送到柜台。';
@@ -363,12 +367,11 @@
     if (focus) controls.querySelector('[data-focus], .primary')?.focus({ preventScroll: true });
   }
 
-  function stagePhoto(file = null) {
+  function stagePhoto(file) {
     if (state !== 'welcome' && state !== 'photo-ready') return;
     if (photo.startsWith('blob:')) URL.revokeObjectURL(photo);
-    photo = file ? URL.createObjectURL(file) : assets + 'photo.webp';
+    photo = URL.createObjectURL(file);
     pendingFile = file;
-    demo = !file;
     error = '';
     show('photo-ready', true);
   }
@@ -467,8 +470,7 @@
 
   async function uploadPhoto(job) {
     const body = new FormData();
-    if (demo) body.set('sample', 'cat');
-    else body.set('photo', pendingFile);
+    body.set('photo', pendingFile);
     const received = await shopRequest('photo', { method: 'POST', body }).then((response) => response.json());
     if (job !== turn) { dropTicket(received.ticket); return; }
     if (!received.ticket) throw new Error('没收到这张照片，请重试。');
@@ -525,7 +527,7 @@
       ++turn; // Cancel any unfinished entrance timeline after an error.
       if (problem.status === 410) ticket = '';
       error = problem.message;
-      show(result ? 'delivery' : sending && (pendingFile || demo) && !ticket && problem.status !== 410 ? 'photo-ready' : 'failed', true);
+      show(result ? 'delivery' : sending && pendingFile && !ticket && problem.status !== 410 ? 'photo-ready' : 'failed', true);
     }
   }
 

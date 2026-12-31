@@ -125,7 +125,12 @@ try {
   };
 
   await page.goto(url);
-  await button('用小猫照片试画').click();
+  assert.equal(await page.locator('#controls').getByRole('button').count(), 1);
+  assert(await button('选择照片').isVisible());
+  assert.equal(await page.getByRole('button', { name: /小猫|把照片交给我/ }).count(), 0);
+  const chooser = page.waitForEvent('filechooser');
+  await button('选择照片').click();
+  await (await chooser).setFiles(asset('photo.webp'));
   await see('已选照片 · 尚未发送');
   assert(await stage('photo-ready').isVisible());
   await packetAt('photo-ready', 'below');
@@ -137,7 +142,7 @@ try {
   assert.equal(paints.length, 0);
   const initial = await send({ captureFrame: true });
   const { ticket } = uploads[0];
-  assert.match(uploads[0].upload, /name="sample"[\s\S]*cat/);
+  assert.match(uploads[0].upload, /name="photo"; filename="photo.webp"/);
   assert.deepEqual(initial.input, { ticket });
   initial.finish();
   await receive(true);
