@@ -1,7 +1,35 @@
 const styles = [
   {
-    "id": "style_1798584567396",
+    "id": "style_1798707035554",
     "sort": 0,
+    "title": "几何波普艺术海报",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/images-small/style_1798707035554.jpg",
+    "prompt": "以 [参考图 为主题，创作一张具有强烈视觉冲击力的当代几何波普艺术 [海报]。\r\n核心风格： 融合新粗野主义平面设计、极简立体主义几何解构、雕塑化人物设计与复古丝网印刷。\r\n主体造型： 对主体进行极度夸张的几何重构，打破正常人体比例与常规解剖结构。大胆放大、压缩、拉伸和错位关键特征，尤其突出五官、头部及局部轮廓。使用大型不规则三角形、梯形和锐利多边形重新拼接主体，形成强烈的非对称性、雕塑感和视觉张力。不是在正常造型上添加几何阴影，而是彻底重新设计主体结构。\r\n几何与光影： 采用大面积硬边几何色块构建明暗关系，以清晰、直接的色彩边界塑造体积。避免细碎多边形和写实三维建模，强调二维平面切割与立体雕塑的融合。\r\n色彩系统： 高饱和撞色，以珊瑚红、荧光粉、酸性亮黄、冰蓝、蓝灰和深黑为主，局部使用紫色点缀。大面积纯色背景，强烈明暗对比，不使用柔和渐变。\r\n构图排版： 竖版潮流艺术海报，主体占据画面主要区域，采用夸张近景、倾斜构图和大胆局部裁切。背景加入超大号粗重无衬线字体，与主体形成遮挡、穿插和空间层次。\r\n整体气质： 大胆、叛逆、前卫、粗犷、具有独立艺术出版物与当代街头潮流视觉气质。\r\n要求画面干净，严格避免正常人体比例、写实五官、普通卡通造型、常规矢量插画、Low Poly三维模型、柔和渐变、塑料质感、过度碎片化几何、过量噪点、脏乱纹理和复杂背景。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1798621185686",
+    "sort": 1,
+    "title": "港台卡拉OK",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/images-small/style_1798621185686.jpg",
+    "prompt": "把上传照片变成3:2横屏满幅90年代香港粤语金曲卡拉OK模拟电视直抓剧照，四边平直干净，不加电视外框、圆角黑框、厚黑边、台标水印或时间戳。\r\n\t\r\n保留原图人物真实五官、神态、姿势、发型、衣着和互动，不换脸成明星，脸部清秀可辨。不拉宽人物，竖照按90年代MV横屏机位顺原景与光线向左右延展自然虚化实景，人物稳居中上部，底部留出歌词区不挡脸和下巴。\r\n\t\r\n脱离现代手机高清锐化，整帧连同底部字幕走同一路90年代标清模拟电视信号：自然标清柔化、全画极轻细密的水平隔行扫描微纹（细腻克制不显重横条）、高光淡淡老摄像机溢晕、黑位微抬、暗部细密模拟颗粒与高反差处极轻柔边，色调中性自然不泛粉雾、无夸张故障或红青粗彩边，肤色清透、背景层次自然。\r\n\t\r\n按照片光线与氛围二选一配色和字形，扫色与字体一一绑定不混搭：\r\n明亮户外或浅亮环境的甜笑、双人轻松合照，用90年代初柔灰低反差录像带调，歌词用带清晰三角衬线的繁体明体（宋体），已唱字扫亮草绿配清晰纯白描边；\r\n深色衣着背景、室内暖灯、夜景烛光或单人静谧酷感侧脸，用90年代中后期暖光柔焦影碟调，歌词用横竖等粗、饱满圆润的无衬线繁体粗圆黑体（无宋体衬线），已唱字扫深宝蓝配清晰纯白粗描边。\r\n\t\r\n底部放两行饱满大号繁体歌词，上左、下右错落排开，描边紧贴字形清晰不糊晕，仅带极轻标清柔边与隐约扫描纹融进画面。上行前三四字已扫色，紧接一字正中利落竖切一半已变色配白边、一半未唱配黑边，其余未唱字与下句均为亮白字配扎实纯黑描边。按画面情绪昼夜像90年代港乐词人现写两句顺口短词，每行五或六字，绝不超七字，纯正香港繁体，不直报道具、不白天写夜、无简体错字标点和英文。",
+    "useStyleImageAsReference": false
+  },
+  {
+    "id": "style_1798584567396",
+    "sort": 2,
     "title": "羊羊羊贺卡",
     "tags": [
       "新风格"
@@ -15,7 +43,7 @@ const styles = [
   },
   {
     "id": "style_1798441078422",
-    "sort": 1,
+    "sort": 3,
     "title": "北欧复古童话绘本",
     "tags": [
       "新风格"
@@ -29,7 +57,7 @@ const styles = [
   },
   {
     "id": "style_1798252886174",
-    "sort": 2,
+    "sort": 4,
     "title": "超现实波普漫画",
     "tags": [
       "新风格"
@@ -43,7 +71,7 @@ const styles = [
   },
   {
     "id": "style_1798151633836",
-    "sort": 3,
+    "sort": 5,
     "title": "蓝橙涂鸦动漫",
     "tags": [
       "新风格"
@@ -57,7 +85,7 @@ const styles = [
   },
   {
     "id": "style_1798151115151",
-    "sort": 4,
+    "sort": 6,
     "title": "超现实波普夸张漫像",
     "tags": [
       "新风格"
@@ -71,7 +99,7 @@ const styles = [
   },
   {
     "id": "style_1797985250785",
-    "sort": 5,
+    "sort": 7,
     "title": "彩色手绘拍立得",
     "tags": [
       "新风格"
@@ -85,7 +113,7 @@ const styles = [
   },
   {
     "id": "style_1797976437719",
-    "sort": 6,
+    "sort": 8,
     "title": "童话木刻手绘",
     "tags": [
       "新风格"
@@ -99,7 +127,7 @@ const styles = [
   },
   {
     "id": "style_1797833397374",
-    "sort": 7,
+    "sort": 9,
     "title": "塔罗牌面",
     "tags": [
       "新风格"
@@ -113,7 +141,7 @@ const styles = [
   },
   {
     "id": "style_1797832094799",
-    "sort": 8,
+    "sort": 10,
     "title": "圣诞贺卡",
     "tags": [
       "新风格"
@@ -127,7 +155,7 @@ const styles = [
   },
   {
     "id": "style_1797810458649",
-    "sort": 9,
+    "sort": 11,
     "title": "日系手绘Q版",
     "tags": [
       "新风格"
@@ -141,7 +169,7 @@ const styles = [
   },
   {
     "id": "style_1797807721778",
-    "sort": 10,
+    "sort": 12,
     "title": "波普复古漫画风",
     "tags": [
       "新风格"
@@ -155,7 +183,7 @@ const styles = [
   },
   {
     "id": "style_1797806897033",
-    "sort": 11,
+    "sort": 13,
     "title": "旅行冰箱贴",
     "tags": [
       "新风格"
@@ -169,7 +197,7 @@ const styles = [
   },
   {
     "id": "style_1797806831253",
-    "sort": 12,
+    "sort": 14,
     "title": "美式复古单色手绘",
     "tags": [
       "新风格"
@@ -183,7 +211,7 @@ const styles = [
   },
   {
     "id": "style_1797669811080",
-    "sort": 13,
+    "sort": 15,
     "title": "钢笔水彩",
     "tags": [
       "新风格"
@@ -197,7 +225,7 @@ const styles = [
   },
   {
     "id": "style_1797669752598",
-    "sort": 14,
+    "sort": 16,
     "title": "时尚人物插画",
     "tags": [
       "新风格"
@@ -211,7 +239,7 @@ const styles = [
   },
   {
     "id": "style_1797665581226",
-    "sort": 15,
+    "sort": 17,
     "title": "三格复古漫画",
     "tags": [
       "新风格"
@@ -225,7 +253,7 @@ const styles = [
   },
   {
     "id": "style_1797649175272",
-    "sort": 16,
+    "sort": 18,
     "title": "单人全身Q版插画",
     "tags": [
       "新风格"
@@ -239,7 +267,7 @@ const styles = [
   },
   {
     "id": "style_1797599782783",
-    "sort": 17,
+    "sort": 19,
     "title": "日本黑白漫画",
     "tags": [
       "新风格"
@@ -253,7 +281,7 @@ const styles = [
   },
   {
     "id": "style_1797555964113",
-    "sort": 18,
+    "sort": 20,
     "title": "复古旅行广告",
     "tags": [
       "新风格"
@@ -267,7 +295,7 @@ const styles = [
   },
   {
     "id": "style_1797512565675",
-    "sort": 19,
+    "sort": 21,
     "title": "像素编辑风",
     "tags": [
       "新风格"
@@ -281,7 +309,7 @@ const styles = [
   },
   {
     "id": "style_1797499024676",
-    "sort": 20,
+    "sort": 22,
     "title": "长虹玻璃",
     "tags": [
       "新风格"
@@ -295,7 +323,7 @@ const styles = [
   },
   {
     "id": "style_1797465151981",
-    "sort": 21,
+    "sort": 23,
     "title": "椭圆大眼漫画",
     "tags": [
       "新风格"
@@ -309,7 +337,7 @@ const styles = [
   },
   {
     "id": "style_1797415410226",
-    "sort": 22,
+    "sort": 24,
     "title": "复古美食摄影",
     "tags": [
       "新风格"
@@ -323,7 +351,7 @@ const styles = [
   },
   {
     "id": "style_1797326513294",
-    "sort": 23,
+    "sort": 25,
     "title": "抱花宠物",
     "tags": [
       "新风格"
@@ -337,7 +365,7 @@ const styles = [
   },
   {
     "id": "style_1797324428832",
-    "sort": 24,
+    "sort": 26,
     "title": "潦草宠物简笔",
     "tags": [
       "新风格"
@@ -351,7 +379,7 @@ const styles = [
   },
   {
     "id": "style_1797324287470",
-    "sort": 25,
+    "sort": 27,
     "title": "旅行橡胶印章",
     "tags": [
       "新风格"
@@ -365,7 +393,7 @@ const styles = [
   },
   {
     "id": "style_1797300539772",
-    "sort": 26,
+    "sort": 28,
     "title": "拍立得",
     "tags": [
       "新风格"
@@ -379,7 +407,7 @@ const styles = [
   },
   {
     "id": "style_1797290092441",
-    "sort": 27,
+    "sort": 29,
     "title": "春日逆光",
     "tags": [
       "新风格"
@@ -393,7 +421,7 @@ const styles = [
   },
   {
     "id": "style_1797289958078",
-    "sort": 28,
+    "sort": 30,
     "title": "韦斯安德森",
     "tags": [
       "新风格"
@@ -407,7 +435,7 @@ const styles = [
   },
   {
     "id": "style_1797287816802",
-    "sort": 29,
+    "sort": 31,
     "title": "温润胶片",
     "tags": [
       "新风格"
@@ -421,7 +449,7 @@ const styles = [
   },
   {
     "id": "style_1797287038760",
-    "sort": 30,
+    "sort": 32,
     "title": "王家卫电影",
     "tags": [
       "新风格"
@@ -435,7 +463,7 @@ const styles = [
   },
   {
     "id": "style_1797218039297",
-    "sort": 31,
+    "sort": 33,
     "title": "复古演出海报",
     "tags": [
       "新风格"
@@ -449,7 +477,7 @@ const styles = [
   },
   {
     "id": "style_1797217371620",
-    "sort": 32,
+    "sort": 34,
     "title": "卡牌牌面",
     "tags": [
       "新风格"
@@ -463,7 +491,7 @@ const styles = [
   },
   {
     "id": "style_1797207549438",
-    "sort": 33,
+    "sort": 35,
     "title": "皮影戏",
     "tags": [
       "新风格"
@@ -477,7 +505,7 @@ const styles = [
   },
   {
     "id": "style_1797026097139",
-    "sort": 34,
+    "sort": 36,
     "title": "宠物圣诞写真",
     "tags": [
       "新风格"
@@ -491,7 +519,7 @@ const styles = [
   },
   {
     "id": "style_1797025917132",
-    "sort": 35,
+    "sort": 37,
     "title": "拍立得圣诞树",
     "tags": [
       "新风格"
@@ -505,7 +533,7 @@ const styles = [
   },
   {
     "id": "style_1796911935502",
-    "sort": 36,
+    "sort": 38,
     "title": "手绘编辑插画",
     "tags": [
       "新风格"
@@ -519,7 +547,7 @@ const styles = [
   },
   {
     "id": "style_1796898670610",
-    "sort": 37,
+    "sort": 39,
     "title": "轻版黄字插画",
     "tags": [
       "新风格"
@@ -533,7 +561,7 @@ const styles = [
   },
   {
     "id": "style_1796895875367",
-    "sort": 38,
+    "sort": 40,
     "title": "手绘拍立得",
     "tags": [
       "新风格"
@@ -547,7 +575,7 @@ const styles = [
   },
   {
     "id": "style_1796854969548",
-    "sort": 39,
+    "sort": 41,
     "title": "旅行蒙太奇",
     "tags": [
       "新风格"
@@ -561,7 +589,7 @@ const styles = [
   },
   {
     "id": "style_1796802503548",
-    "sort": 40,
+    "sort": 42,
     "title": "手绘草稿人像",
     "tags": [
       "新风格"
@@ -575,7 +603,7 @@ const styles = [
   },
   {
     "id": "style_1796771819538",
-    "sort": 41,
+    "sort": 43,
     "title": "立体纸雕",
     "tags": [
       "新风格"
@@ -589,7 +617,7 @@ const styles = [
   },
   {
     "id": "style_1796770306389",
-    "sort": 42,
+    "sort": 44,
     "title": "米罗草稿",
     "tags": [
       "新风格"
@@ -603,7 +631,7 @@ const styles = [
   },
   {
     "id": "style_1796708596866",
-    "sort": 43,
+    "sort": 45,
     "title": "荒诞可爱比例",
     "tags": [
       "新风格"
@@ -617,7 +645,7 @@ const styles = [
   },
   {
     "id": "style_1796695118801",
-    "sort": 44,
+    "sort": 46,
     "title": "街头疯狂速写",
     "tags": [
       "新风格"
@@ -631,7 +659,7 @@ const styles = [
   },
   {
     "id": "style_1796684787473",
-    "sort": 45,
+    "sort": 47,
     "title": "独立小志插画",
     "tags": [
       "新风格"
@@ -645,7 +673,7 @@ const styles = [
   },
   {
     "id": "style_1796428046663",
-    "sort": 46,
+    "sort": 48,
     "title": "GTA6",
     "tags": [
       "新风格"
@@ -659,7 +687,7 @@ const styles = [
   },
   {
     "id": "style_1796388266444",
-    "sort": 47,
+    "sort": 49,
     "title": "黏土玩偶",
     "tags": [
       "新风格"
@@ -673,7 +701,7 @@ const styles = [
   },
   {
     "id": "style_1796374738399",
-    "sort": 48,
+    "sort": 50,
     "title": "复古手绘漫画报",
     "tags": [
       "新风格"
@@ -687,7 +715,7 @@ const styles = [
   },
   {
     "id": "style_1796368933891",
-    "sort": 49,
+    "sort": 51,
     "title": "朴拙怪趣漫画",
     "tags": [
       "新风格"
@@ -701,7 +729,7 @@ const styles = [
   },
   {
     "id": "style_1796340664561",
-    "sort": 50,
+    "sort": 52,
     "title": "国风水墨",
     "tags": [
       "新风格"
@@ -715,7 +743,7 @@ const styles = [
   },
   {
     "id": "style_1796340644227",
-    "sort": 51,
+    "sort": 53,
     "title": "童话版画",
     "tags": [
       "新风格"
@@ -729,7 +757,7 @@ const styles = [
   },
   {
     "id": "style_1796258462449",
-    "sort": 52,
+    "sort": 54,
     "title": "宠物手账剪贴画",
     "tags": [
       "新风格"
@@ -743,7 +771,7 @@ const styles = [
   },
   {
     "id": "style_1796258439108",
-    "sort": 53,
+    "sort": 55,
     "title": "发财麻将",
     "tags": [
       "新风格"
@@ -757,7 +785,7 @@ const styles = [
   },
   {
     "id": "style_1796258352904",
-    "sort": 54,
+    "sort": 56,
     "title": "90年代生日留念",
     "tags": [
       "新风格"
@@ -771,7 +799,7 @@ const styles = [
   },
   {
     "id": "style_1796256212414",
-    "sort": 55,
+    "sort": 57,
     "title": "九宫格拆解",
     "tags": [
       "新风格"
@@ -785,7 +813,7 @@ const styles = [
   },
   {
     "id": "style_1796251085231",
-    "sort": 56,
+    "sort": 58,
     "title": "三色丝网印刷",
     "tags": [
       "新风格"
@@ -799,7 +827,7 @@ const styles = [
   },
   {
     "id": "style_1796221932084",
-    "sort": 57,
+    "sort": 59,
     "title": "异形卡片",
     "tags": [
       "新风格"
@@ -813,7 +841,7 @@ const styles = [
   },
   {
     "id": "style_1796221812196",
-    "sort": 58,
+    "sort": 60,
     "title": "九宫格插画",
     "tags": [
       "新风格"
@@ -827,7 +855,7 @@ const styles = [
   },
   {
     "id": "style_1796195724310",
-    "sort": 59,
+    "sort": 61,
     "title": "黏土动画",
     "tags": [
       "新风格"
@@ -841,7 +869,7 @@ const styles = [
   },
   {
     "id": "style_1796179941740",
-    "sort": 60,
+    "sort": 62,
     "title": "复古卡通贴纸海报",
     "tags": [
       "新风格"
@@ -855,7 +883,7 @@ const styles = [
   },
   {
     "id": "style_1796123349522",
-    "sort": 61,
+    "sort": 63,
     "title": "布标风",
     "tags": [
       "新风格"
@@ -869,7 +897,7 @@ const styles = [
   },
   {
     "id": "style_1796123332661",
-    "sort": 62,
+    "sort": 64,
     "title": "乐高风",
     "tags": [
       "新风格"
@@ -883,7 +911,7 @@ const styles = [
   },
   {
     "id": "style_1795778761202",
-    "sort": 63,
+    "sort": 65,
     "title": "准点下班",
     "tags": [
       "新风格"
@@ -897,7 +925,7 @@ const styles = [
   },
   {
     "id": "style_1795778597394",
-    "sort": 64,
+    "sort": 66,
     "title": "睡个好觉",
     "tags": [
       "新风格"
@@ -911,7 +939,7 @@ const styles = [
   },
   {
     "id": "style_1795778571652",
-    "sort": 65,
+    "sort": 67,
     "title": "想疯就疯",
     "tags": [
       "新风格"
@@ -925,7 +953,7 @@ const styles = [
   },
   {
     "id": "style_1795778394986",
-    "sort": 66,
+    "sort": 68,
     "title": "不许秃顶",
     "tags": [
       "新风格"
@@ -939,7 +967,7 @@ const styles = [
   },
   {
     "id": "style_1795778355530",
-    "sort": 67,
+    "sort": 69,
     "title": "记得开心",
     "tags": [
       "新风格"
@@ -953,7 +981,7 @@ const styles = [
   },
   {
     "id": "style_1795778206345",
-    "sort": 68,
+    "sort": 70,
     "title": "搞钱上瘾",
     "tags": [
       "新风格"
@@ -967,7 +995,7 @@ const styles = [
   },
   {
     "id": "style_1795777981017",
-    "sort": 69,
+    "sort": 71,
     "title": "大便通畅",
     "tags": [
       "新风格"
@@ -981,7 +1009,7 @@ const styles = [
   },
   {
     "id": "style_1795769887648",
-    "sort": 70,
+    "sort": 72,
     "title": "萌宠迎春大吉",
     "tags": [
       "新风格"
@@ -995,7 +1023,7 @@ const styles = [
   },
   {
     "id": "style_1795744784614",
-    "sort": 71,
+    "sort": 73,
     "title": "高饱和撞色平涂",
     "tags": [
       "新风格"
@@ -1009,7 +1037,7 @@ const styles = [
   },
   {
     "id": "style_1795646038950",
-    "sort": 72,
+    "sort": 74,
     "title": "姜饼人",
     "tags": [
       "新风格"
@@ -1023,7 +1051,7 @@ const styles = [
   },
   {
     "id": "style_1795599222324",
-    "sort": 73,
+    "sort": 75,
     "title": "韩式平面插图",
     "tags": [
       "新风格"
@@ -1037,7 +1065,7 @@ const styles = [
   },
   {
     "id": "style_1795582759490",
-    "sort": 74,
+    "sort": 76,
     "title": "粗墨线稚拙",
     "tags": [
       "新风格"
@@ -1051,7 +1079,7 @@ const styles = [
   },
   {
     "id": "style_1795488430080",
-    "sort": 75,
+    "sort": 77,
     "title": "安静幽默感",
     "tags": [
       "新风格"
@@ -1065,7 +1093,7 @@ const styles = [
   },
   {
     "id": "style_1795487231382",
-    "sort": 76,
+    "sort": 78,
     "title": "稚拙手绘贴纸",
     "tags": [
       "新风格"
@@ -1079,7 +1107,7 @@ const styles = [
   },
   {
     "id": "style_1795408060064",
-    "sort": 77,
+    "sort": 79,
     "title": "GTA 风格",
     "tags": [
       "新风格"
@@ -1093,7 +1121,7 @@ const styles = [
   },
   {
     "id": "style_1795396161466",
-    "sort": 78,
+    "sort": 80,
     "title": "萌宠星空油画",
     "tags": [
       "新风格"
@@ -1107,7 +1135,7 @@ const styles = [
   },
   {
     "id": "style_1795396045082",
-    "sort": 79,
+    "sort": 81,
     "title": "宠物军装油画",
     "tags": [
       "新风格"
@@ -1121,7 +1149,7 @@ const styles = [
   },
   {
     "id": "style_1795395328503",
-    "sort": 80,
+    "sort": 82,
     "title": "冰箱门卫",
     "tags": [
       "新风格"
@@ -1135,7 +1163,7 @@ const styles = [
   },
   {
     "id": "style_1795395308117",
-    "sort": 81,
+    "sort": 83,
     "title": "圣诞复古宠物海报",
     "tags": [
       "新风格"
@@ -1149,7 +1177,7 @@ const styles = [
   },
   {
     "id": "style_1795393916932",
-    "sort": 82,
+    "sort": 84,
     "title": "萌宠复古画框",
     "tags": [
       "新风格"
@@ -1163,7 +1191,7 @@ const styles = [
   },
   {
     "id": "style_1795393544688",
-    "sort": 83,
+    "sort": 85,
     "title": "萌宠发财",
     "tags": [
       "新风格"
@@ -1177,7 +1205,7 @@ const styles = [
   },
   {
     "id": "style_1795393360396",
-    "sort": 84,
+    "sort": 86,
     "title": "萌宠多格海报",
     "tags": [
       "新风格"
@@ -1191,7 +1219,7 @@ const styles = [
   },
   {
     "id": "style_1795393258677",
-    "sort": 85,
+    "sort": 87,
     "title": "巴宝莉萌宠",
     "tags": [
       "新风格"
@@ -1205,7 +1233,7 @@ const styles = [
   },
   {
     "id": "style_1795392330154",
-    "sort": 86,
+    "sort": 88,
     "title": "美式复古宠物",
     "tags": [
       "新风格"
@@ -1219,7 +1247,7 @@ const styles = [
   },
   {
     "id": "style_1795391803007",
-    "sort": 87,
+    "sort": 89,
     "title": "萌宠生日派对",
     "tags": [
       "新风格"
@@ -1233,7 +1261,7 @@ const styles = [
   },
   {
     "id": "style_1795391290247",
-    "sort": 88,
+    "sort": 90,
     "title": "萌宠汽水广告",
     "tags": [
       "新风格"
@@ -1247,7 +1275,7 @@ const styles = [
   },
   {
     "id": "style_1795050052549",
-    "sort": 89,
+    "sort": 91,
     "title": "美食摄影",
     "tags": [
       "新风格"
@@ -1261,7 +1289,7 @@ const styles = [
   },
   {
     "id": "style_1794997814023",
-    "sort": 90,
+    "sort": 92,
     "title": "1940复古动画",
     "tags": [
       "新风格"
@@ -1275,7 +1303,7 @@ const styles = [
   },
   {
     "id": "style_1794997603740",
-    "sort": 91,
+    "sort": 93,
     "title": "复古剪纸画报",
     "tags": [
       "新风格"
@@ -1289,7 +1317,7 @@ const styles = [
   },
   {
     "id": "style_1794876189754",
-    "sort": 92,
+    "sort": 94,
     "title": "物品互动",
     "tags": [
       "新风格"
@@ -1303,7 +1331,7 @@ const styles = [
   },
   {
     "id": "style_1794808188383",
-    "sort": 93,
+    "sort": 95,
     "title": "像素游戏截图",
     "tags": [
       "新风格"
@@ -1317,7 +1345,7 @@ const styles = [
   },
   {
     "id": "style_1794807891185",
-    "sort": 94,
+    "sort": 96,
     "title": "手绘logo",
     "tags": [
       "新风格"
@@ -1331,7 +1359,7 @@ const styles = [
   },
   {
     "id": "style_1794795564512",
-    "sort": 95,
+    "sort": 97,
     "title": "软萌扁平卡通",
     "tags": [
       "新风格"
@@ -1345,7 +1373,7 @@ const styles = [
   },
   {
     "id": "style_1794750240637",
-    "sort": 96,
+    "sort": 98,
     "title": "今天也在硬撑",
     "tags": [
       "新风格"
@@ -1359,7 +1387,7 @@ const styles = [
   },
   {
     "id": "style_1794750204179",
-    "sort": 97,
+    "sort": 99,
     "title": "粉色粗粝油画",
     "tags": [
       "新风格"
@@ -1373,7 +1401,7 @@ const styles = [
   },
   {
     "id": "style_1794735679624",
-    "sort": 98,
+    "sort": 100,
     "title": "大头皮克斯",
     "tags": [
       "新风格"
@@ -1387,7 +1415,7 @@ const styles = [
   },
   {
     "id": "style_1794662593055",
-    "sort": 99,
+    "sort": 101,
     "title": "扁平几何人像",
     "tags": [
       "新风格"
@@ -1401,7 +1429,7 @@ const styles = [
   },
   {
     "id": "style_1794609860725",
-    "sort": 100,
+    "sort": 102,
     "title": "我爱上班",
     "tags": [
       "新风格"
@@ -1415,7 +1443,7 @@ const styles = [
   },
   {
     "id": "style_1794608570860",
-    "sort": 101,
+    "sort": 103,
     "title": "班味过浓",
     "tags": [
       "新风格"
@@ -1429,7 +1457,7 @@ const styles = [
   },
   {
     "id": "style_1794199374422",
-    "sort": 102,
+    "sort": 104,
     "title": "波普雕版肖像",
     "tags": [
       "新风格"
@@ -1443,7 +1471,7 @@ const styles = [
   },
   {
     "id": "style_1794198341987",
-    "sort": 103,
+    "sort": 105,
     "title": "粗头毡尖涂鸦",
     "tags": [
       "新风格"
@@ -1457,7 +1485,7 @@ const styles = [
   },
   {
     "id": "style_1794197579760",
-    "sort": 104,
+    "sort": 106,
     "title": "互动小人",
     "tags": [
       "新风格"
@@ -1471,7 +1499,7 @@ const styles = [
   },
   {
     "id": "style_1794179521042",
-    "sort": 105,
+    "sort": 107,
     "title": "文字填充",
     "tags": [
       "新风格"
@@ -1485,7 +1513,7 @@ const styles = [
   },
   {
     "id": "style_1792236245515",
-    "sort": 106,
+    "sort": 108,
     "title": "野笔稚像",
     "tags": [
       "新风格"
@@ -1499,7 +1527,7 @@ const styles = [
   },
   {
     "id": "style_1789199793219",
-    "sort": 107,
+    "sort": 109,
     "title": "粗线手绘海报",
     "tags": [
       "新风格"
@@ -1513,7 +1541,7 @@ const styles = [
   },
   {
     "id": "style_1794147995502",
-    "sort": 108,
+    "sort": 110,
     "title": "怪萌角色周边",
     "tags": [
       "新风格"
@@ -1527,7 +1555,7 @@ const styles = [
   },
   {
     "id": "style_1794003234579",
-    "sort": 109,
+    "sort": 111,
     "title": "日式插画",
     "tags": [
       "新风格"
@@ -1541,7 +1569,7 @@ const styles = [
   },
   {
     "id": "style_1793196649817",
-    "sort": 110,
+    "sort": 112,
     "title": "可爱放大器",
     "tags": [
       "新风格"
@@ -1555,7 +1583,7 @@ const styles = [
   },
   {
     "id": "style_1790816981609",
-    "sort": 111,
+    "sort": 113,
     "title": "极简手绘涂鸦",
     "tags": [
       "新风格"
@@ -1569,7 +1597,7 @@ const styles = [
   },
   {
     "id": "style_1790655877531",
-    "sort": 112,
+    "sort": 114,
     "title": "涂鸦邮票",
     "tags": [
       "新风格"
@@ -1583,7 +1611,7 @@ const styles = [
   },
   {
     "id": "style_1789873499680",
-    "sort": 113,
+    "sort": 115,
     "title": "蜡笔手绘",
     "tags": [
       "新风格"
@@ -1597,7 +1625,7 @@ const styles = [
   },
   {
     "id": "style_1789710364334",
-    "sort": 114,
+    "sort": 116,
     "title": "美式另类卡通",
     "tags": [
       "新风格"
@@ -1611,7 +1639,7 @@ const styles = [
   },
   {
     "id": "style_1789519244942",
-    "sort": 115,
+    "sort": 117,
     "title": "丙烯颜料绘画",
     "tags": [
       "新风格"
@@ -1625,7 +1653,7 @@ const styles = [
   },
   {
     "id": "style_1789515189531",
-    "sort": 116,
+    "sort": 118,
     "title": "MarkerDrawing",
     "tags": [
       "新风格"
@@ -1639,7 +1667,7 @@ const styles = [
   },
   {
     "id": "style_1789467191896",
-    "sort": 117,
+    "sort": 119,
     "title": "木刻版画",
     "tags": [
       "新风格"
@@ -1653,7 +1681,7 @@ const styles = [
   },
   {
     "id": "style_1789301912565",
-    "sort": 118,
+    "sort": 120,
     "title": "纸艺拼贴",
     "tags": [
       "新风格"
@@ -1667,7 +1695,7 @@ const styles = [
   },
   {
     "id": "style_1789199477317",
-    "sort": 119,
+    "sort": 121,
     "title": "波普童趣手绘",
     "tags": [
       "新风格"
@@ -1681,7 +1709,7 @@ const styles = [
   },
   {
     "id": "style_1789199295296",
-    "sort": 120,
+    "sort": 122,
     "title": "几何涂鸦色块",
     "tags": [
       "新风格"
@@ -1695,7 +1723,7 @@ const styles = [
   },
   {
     "id": "style_1789199068282",
-    "sort": 121,
+    "sort": 123,
     "title": "梦幻柔焦色绘",
     "tags": [
       "新风格"
@@ -1709,7 +1737,7 @@ const styles = [
   },
   {
     "id": "style_1789199042150",
-    "sort": 122,
+    "sort": 124,
     "title": "稚拙纸感手绘",
     "tags": [
       "新风格"
@@ -1723,7 +1751,7 @@ const styles = [
   },
   {
     "id": "style_1789199019077",
-    "sort": 123,
+    "sort": 125,
     "title": "虹彩颗粒渐变",
     "tags": [
       "新风格"
@@ -1737,7 +1765,7 @@ const styles = [
   },
   {
     "id": "style_1789197188593",
-    "sort": 124,
+    "sort": 126,
     "title": "概念艺术形象",
     "tags": [
       "新风格"
@@ -1751,7 +1779,7 @@ const styles = [
   },
   {
     "id": "style_1789196270963",
-    "sort": 125,
+    "sort": 127,
     "title": "粗网点画报",
     "tags": [
       "新风格"
@@ -1765,7 +1793,7 @@ const styles = [
   },
   {
     "id": "style_1789196110185",
-    "sort": 126,
+    "sort": 128,
     "title": "街头鱼眼杂志",
     "tags": [
       "新风格"
@@ -1779,7 +1807,7 @@ const styles = [
   },
   {
     "id": "style_1789161325221",
-    "sort": 127,
+    "sort": 129,
     "title": "大色块拼接",
     "tags": [
       "新风格"
@@ -1793,7 +1821,7 @@ const styles = [
   },
   {
     "id": "style_1789087348320",
-    "sort": 128,
+    "sort": 130,
     "title": "综合媒材绘本",
     "tags": [
       "新风格"
@@ -1807,7 +1835,7 @@ const styles = [
   },
   {
     "id": "style_1789006699628",
-    "sort": 129,
+    "sort": 131,
     "title": "浓色马克笔人物",
     "tags": [
       "新风格"
@@ -1821,7 +1849,7 @@ const styles = [
   },
   {
     "id": "style_1788566779746",
-    "sort": 130,
+    "sort": 132,
     "title": "模块化解构",
     "tags": [
       "新风格"
@@ -1835,7 +1863,7 @@ const styles = [
   },
   {
     "id": "style_1788428205127",
-    "sort": 131,
+    "sort": 133,
     "title": "温暖家居杂志",
     "tags": [
       "新风格"
@@ -1849,7 +1877,7 @@ const styles = [
   },
   {
     "id": "style_1788300635752",
-    "sort": 132,
+    "sort": 134,
     "title": "极简美食日志",
     "tags": [
       "新风格"
@@ -1863,7 +1891,7 @@ const styles = [
   },
   {
     "id": "style_1788300545761",
-    "sort": 133,
+    "sort": 135,
     "title": "Q版人物旅行",
     "tags": [
       "新风格"
@@ -1877,7 +1905,7 @@ const styles = [
   },
   {
     "id": "style_1788297952205",
-    "sort": 134,
+    "sort": 136,
     "title": "笨拙蜡笔肖像",
     "tags": [
       "新风格"
@@ -1891,7 +1919,7 @@ const styles = [
   },
   {
     "id": "style_1788244864266",
-    "sort": 135,
+    "sort": 137,
     "title": "多巴胺海报",
     "tags": [
       "新风格"
@@ -1905,7 +1933,7 @@ const styles = [
   },
   {
     "id": "style_1788173847558",
-    "sort": 136,
+    "sort": 138,
     "title": "幽默手绘角色",
     "tags": [
       "新风格"
@@ -1919,7 +1947,7 @@ const styles = [
   },
   {
     "id": "style_1788159987359",
-    "sort": 137,
+    "sort": 139,
     "title": "扁平矢量插画",
     "tags": [
       "新风格"
@@ -1933,7 +1961,7 @@ const styles = [
   },
   {
     "id": "style_1788159857956",
-    "sort": 138,
+    "sort": 140,
     "title": "地标小像",
     "tags": [
       "新风格"
@@ -1947,7 +1975,7 @@ const styles = [
   },
   {
     "id": "style_1788159825487",
-    "sort": 139,
+    "sort": 141,
     "title": "浓彩旅行静物",
     "tags": [
       "新风格"
@@ -1961,7 +1989,7 @@ const styles = [
   },
   {
     "id": "style_1788139496099",
-    "sort": 140,
+    "sort": 142,
     "title": "小人工程队",
     "tags": [
       "新风格"
@@ -1975,7 +2003,7 @@ const styles = [
   },
   {
     "id": "style_1788139429617",
-    "sort": 141,
+    "sort": 143,
     "title": "怀旧社论书页",
     "tags": [
       "新风格"
@@ -1989,7 +2017,7 @@ const styles = [
   },
   {
     "id": "style_1788130268553",
-    "sort": 142,
+    "sort": 144,
     "title": "纪念图章",
     "tags": [
       "新风格"
@@ -2003,7 +2031,7 @@ const styles = [
   },
   {
     "id": "style_1788048879702",
-    "sort": 143,
+    "sort": 145,
     "title": "手绘线稿",
     "tags": [
       "新风格"
@@ -2017,7 +2045,7 @@ const styles = [
   },
   {
     "id": "style_1788047609460",
-    "sort": 144,
+    "sort": 146,
     "title": "复古水彩插画",
     "tags": [
       "新风格"
@@ -2031,7 +2059,7 @@ const styles = [
   },
   {
     "id": "style_1788046827108",
-    "sort": 145,
+    "sort": 147,
     "title": "复古旅行日志",
     "tags": [
       "新风格"
@@ -2045,7 +2073,7 @@ const styles = [
   },
   {
     "id": "style_1787989174659",
-    "sort": 146,
+    "sort": 148,
     "title": "橡皮章",
     "tags": [
       "新风格"
@@ -2059,7 +2087,7 @@ const styles = [
   },
   {
     "id": "style_1787988492557",
-    "sort": 147,
+    "sort": 149,
     "title": "圆珠笔手绘",
     "tags": [
       "新风格"
@@ -2073,7 +2101,7 @@ const styles = [
   },
   {
     "id": "style_1787983435342",
-    "sort": 148,
+    "sort": 150,
     "title": "极简手绘插画",
     "tags": [
       "新风格"
@@ -2087,7 +2115,7 @@ const styles = [
   },
   {
     "id": "style_1787812345792",
-    "sort": 149,
+    "sort": 151,
     "title": "黑白粗粝剪影",
     "tags": [
       "黑白粗粝剪影"
@@ -2101,7 +2129,7 @@ const styles = [
   },
   {
     "id": "style_1787792933671",
-    "sort": 150,
+    "sort": 152,
     "title": "哑光水粉干刷",
     "tags": [
       "哑光水粉干刷"
@@ -2115,7 +2143,7 @@ const styles = [
   },
   {
     "id": "style_1787792827295",
-    "sort": 151,
+    "sort": 153,
     "title": "窄幅多风格拼接",
     "tags": [
       "窄幅多风格拼接"
@@ -2129,7 +2157,7 @@ const styles = [
   },
   {
     "id": "style_1787792736866",
-    "sort": 152,
+    "sort": 154,
     "title": "马克笔涂鸦",
     "tags": [
       "马克笔涂鸦"
@@ -2143,7 +2171,7 @@ const styles = [
   },
   {
     "id": "style_1787792573551",
-    "sort": 153,
+    "sort": 155,
     "title": "笨拙韩式插图",
     "tags": [
       "笨拙韩式插图"
@@ -2157,7 +2185,7 @@ const styles = [
   },
   {
     "id": "style_1787704435056",
-    "sort": 154,
+    "sort": 156,
     "title": "极简连续线条插画",
     "tags": [
       "极简连续线条插画"
@@ -2171,7 +2199,7 @@ const styles = [
   },
   {
     "id": "style_1787704435057",
-    "sort": 155,
+    "sort": 157,
     "title": "复古网版明信片插画",
     "tags": [
       "复古网版明信片插画"
@@ -2185,7 +2213,7 @@ const styles = [
   },
   {
     "id": "style_1787704435058",
-    "sort": 156,
+    "sort": 158,
     "title": "平涂绘本插画",
     "tags": [
       "平涂绘本插画"
@@ -2199,7 +2227,7 @@ const styles = [
   },
   {
     "id": "style_1787704435059",
-    "sort": 157,
+    "sort": 159,
     "title": "几何结构插画",
     "tags": [
       "几何结构插画"
@@ -2213,7 +2241,7 @@ const styles = [
   },
   {
     "id": "style_1787704435060",
-    "sort": 158,
+    "sort": 160,
     "title": "手工折纸插画",
     "tags": [
       "手工折纸插画"
@@ -2227,7 +2255,7 @@ const styles = [
   },
   {
     "id": "style_1787704435061",
-    "sort": 159,
+    "sort": 161,
     "title": "粗炭笔黑白插画",
     "tags": [
       "粗炭笔黑白插画"
@@ -2241,7 +2269,7 @@ const styles = [
   },
   {
     "id": "style_1787704435062",
-    "sort": 160,
+    "sort": 162,
     "title": "包豪斯式构成插画",
     "tags": [
       "包豪斯式构成插画"
@@ -2255,7 +2283,7 @@ const styles = [
   },
   {
     "id": "style_1787624470702",
-    "sort": 161,
+    "sort": 163,
     "title": "复古手绘卡片",
     "tags": [
       "复古手绘卡片"
@@ -2269,7 +2297,7 @@ const styles = [
   },
   {
     "id": "style_1787363189673",
-    "sort": 162,
+    "sort": 164,
     "title": "幽默平涂漫画",
     "tags": [
       "平涂漫画"
@@ -2283,7 +2311,7 @@ const styles = [
   },
   {
     "id": "style_1787363044547",
-    "sort": 163,
+    "sort": 165,
     "title": "极简线条手绘",
     "tags": [
       "极简手绘"
@@ -2297,7 +2325,7 @@ const styles = [
   },
   {
     "id": "style_1787099639945",
-    "sort": 164,
+    "sort": 166,
     "title": "拙趣手绘插画",
     "tags": [
       "拙趣手绘插画"
@@ -2311,7 +2339,7 @@ const styles = [
   },
   {
     "id": "style_1787099549305",
-    "sort": 165,
+    "sort": 167,
     "title": "水彩手账速写",
     "tags": [
       "水彩手账速写"
@@ -2325,7 +2353,7 @@ const styles = [
   },
   {
     "id": "style_1787099488061",
-    "sort": 166,
+    "sort": 168,
     "title": "治愈水彩插画",
     "tags": [
       "治愈水彩插画"
@@ -2339,7 +2367,7 @@ const styles = [
   },
   {
     "id": "style_1787099440256",
-    "sort": 167,
+    "sort": 169,
     "title": "几何拼贴插画",
     "tags": [
       "几何拼贴插画"
@@ -2353,7 +2381,7 @@ const styles = [
   },
   {
     "id": "style_1787099325786",
-    "sort": 168,
+    "sort": 170,
     "title": "抽象几何插画",
     "tags": [
       "扁平矢量插画"
@@ -2367,7 +2395,7 @@ const styles = [
   },
   {
     "id": "style_1787045953024",
-    "sort": 169,
+    "sort": 171,
     "title": "牛来",
     "tags": [
       "牛来"
@@ -2381,7 +2409,7 @@ const styles = [
   },
   {
     "id": "style_1786945817977",
-    "sort": 170,
+    "sort": 172,
     "title": "百日冰箱贴",
     "tags": [
       "冰箱贴"
@@ -2395,7 +2423,7 @@ const styles = [
   },
   {
     "id": "style_1786945773680",
-    "sort": 171,
+    "sort": 173,
     "title": "满月冰箱贴",
     "tags": [
       "冰箱贴"
@@ -2409,7 +2437,7 @@ const styles = [
   },
   {
     "id": "style_1786945061992",
-    "sort": 172,
+    "sort": 174,
     "title": "周岁冰箱贴",
     "tags": [
       "冰箱贴"
@@ -2423,7 +2451,7 @@ const styles = [
   },
   {
     "id": "style_1786942603080",
-    "sort": 173,
+    "sort": 175,
     "title": "手账贴纸",
     "tags": [
       "手账贴纸"
@@ -2437,7 +2465,7 @@ const styles = [
   },
   {
     "id": "style_1786669378144",
-    "sort": 174,
+    "sort": 176,
     "title": "丝绒平涂肖像",
     "tags": [
       "丝绒平涂肖像"
@@ -2451,7 +2479,7 @@ const styles = [
   },
   {
     "id": "style_1785907876216",
-    "sort": 175,
+    "sort": 177,
     "title": "鱼眼潮流合影",
     "tags": [
       "鱼眼潮流合影"
@@ -2465,7 +2493,7 @@ const styles = [
   },
   {
     "id": "style_1785907695667",
-    "sort": 176,
+    "sort": 178,
     "title": "复古线稿插画",
     "tags": [
       "复古线稿插画"
@@ -2479,7 +2507,7 @@ const styles = [
   },
   {
     "id": "style_1785810130926",
-    "sort": 177,
+    "sort": 179,
     "title": "萌趣漫画",
     "tags": [
       "萌趣漫画"
@@ -2493,7 +2521,7 @@ const styles = [
   },
   {
     "id": "style_1785459846052",
-    "sort": 178,
+    "sort": 180,
     "title": "花环印象肖像",
     "tags": [
       "花环印象肖像"
@@ -2507,7 +2535,7 @@ const styles = [
   },
   {
     "id": "style_1785459681113",
-    "sort": 179,
+    "sort": 181,
     "title": "来杯饮料",
     "tags": [
       "来杯饮料"
@@ -2521,7 +2549,7 @@ const styles = [
   },
   {
     "id": "style_1785459610238",
-    "sort": 180,
+    "sort": 182,
     "title": "飞天小萌宠",
     "tags": [
       "飞天小萌宠"
@@ -2535,7 +2563,7 @@ const styles = [
   },
   {
     "id": "style_1785459548348",
-    "sort": 181,
+    "sort": 183,
     "title": "美式证件照",
     "tags": [
       "美式证件照"
@@ -2549,7 +2577,7 @@ const styles = [
   },
   {
     "id": "style_1785372196300",
-    "sort": 182,
+    "sort": 184,
     "title": "波普红底插画",
     "tags": [
       "波普风"
@@ -2563,7 +2591,7 @@ const styles = [
   },
   {
     "id": "style_1784795803139",
-    "sort": 183,
+    "sort": 185,
     "title": "毕加索极简肖像",
     "tags": [
       "毕加索"
@@ -2577,7 +2605,7 @@ const styles = [
   },
   {
     "id": "style_1782608242639",
-    "sort": 184,
+    "sort": 186,
     "title": "童趣剪纸插画",
     "tags": [
       "平面，剪纸，插画"
@@ -2591,7 +2619,7 @@ const styles = [
   },
   {
     "id": "style_1779323084946",
-    "sort": 185,
+    "sort": 187,
     "title": "珍珠耳环宠物",
     "tags": [
       "艺术"
@@ -2605,7 +2633,7 @@ const styles = [
   },
   {
     "id": "style_1779179958695",
-    "sort": 186,
+    "sort": 188,
     "title": "装饰民间插画",
     "tags": [
       "方形，平面插画"
@@ -2619,7 +2647,7 @@ const styles = [
   },
   {
     "id": "style_1782538556729",
-    "sort": 187,
+    "sort": 189,
     "title": "真实场景卡通拼贴",
     "tags": [
       "混搭插画风"
@@ -2633,7 +2661,7 @@ const styles = [
   },
   {
     "id": "style_1782657237052",
-    "sort": 188,
+    "sort": 190,
     "title": "绿线手绘涂鸦",
     "tags": [
       "涂鸦，插画"
@@ -2647,7 +2675,7 @@ const styles = [
   },
   {
     "id": "style_1785406579480",
-    "sort": 189,
+    "sort": 191,
     "title": "肌理风格插画",
     "tags": [
       "插画"
@@ -2661,7 +2689,7 @@ const styles = [
   },
   {
     "id": "style_1779180012171",
-    "sort": 190,
+    "sort": 192,
     "title": "奶油粗笔Q版",
     "tags": [
       "方形，可爱手绘"
@@ -2675,7 +2703,7 @@ const styles = [
   },
   {
     "id": "pencil",
-    "sort": 191,
+    "sort": 193,
     "title": "草稿涂鸦速写",
     "tags": [
       "涂鸦，速写，儿童，插画，宠物"
@@ -2689,7 +2717,7 @@ const styles = [
   },
   {
     "id": "style_1782658440886",
-    "sort": 192,
+    "sort": 194,
     "title": "拙朴丝印手绘",
     "tags": [
       "手绘速写"
@@ -2703,7 +2731,7 @@ const styles = [
   },
   {
     "id": "style_1782952965796",
-    "sort": 193,
+    "sort": 195,
     "title": "极简灵魂线条",
     "tags": [
       "极简宠物"
@@ -2717,7 +2745,7 @@ const styles = [
   },
   {
     "id": "style_1784009080663",
-    "sort": 194,
+    "sort": 196,
     "title": "Riso孔版印刷",
     "tags": [
       "印刷，"
@@ -2731,7 +2759,7 @@ const styles = [
   },
   {
     "id": "style_1782987370930",
-    "sort": 195,
+    "sort": 197,
     "title": "复古像素头像",
     "tags": [
       "复古8-bit像素"
@@ -2745,7 +2773,7 @@ const styles = [
   },
   {
     "id": "style_1784001089418",
-    "sort": 196,
+    "sort": 198,
     "title": "透视动漫艺术",
     "tags": [
       "动漫"
@@ -2759,7 +2787,7 @@ const styles = [
   },
   {
     "id": "style_1782538907748",
-    "sort": 197,
+    "sort": 199,
     "title": "Y2K街头封面",
     "tags": [
       "潮流海报"
@@ -2773,7 +2801,7 @@ const styles = [
   },
   {
     "id": "style_1782782682464",
-    "sort": 198,
+    "sort": 200,
     "title": "日式水墨速写",
     "tags": [
       "日式水墨"
@@ -2787,7 +2815,7 @@ const styles = [
   },
   {
     "id": "style_1782782727369",
-    "sort": 199,
+    "sort": 201,
     "title": "90年代像素角色",
     "tags": [
       "Y2K像素"
@@ -2801,7 +2829,7 @@ const styles = [
   },
   {
     "id": "style_1780884090064",
-    "sort": 200,
+    "sort": 202,
     "title": "复古蜡笔宠物",
     "tags": [
       "宠物，蜡笔"
@@ -2815,7 +2843,7 @@ const styles = [
   },
   {
     "id": "style_1782658589405",
-    "sort": 201,
+    "sort": 203,
     "title": "儿童粗线简笔",
     "tags": [
       "粗线条简笔"
@@ -2829,7 +2857,7 @@ const styles = [
   },
   {
     "id": "style_1783776698891",
-    "sort": 202,
+    "sort": 204,
     "title": "黑白单线贴纸",
     "tags": [
       "黑白单线人物贴纸"
@@ -2843,7 +2871,7 @@ const styles = [
   },
   {
     "id": "style_1780359249273",
-    "sort": 203,
+    "sort": 205,
     "title": "童趣治愈色块",
     "tags": [
       "治愈系插画"
@@ -2857,7 +2885,7 @@ const styles = [
   },
   {
     "id": "style_1782539050463",
-    "sort": 204,
+    "sort": 206,
     "title": "复古美式卡通",
     "tags": [
       "美式卡通"
@@ -2871,7 +2899,7 @@ const styles = [
   },
   {
     "id": "style_1782986654936",
-    "sort": 205,
+    "sort": 207,
     "title": "稚拙撞色头像",
     "tags": [
       "稚拙撞色扁平幼态风"
@@ -2885,7 +2913,7 @@ const styles = [
   },
   {
     "id": "style_1782658718166",
-    "sort": 206,
+    "sort": 208,
     "title": "韩系软萌水彩",
     "tags": [
       "森系水彩"
@@ -2899,7 +2927,7 @@ const styles = [
   },
   {
     "id": "style_1782988633141",
-    "sort": 207,
+    "sort": 209,
     "title": "困倦炸毛头像",
     "tags": [
       "困倦炸毛丧系Q版风"
@@ -2913,7 +2941,7 @@ const styles = [
   },
   {
     "id": "style_1785736182781",
-    "sort": 208,
+    "sort": 210,
     "title": "原始几何肖像",
     "tags": [
       "几何肖像"
@@ -2927,7 +2955,7 @@ const styles = [
   },
   {
     "id": "style_1782988594530",
-    "sort": 209,
+    "sort": 211,
     "title": "奶油糖果头像",
     "tags": [
       "奶油糖果Q版夸张涂鸦风"
@@ -2941,7 +2969,7 @@ const styles = [
   },
   {
     "id": "style_1782988682798",
-    "sort": 210,
+    "sort": 212,
     "title": "方块冷脸头像",
     "tags": [
       "方块扁平冷淡厌世风"
@@ -2955,7 +2983,7 @@ const styles = [
   },
   {
     "id": "style_1782988554790",
-    "sort": 211,
+    "sort": 213,
     "title": "慵懒复古漫画",
     "tags": [
       "潦草复古慵懒漫画风"
@@ -2969,7 +2997,7 @@ const styles = [
   },
   {
     "id": "style_1782986548843",
-    "sort": 212,
+    "sort": 214,
     "title": "厌世时装大头",
     "tags": [
       "时装涂鸦厌世大头风"
@@ -2983,7 +3011,7 @@ const styles = [
   },
   {
     "id": "style_1782952781294",
-    "sort": 213,
+    "sort": 215,
     "title": "Kawaii糖果头像",
     "tags": [
       "kawaii插画"
@@ -2997,7 +3025,7 @@ const styles = [
   },
   {
     "id": "style_1782659145280",
-    "sort": 214,
+    "sort": 216,
     "title": "搞怪漫画海报",
     "tags": [
       "搞怪漫画涂鸦海报"
@@ -3011,7 +3039,7 @@ const styles = [
   },
   {
     "id": "style_1780214860370",
-    "sort": 215,
+    "sort": 217,
     "title": "厚涂宠物肖像",
     "tags": [
       "宠物，油画，厚涂，肖像"
@@ -3025,7 +3053,7 @@ const styles = [
   },
   {
     "id": "style_1780183870275",
-    "sort": 216,
+    "sort": 218,
     "title": "萌宠角色卡",
     "tags": [
       "宠物，角色卡"
@@ -3039,7 +3067,7 @@ const styles = [
   },
   {
     "id": "style_1780183785792",
-    "sort": 217,
+    "sort": 219,
     "title": "夸张水墨宠物",
     "tags": [
       "水墨肖像，宠物"
@@ -3053,7 +3081,7 @@ const styles = [
   },
   {
     "id": "style_1779944352617",
-    "sort": 218,
+    "sort": 220,
     "title": "潮流萌宠拼贴",
     "tags": [
       "潮流",
@@ -3068,7 +3096,7 @@ const styles = [
   },
   {
     "id": "style_1779931156452",
-    "sort": 219,
+    "sort": 221,
     "title": "莫奈宠物油画",
     "tags": [
       "莫奈",
@@ -3085,7 +3113,7 @@ const styles = [
   },
   {
     "id": "style_1782538975049",
-    "sort": 220,
+    "sort": 222,
     "title": "复古动画人像",
     "tags": [
       "复古，扁平，动画人像"
@@ -3099,7 +3127,7 @@ const styles = [
   },
   {
     "id": "style_1780636102242",
-    "sort": 221,
+    "sort": 223,
     "title": "旅行卡通",
     "tags": [
       "异形，带背景"
@@ -3113,7 +3141,7 @@ const styles = [
   },
   {
     "id": "style_1779179574408",
-    "sort": 222,
+    "sort": 224,
     "title": "丑萌马克笔涂鸦",
     "tags": [
       "丑萌，手绘，随意"
@@ -3127,7 +3155,7 @@ const styles = [
   },
   {
     "id": "style_1779181030715",
-    "sort": 223,
+    "sort": 225,
     "title": "皮克斯萌趣动画",
     "tags": [
       "皮克斯，可爱，动画，宠物，儿童"
@@ -3141,7 +3169,7 @@ const styles = [
   },
   {
     "id": "style_1779179444790",
-    "sort": 224,
+    "sort": 226,
     "title": "复古波普漫画海报",
     "tags": [
       "复古，海报，儿童，宠物"
@@ -3155,7 +3183,7 @@ const styles = [
   },
   {
     "id": "style_1780029542441",
-    "sort": 225,
+    "sort": 227,
     "title": "柔软层叠剪纸",
     "tags": [
       "剪纸"
@@ -3169,7 +3197,7 @@ const styles = [
   },
   {
     "id": "style_1779762562660",
-    "sort": 226,
+    "sort": 228,
     "title": "潮流角色海报",
     "tags": [
       "潮流，海报，人物"
@@ -3183,7 +3211,7 @@ const styles = [
   },
   {
     "id": "style_1779961220177",
-    "sort": 227,
+    "sort": 229,
     "title": "Plog手写注释",
     "tags": [
       "Plog，日常"
@@ -3197,7 +3225,7 @@ const styles = [
   },
   {
     "id": "style_1779179665778",
-    "sort": 228,
+    "sort": 230,
     "title": "灵魂画手速写",
     "tags": [
       "随意，手绘，丑萌，速写"
@@ -3211,7 +3239,7 @@ const styles = [
   },
   {
     "id": "style_1779845065374",
-    "sort": 229,
+    "sort": 231,
     "title": "旅行纸艺微缩景",
     "tags": [
       "剪纸，旅行，可爱"
@@ -3225,7 +3253,7 @@ const styles = [
   },
   {
     "id": "style_1779844966340",
-    "sort": 230,
+    "sort": 232,
     "title": "韩系杂志剪贴",
     "tags": [
       "剪纸，简约"
@@ -3239,7 +3267,7 @@ const styles = [
   },
   {
     "id": "style_1779322951275",
-    "sort": 231,
+    "sort": 233,
     "title": "鼠标乱画表情包",
     "tags": [
       "表情包"
@@ -3253,7 +3281,7 @@ const styles = [
   },
   {
     "id": "style_1779180072956",
-    "sort": 232,
+    "sort": 234,
     "title": "可爱Plog涂鸦",
     "tags": [
       "Plog，可爱，涂鸦，剪贴"
@@ -3267,7 +3295,7 @@ const styles = [
   },
   {
     "id": "style_1779179914765",
-    "sort": 233,
+    "sort": 235,
     "title": "装饰民俗童书",
     "tags": [
       "儿童，插画，可爱，卡通"
@@ -3281,7 +3309,7 @@ const styles = [
   },
   {
     "id": "style_1779179882103",
-    "sort": 234,
+    "sort": 236,
     "title": "梵高宠物肖像",
     "tags": [
       "艺术",
@@ -3296,7 +3324,7 @@ const styles = [
   },
   {
     "id": "style_1779179828722",
-    "sort": 235,
+    "sort": 237,
     "title": "英伦童书卡通",
     "tags": [
       "手绘，插画，卡通"
@@ -3310,7 +3338,7 @@ const styles = [
   },
   {
     "id": "style_1779179722094",
-    "sort": 236,
+    "sort": 238,
     "title": "新天真丑萌卡通",
     "tags": [
       "卡通",
@@ -3327,7 +3355,7 @@ const styles = [
   },
   {
     "id": "style_1779179649152",
-    "sort": 237,
+    "sort": 239,
     "title": "鼠标画图丑萌",
     "tags": [
       "随意，手绘，丑萌"
@@ -3341,7 +3369,7 @@ const styles = [
   },
   {
     "id": "style_1782804856180",
-    "sort": 238,
+    "sort": 240,
     "title": "超现实手工拼贴",
     "tags": [
       "多图剪贴"
@@ -3355,7 +3383,7 @@ const styles = [
   },
   {
     "id": "style_1779179490072",
-    "sort": 239,
+    "sort": 241,
     "title": "便签涂鸦小画",
     "tags": [
       "插画",
@@ -3373,7 +3401,7 @@ const styles = [
   },
   {
     "id": "style_1779179328013",
-    "sort": 240,
+    "sort": 242,
     "title": "复古旅行卡通海报",
     "tags": [
       "卡通",
@@ -3393,7 +3421,7 @@ const styles = [
   },
   {
     "id": "clay",
-    "sort": 241,
+    "sort": 243,
     "title": "韩式稚拙平涂",
     "tags": [
       "手绘，儿童，可爱，随意，宠物"
@@ -3407,7 +3435,7 @@ const styles = [
   },
   {
     "id": "style_1779165306174",
-    "sort": 242,
+    "sort": 244,
     "title": "像素头像徽章",
     "tags": [
       "像素，头像，儿童，宠物，卡通"
@@ -3421,7 +3449,7 @@ const styles = [
   },
   {
     "id": "oil_painting",
-    "sort": 243,
+    "sort": 245,
     "title": "丑萌漫画涂鸦",
     "tags": [
       "宠物，随意，手绘，丑萌，涂鸦，漫画"
@@ -3435,7 +3463,7 @@ const styles = [
   },
   {
     "id": "style_1780359396127",
-    "sort": 244,
+    "sort": 246,
     "title": "艺术印刷肖像",
     "tags": [
       "艺术肖像海报"
@@ -3449,7 +3477,7 @@ const styles = [
   },
   {
     "id": "cyberpunk",
-    "sort": 245,
+    "sort": 247,
     "title": "幼儿园蜡笔画",
     "tags": [
       "手绘，蜡笔，儿童，宠物，可爱"
@@ -3463,7 +3491,7 @@ const styles = [
   },
   {
     "id": "pixel",
-    "sort": 246,
+    "sort": 248,
     "title": "新天真丑萌插画",
     "tags": [
       "丑萌，插画，宠物"
@@ -3477,7 +3505,7 @@ const styles = [
   },
   {
     "id": "style_1779179392820",
-    "sort": 247,
+    "sort": 249,
     "title": "诡异复古童话",
     "tags": [
       "诡异，童话，猎奇"
@@ -3491,7 +3519,7 @@ const styles = [
   },
   {
     "id": "style_1779268159068",
-    "sort": 248,
+    "sort": 250,
     "title": "怪诞时装漫画",
     "tags": [
       "人物"
@@ -3505,7 +3533,7 @@ const styles = [
   },
   {
     "id": "style_1779931260825",
-    "sort": 249,
+    "sort": 251,
     "title": "LINE萌系贴纸",
     "tags": [
       "表情包"
@@ -3519,7 +3547,7 @@ const styles = [
   },
   {
     "id": "style_1780637137263",
-    "sort": 250,
+    "sort": 252,
     "title": "九宫格认知绘本",
     "tags": [
       "认知书"
@@ -3533,7 +3561,7 @@ const styles = [
   },
   {
     "id": "style_1784075518763",
-    "sort": 251,
+    "sort": 253,
     "title": "稚拙文字海报",
     "tags": [
       "海报"
@@ -3547,7 +3575,7 @@ const styles = [
   },
   {
     "id": "style_1785371976741",
-    "sort": 252,
+    "sort": 254,
     "title": "电商主图",
     "tags": [
       "电商主图"
