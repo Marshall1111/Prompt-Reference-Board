@@ -8,7 +8,7 @@ const styles = [
     ],
     "subjectType": "both",
     "drawCardEnabled": true,
-    "drawCardWeight": 100,
+    "drawCardWeight": 200,
     "image": "/images-small/style_1798707035554.jpg",
     "prompt": "以 [参考图 为主题，创作一张具有强烈视觉冲击力的当代几何波普艺术 [海报]。\r\n核心风格： 融合新粗野主义平面设计、极简立体主义几何解构、雕塑化人物设计与复古丝网印刷。\r\n主体造型： 对主体进行极度夸张的几何重构，打破正常人体比例与常规解剖结构。大胆放大、压缩、拉伸和错位关键特征，尤其突出五官、头部及局部轮廓。使用大型不规则三角形、梯形和锐利多边形重新拼接主体，形成强烈的非对称性、雕塑感和视觉张力。不是在正常造型上添加几何阴影，而是彻底重新设计主体结构。\r\n几何与光影： 采用大面积硬边几何色块构建明暗关系，以清晰、直接的色彩边界塑造体积。避免细碎多边形和写实三维建模，强调二维平面切割与立体雕塑的融合。\r\n色彩系统： 高饱和撞色，以珊瑚红、荧光粉、酸性亮黄、冰蓝、蓝灰和深黑为主，局部使用紫色点缀。大面积纯色背景，强烈明暗对比，不使用柔和渐变。\r\n构图排版： 竖版潮流艺术海报，主体占据画面主要区域，采用夸张近景、倾斜构图和大胆局部裁切。背景加入超大号粗重无衬线字体，与主体形成遮挡、穿插和空间层次。\r\n整体气质： 大胆、叛逆、前卫、粗犷、具有独立艺术出版物与当代街头潮流视觉气质。\r\n要求画面干净，严格避免正常人体比例、写实五官、普通卡通造型、常规矢量插画、Low Poly三维模型、柔和渐变、塑料质感、过度碎片化几何、过量噪点、脏乱纹理和复杂背景。",
     "useStyleImageAsReference": false
@@ -64,7 +64,7 @@ const styles = [
     ],
     "subjectType": "both",
     "drawCardEnabled": true,
-    "drawCardWeight": 100,
+    "drawCardWeight": 200,
     "image": "/images-small/style_1798252886174.jpg",
     "prompt": "将原始主体完全重新构想为大胆的超现实波普艺术漫画形象。将其最具辨识度的特征转化为夸张到极致的比例、富有表现力的不对称形状、超大细节和出人意料的有机形态。引入俏皮的视觉扭曲、拉长的轮廓、非传统解剖结构和醒目的面部表情，同时保留原始主体的细微视觉线索。采用平滑的插画质感表面、清晰利落的轮廓线、图形化阴影、选择性光泽高光，以及受原始照片启发、数量有限但鲜艳的配色方案。将原始环境替换为与主体形成强烈对比的干净纯色背景。保持构图紧凑、视觉冲击力强，并 surrounding 以充裕的负空间。整体效果应像当代超现实主义编辑插画，带有调皮个性与鲜明艺术辨识度。\r\n\t\r\n避免照片式复制、写实比例、普通卡通滤镜、复杂背景、不必要物件、碎片化几何、过度纹理和装饰性杂乱。\r\n\t\r\n生成一个2–4个英文单词的艺术标题以契合照片氛围，将其与简短副标题和少量编辑风格微文案结合。混合使用迪多内风格衬线字体、现代无衬线字体和实验性瑞士风格排版，强调不对称平衡、空间节奏和视觉张力。\r\n\t\r\n最终将整件作品呈现为一张精致、克制且高度艺术化的海报，适用于国际摄影展览。仅输出一件完成的作品。",
     "useStyleImageAsReference": false
@@ -106,7 +106,7 @@ const styles = [
     ],
     "subjectType": "both",
     "drawCardEnabled": true,
-    "drawCardWeight": 100,
+    "drawCardWeight": 120,
     "image": "/images-small/style_1797985250785.jpg",
     "prompt": "white background with a hand-drawn black double-line polaroid frame. Inside, redraw the same people chest-up as a cute simple doodle: wobbly black marker outlines, big round heads, black dot eyes, tiny mouth matching their expression, pink blush. Same count, order, poses, gestures, hairstyles and outfits as the photo. Color the people only with flat soft marker fills using their real hair, skin and clothing colors; no shading, no background. Add a small red heart above and short \"!\" lines beside the faces. Bottom margin, handwritten lowercase: \"naive ★ doodles\".\r\nAVOID: divider line, gradients, realistic shading, extra text.",
     "useStyleImageAsReference": false
@@ -176,7 +176,7 @@ const styles = [
     ],
     "subjectType": "both",
     "drawCardEnabled": true,
-    "drawCardWeight": 100,
+    "drawCardWeight": 200,
     "image": "/images-small/style_1797807721778.jpg",
     "prompt": "将上传的一张照片为基础，制作一张复古波普漫画风创意海报。\r\n\t\r\n找出照片中最有辨识度的动作或器物形状，例如转动的圆、包装的折角或缝线的走向。把它提炼成大色块、弧线或虚线，让它组织背景和文字。使用奶油白纸底、三至四种糖果色、清楚的赛璐珞明暗和局部印刷网点。可加一两个与原动作有关的小图形，保留主体周围的阅读空间。\r\n\t\r\n写一个贴合场景的2至3词英文大标题和一句简短英文副句。大字采用圆润粗体，可沿动作错落、轻微倾斜或做双色叠印，确保缩小后也能读。底部留出小署名空间，画面只生成英文标题和副句，无边框、水印或标识。",
     "useStyleImageAsReference": false
