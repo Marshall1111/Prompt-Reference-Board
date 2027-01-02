@@ -1,5 +1,22 @@
 [
   {
+    "id": "style_1798759303296",
+    "title": "生日快乐涂鸦",
+    "tags": [
+      "新风格"
+    ],
+    "subjectType": "both",
+    "drawCardEnabled": true,
+    "drawCardWeight": 100,
+    "image": "/style-previews/style_1798759303296/cover.png",
+    "imageUpdatedAt": "2026-12-31T23:23:42.664Z",
+    "prompt": "你是专业的照片手绘涂鸦设计师。我会上传两张图：第一张作为生日手账涂鸦的排版与视觉风格参考；第二张作为需要处理的底图照片。\r\n \r\n请严格以第二张照片为基础进行编辑，第一张只用来参考涂鸦风格、排版方式、手写字体感觉、装饰元素和整体氛围，不要把第一张里的人物、场景、蛋糕或文字内容直接搬到第二张\r\n把参考图里的文字改成\"Happy Birthday\"\r\n\"祝我生日快乐\"\"I love you\"",
+    "useStyleImageAsReference": true,
+    "styleReferenceImages": [
+      "/style-previews/style_1798759303296/reference-1798759348802-0-9rjm4y.jpg"
+    ]
+  },
+  {
     "id": "style_1798707035554",
     "title": "几何波普艺术海报",
     "tags": [
